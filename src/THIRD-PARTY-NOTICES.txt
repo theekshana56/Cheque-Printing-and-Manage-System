@@ -1,0 +1,10 @@
+﻿Cheque System uses the following open-source software.
+
+SQLCipher Community Edition (database encryption)
+  Copyright (c) 2008-2023, ZETETIC LLC. All rights reserved.
+  [PASTE THE COMPLETE BSD-STYLE LICENCE TEXT FROM https://www.zetetic.net/sqlcipher/license HERE]
+
+SQLitePCLRaw and Microsoft.Data.Sqlite     - Apache-2.0 / MIT
+Dapper                                      - Apache-2.0
+PDFsharp and MigraDoc (version 6.2.x)       - MIT, empira Software GmbH
+Konscious.Security.Cryptography.Argon2      - MIT

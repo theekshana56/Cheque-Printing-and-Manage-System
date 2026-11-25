@@ -1,0 +1,88 @@
+﻿<UserControl x:Class="Cheque.App.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="Page_Loaded">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Text="Settings" Style="{StaticResource TitleStyle}"/>
+            <TextBlock Text="These decide what the reports treat as unusual. Every change is written to the activity log."
+                 Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"/>
+
+            <Border Style="{StaticResource Card}" Margin="0,20,0,0">
+                <StackPanel>
+                    <TextBlock Text="Company name" Style="{StaticResource LabelStyle}"/>
+                    <TextBox x:Name="CompanyBox" MaxLength="80"/>
+                    <TextBlock Text="Shown at the top of every PDF report." Style="{StaticResource HintStyle}"/>
+
+                    <TextBlock Text="Working days" Style="{StaticResource LabelStyle}" Margin="0,18,0,6"/>
+                    <WrapPanel>
+                        <CheckBox x:Name="DayMon" Content="Mon" Margin="0,0,16,0"/>
+                        <CheckBox x:Name="DayTue" Content="Tue" Margin="0,0,16,0"/>
+                        <CheckBox x:Name="DayWed" Content="Wed" Margin="0,0,16,0"/>
+                        <CheckBox x:Name="DayThu" Content="Thu" Margin="0,0,16,0"/>
+                        <CheckBox x:Name="DayFri" Content="Fri" Margin="0,0,16,0"/>
+                        <CheckBox x:Name="DaySat" Content="Sat" Margin="0,0,16,0"/>
+                        <CheckBox x:Name="DaySun" Content="Sun"/>
+                    </WrapPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="Opening time" Style="{StaticResource LabelStyle}"/>
+                            <TextBox x:Name="StartBox" Width="100"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Closing time" Style="{StaticResource LabelStyle}"/>
+                            <TextBox x:Name="EndBox" Width="100"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="Type times like 08:30 or 17:00. Cheques printed outside these days and hours are flagged."
+                     Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>
+
+                    <TextBlock Text="Large amount limit" Style="{StaticResource LabelStyle}" Margin="0,18,0,0"/>
+                    <TextBox x:Name="LargeBox" Width="200" HorizontalAlignment="Left"/>
+                    <TextBlock Text="Cheques at or above this amount are flagged." Style="{StaticResource HintStyle}"/>
+
+                    <TextBlock Text="Voids per day before flagging" Style="{StaticResource LabelStyle}" Margin="0,18,0,0"/>
+                    <TextBox x:Name="VoidsBox" Width="100" HorizontalAlignment="Left"/>
+                    <TextBlock Text="If this many cheques are voided on one day, the day is flagged."
+                     Style="{StaticResource HintStyle}"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
+                        <Button Content="Save settings" Style="{StaticResource PrimaryButton}" Click="Save_Click"/>
+                        <TextBlock x:Name="MessageText" VerticalAlignment="Center" Margin="16,0,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,20,0,0">
+                <StackPanel>
+                    <TextBlock Text="Your password" Style="{StaticResource LabelStyle}"/>
+                    <TextBlock Text="Change the password you sign in with. You need your current password to do it, and the change is written to the activity log."
+                               Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>
+                    <Button Content="Change my password" Style="{StaticResource SecondaryButton}"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" Click="ChangePassword_Click"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,20,0,0">
+                <StackPanel>
+                    <TextBlock Text="Program updates" Style="{StaticResource LabelStyle}"/>
+                    <TextBlock Text="Check whether a newer version is available and install it. A backup of your data is made first."
+                               Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>
+                    <Button Content="Check for updates" Style="{StaticResource SecondaryButton}"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" Click="Updates_Click"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,20,0,0">
+                <StackPanel>
+                    <TextBlock Text="Database viewer (read-only)" Style="{StaticResource LabelStyle}"/>
+                    <TextBlock Text="Look inside the data tables to check something. Nothing can be changed here. Opening it is written to the activity log."
+                               Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>
+                    <Button Content="Open database viewer" Style="{StaticResource SecondaryButton}"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" Click="Viewer_Click"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

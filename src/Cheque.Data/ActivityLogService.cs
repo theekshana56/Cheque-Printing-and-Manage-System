@@ -1,0 +1,177 @@
+﻿using System.Data;
+using System.Globalization;
+using Cheque.Core;
+using Dapper;
+
+namespace Cheque.Data;
+
+public class ActivityLogService
+{
+    private readonly Func<IDbConnection> _open;
+
+    public ActivityLogService(Func<IDbConnection> open) { _open = open; }
+
+    // Newest first. 'sinceUtc' = only entries from that moment on (null = everything).
+    public List<ActivityEntry> Query(DateTime? sinceUtc, bool riskyOnly, string? search, int limit = 2000)
+    {
+        using var conn = _open();
+        var rows = conn.Query<LogRow>(
+            @"SELECT id AS Id, at AS At, user_name AS UserName, pc_name AS PcName,
+                     action AS Action, details AS Details
+              FROM audit_log
+              WHERE (@since IS NULL OR at >= @since)
+              ORDER BY id DESC
+              LIMIT @limit",
+            new { since = sinceUtc?.ToUniversalTime().ToString("o"), limit });
+
+        var list = new List<ActivityEntry>();
+        foreach (var r in rows)
+        {
+            var (sentence, risky) = Describe(r.Action, r.Details);
+            if (riskyOnly && !risky) continue;
+
+            var entry = new ActivityEntry
+            {
+                Id = r.Id,
+                When = ParseLocal(r.At),
+                Who = Title(r.UserName),
+                Pc = r.PcName ?? "",
+                Sentence = sentence,
+                IsRisky = risky
+            };
+
+            if (!string.IsNullOrWhiteSpace(search) && !Matches(entry, search.Trim())) continue;
+            list.Add(entry);
+        }
+        return list;
+    }
+
+    // Is the whole log still untouched?
+    public (bool Ok, long? BrokenAtId) Verify()
+    {
+        using var conn = _open();
+        return new AuditWriter(conn).Verify();
+    }
+
+    // ===== Turning log rows into sentences =====
+
+    private static readonly HashSet<string> RiskyActions = new()
+    {
+        "LOGIN_FAILED", "CHEQUE_VOIDED", "CHEQUE_REPRINTED", "CHEQUE_EDITED",
+        "BACKUP_RESTORED", "PASSWORD_RESET", "RECOVERY_USED"
+    };
+
+    internal static (string Text, bool Risky) Describe(string action, string? details)
+    {
+        var d = string.IsNullOrWhiteSpace(details) ? null : details.Trim();
+
+        switch (action)
+        {
+            case "SETUP_COMPLETED":
+                return (d == null ? "Set up the system" : "Set up the system for " + d, false);
+            case "LOGIN":
+                return ("Signed in", false);
+            case "LOGOUT":
+                return ("Signed out", false);
+            case "LOGIN_FAILED":
+                return ("Wrong password entered at sign-in", true);
+            case "PAYEE_ADDED":
+                return ("Added payee " + Q(d), false);
+            case "PAYEE_EDITED":
+                // Changing the name of a payee is worth a second look; changing a phone number is not
+                if (d != null && d.Contains(" -> "))
+                    return ("Changed payee name: " + d.Replace(" -> ", " \u2192 "), true);
+                return ("Edited payee " + Q(d), false);
+            case "PAYEES_IMPORTED":
+                return ("Imported payees from a file: " + d, false);
+            case "PAYEE_DEACTIVATED":
+                return ("Deactivated payee " + Q(d), false);
+            case "PAYEE_REACTIVATED":
+                return ("Reactivated payee " + Q(d), false);
+            case "BANK_ACCOUNT_ADDED":
+                return ("Added bank account " + d, false);
+            case "BANK_ACCOUNT_EDITED":
+                return ("Edited bank account " + d, false);
+            case "BANK_ACCOUNT_NUMBER_CHANGED":
+                return ("Changed a bank account number: " + d, true);
+            case "BANK_ACCOUNT_DEACTIVATED":
+                return ("Deactivated bank account " + d, true);
+            case "BANK_ACCOUNT_REACTIVATED":
+                return ("Reactivated bank account " + d, false);
+            case "ACCOUNT_NUMBER_VIEWED":
+                return ("Viewed the full account number of " + d, false);
+            case "CHEQUE_BOOK_ADDED":
+                return ("Added cheque book " + d, false);
+            case "CHEQUE_BOOK_DEACTIVATED":
+                return ("Deactivated cheque book " + d, true);
+            case "CHEQUE_BOOK_REACTIVATED":
+                return ("Reactivated cheque book " + d, false);
+            case "CHEQUE_CREATED":
+                return ("Wrote cheque " + d, false);
+            case "CHEQUE_EDITED":
+                return ("Edited draft cheque " + d, false);
+            case "CHEQUE_DRAFT_VOIDED":
+                return ("Voided an unprinted cheque " + d, false);
+            case "CHEQUE_VOIDED":
+                return ("Voided a PRINTED cheque " + d, true);
+            case "CHEQUE_LEAF_SPOILED":
+                return ("Marked a cheque leaf as spoiled " + d, true);
+            case "CHEQUE_PRINTED":
+                return ("Printed cheque " + d, false);
+            case "CHEQUE_TEST_PRINTED":
+                return ("Test-printed a draft cheque " + d, false);
+            case "TEMPLATE_SAVED":
+                return ("Changed the cheque layout of " + d, true);
+            case "UPDATE_STARTED":
+                return ("Started a program update: " + d, true);
+            case "PASSWORD_CHANGED":
+                return ("Changed their own password", false);
+            case "BOOK_ALIGNMENT_SET":
+                return ("Adjusted the print alignment of a " + d, false);
+            case "SETTINGS_CHANGED":
+                return ("Changed a setting: " + d, true);
+            case "DATABASE_VIEWED":
+                return ("Opened the database viewer" + (d == null ? "" : ": " + d), true);
+            case "BACKUP_CREATED":
+                return ("Made a backup (" + d + ")", false);
+            case "BACKUP_RESTORED":
+                return ("Restored a backup. " + d, true);
+            case "REPORT_EXPORTED":
+                return ("Exported a report: " + d, false);
+            default:
+                var text = Humanize(action) + (d == null ? "" : ": " + d);
+                return (text, RiskyActions.Contains(action));
+        }
+    }
+
+    private static string Q(string? s) => "\u201C" + (s ?? "") + "\u201D";
+
+    private static string Humanize(string action)
+    {
+        var s = action.Replace('_', ' ').ToLowerInvariant();
+        return s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
+    }
+
+    private static string Title(string? s)
+        => string.IsNullOrWhiteSpace(s) ? "System" : char.ToUpperInvariant(s[0]) + s.Substring(1);
+
+    private static DateTime ParseLocal(string at)
+        => DateTime.TryParse(at, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var t)
+            ? t.ToLocalTime()
+            : DateTime.MinValue;
+
+    private static bool Matches(ActivityEntry e, string text)
+        => e.Sentence.Contains(text, StringComparison.OrdinalIgnoreCase)
+        || e.Who.Contains(text, StringComparison.OrdinalIgnoreCase)
+        || e.Pc.Contains(text, StringComparison.OrdinalIgnoreCase);
+
+    private class LogRow
+    {
+        public long Id { get; set; }
+        public string At { get; set; } = "";
+        public string? UserName { get; set; }
+        public string? PcName { get; set; }
+        public string Action { get; set; } = "";
+        public string? Details { get; set; }
+    }
+}

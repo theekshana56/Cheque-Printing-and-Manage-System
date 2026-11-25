@@ -1,0 +1,47 @@
+﻿<UserControl x:Class="Cheque.App.BankAccountsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="Page_Loaded">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left">
+                    <TextBlock Text="Bank accounts" Style="{StaticResource TitleStyle}"/>
+                    <TextBlock Text="The accounts you write cheques from, and their cheque books."
+                     Style="{StaticResource SubtitleStyle}"/>
+                </StackPanel>
+                <Button DockPanel.Dock="Right" Content="Add bank account" Style="{StaticResource PrimaryButton}"
+                Click="Add_Click" VerticalAlignment="Top"/>
+            </DockPanel>
+
+            <CheckBox x:Name="InactiveCheck" Content="Show inactive" Margin="0,20,0,16"
+                Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+        </StackPanel>
+
+        <TextBlock x:Name="EmptyText" DockPanel.Dock="Bottom" Style="{StaticResource SubtitleStyle}"
+               HorizontalAlignment="Center" Margin="0,24,0,0" Visibility="Collapsed"/>
+
+        <DataGrid x:Name="AccountGrid" MouseDoubleClick="Grid_DoubleClick">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="BANK" Binding="{Binding BankName}" Width="1.5*"/>
+                <DataGridTextColumn Header="BRANCH" Binding="{Binding Branch}" Width="1*"/>
+                <DataGridTextColumn Header="ACCOUNT NAME" Binding="{Binding AccountName}" Width="1.5*"/>
+                <DataGridTextColumn Header="ACCOUNT NO." Binding="{Binding NumberMasked}" Width="130"/>
+                <DataGridTextColumn Header="STATUS" Binding="{Binding Status}" Width="90"/>
+                <DataGridTemplateColumn Width="270">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Edit" Style="{StaticResource LinkButton}" Click="Edit_Click"/>
+                                <Button Content="Cheque books" Style="{StaticResource LinkButton}" Click="Books_Click"/>
+                                <Button Content="Layout" Style="{StaticResource LinkButton}" Click="Layout_Click"/>
+                                <Button Content="{Binding ToggleText}" Style="{StaticResource LinkButton}"
+                        Click="Toggle_Click"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

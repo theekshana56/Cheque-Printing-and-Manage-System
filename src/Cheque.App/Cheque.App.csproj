@@ -1,0 +1,51 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cheque.Core\Cheque.Core.csproj" />
+    <ProjectReference Include="..\Cheque.Data\Cheque.Data.csproj" />
+    <ProjectReference Include="..\Cheque.Security\Cheque.Security.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="PDFsharp-MigraDoc-WPF" Version="6.2.4" />
+  </ItemGroup>
+
+ <!-- <ItemGroup>
+    <Compile Update="PdfReport.cs">
+      <Generator>MSBuild:Compile</Generator>
+    </Compile>
+  </ItemGroup> -->
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+
+	  <Version>1.0.1</Version>
+	  <Product>Cheque System</Product>
+	  <Company>C-Range (PVT) LTD</Company>
+	  <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+	  
+  </PropertyGroup>
+
+	<ItemGroup>
+		<Resource Include="Assets\app.ico" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- The vendor's public update key (made by the update tool). Updates are refused without it. -->
+		<Content Include="update-public.txt" Condition="Exists('update-public.txt')">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</Content>
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Update="THIRD-PARTY-NOTICES.txt">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+
+</Project>

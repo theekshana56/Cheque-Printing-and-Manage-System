@@ -1,0 +1,129 @@
+﻿using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Media;
+using Cheque.Core;
+using Cheque.Data;
+
+namespace Cheque.App;
+
+public partial class UpdateWindow : Window
+{
+    private UpdateManifest? _offer;
+    private readonly CancellationTokenSource _cts = new();
+    private bool _busy;
+
+    public UpdateWindow()
+    {
+        InitializeComponent();
+        VersionText.Text = $"You are using version {UpdateService.CurrentVersion}.";
+        Loaded += (_, _) =>
+        {
+            try { AddressBox.Text = new SettingsService(AppDb.Open, Session.UserName).UpdateAddress(); } catch { }
+            if (UpdateService.PublicKey() == null)
+                Say("This copy of the program has no update key, so it cannot check for updates.", true);
+        };
+        Closing += (_, e) => { if (_busy) e.Cancel = true; else _cts.Cancel(); };
+    }
+
+    private void Say(string text, bool error = false)
+    {
+        StatusText.Text = text;
+        StatusText.Foreground = new SolidColorBrush(error ? Color.FromRgb(0xB4, 0x23, 0x18) : Color.FromRgb(0x10, 0x18, 0x28));
+    }
+
+    private void SetBusy(bool busy)
+    {
+        _busy = busy;
+        CheckButton.IsEnabled = !busy;
+        InstallButton.IsEnabled = !busy;
+        CloseButton.IsEnabled = !busy;
+        AddressBox.IsEnabled = !busy;
+    }
+
+    private async void Check_Click(object sender, RoutedEventArgs e)
+    {
+        _offer = null;
+        InstallButton.Visibility = Visibility.Collapsed;
+        NotesBox.Visibility = Visibility.Collapsed;
+        SetBusy(true);
+        Say("Checking\u2026");
+        try
+        {
+            var address = AddressBox.Text.Trim();
+            var settings = new SettingsService(AppDb.Open, Session.UserName);
+            if (address != settings.UpdateAddress()) settings.SaveUpdateAddress(address);
+
+            var manifest = await UpdateService.CheckAsync(address, _cts.Token);
+            if (!UpdateRules.IsNewer(manifest.Version, UpdateService.CurrentVersion))
+            {
+                Say($"You already have the newest version ({UpdateService.CurrentVersion}).");
+                return;
+            }
+
+            _offer = manifest;
+            Say($"Version {manifest.Version} is available" + (manifest.Released.Length > 0 ? $" (released {manifest.Released})." : "."));
+            if (!string.IsNullOrWhiteSpace(manifest.Notes))
+            {
+                NotesBox.Text = manifest.Notes;
+                NotesBox.Visibility = Visibility.Visible;
+            }
+            InstallButton.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex) { Say(ex.Message, true); }
+        finally { SetBusy(false); }
+    }
+
+    private async void Install_Click(object sender, RoutedEventArgs e)
+    {
+        if (_offer == null) return;
+        var offer = _offer;
+
+        var ask = MessageBox.Show(this,
+            $"Install version {offer.Version} now?\n\n" +
+            "1. A backup of your data is made first.\n" +
+            "2. The update is downloaded and checked.\n" +
+            "3. The program closes, installs the update and opens again.\n\n" +
+            "Make sure nobody else is in the middle of printing.",
+            "Program updates", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (ask != MessageBoxResult.Yes) return;
+
+        SetBusy(true);
+        Bar.Value = 0;
+        Bar.Visibility = Visibility.Visible;
+        try
+        {
+            // 1. backup first
+            Say("Making a backup of your data\u2026");
+            var backupDir = Path.Combine(AppPaths.DataDir, "backups");
+            Directory.CreateDirectory(backupDir);
+            var backup = Path.Combine(backupDir, $"before-update-{offer.Version}-{DateTime.Now:yyyyMMdd-HHmmss}.cqb");
+            await Task.Run(() => new BackupService(AppPaths.DbFile, AppPaths.KeyFile, Session.KeyHex, Session.UserName).CreateBackup(backup));
+
+            // 2. download and check
+            Say("Downloading the update\u2026");
+            var folder = Directory.CreateTempSubdirectory("cheque-update-").FullName;
+            var installer = Path.Combine(folder, $"ChequeSystem-Setup-{offer.Version}.exe");
+            await UpdateService.DownloadAsync(offer, installer, new Progress<double>(p => Bar.Value = p), _cts.Token);
+
+            // 3. record it, then hand over to the installer
+            Say("Starting the installer\u2026");
+            using (var c = AppDb.Open())
+                new AuditWriter(c).Write(Session.UserName, "UPDATE_STARTED",
+                    $"from {UpdateService.CurrentVersion} to {offer.Version}; backup {Path.GetFileName(backup)}");
+
+            Process.Start(new ProcessStartInfo(installer, "/SILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = true });
+            _busy = false;
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            Say("The update was not installed: " + ex.Message + "\nYour data and your current version are untouched.", true);
+            Bar.Visibility = Visibility.Collapsed;
+            SetBusy(false);
+        }
+    }
+}

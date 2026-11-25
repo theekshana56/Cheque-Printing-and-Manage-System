@@ -1,0 +1,35 @@
+﻿<Window x:Class="Cheque.App.UpdateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Program updates" Width="560" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Style="{StaticResource AppWindow}">
+    <Border Style="{StaticResource Card}" Margin="24">
+        <StackPanel>
+            <TextBlock Text="Program updates" Style="{StaticResource TitleStyle}"/>
+            <TextBlock x:Name="VersionText" Style="{StaticResource SubtitleStyle}"/>
+
+            <TextBlock Text="Update address" Style="{StaticResource LabelStyle}"/>
+            <TextBox x:Name="AddressBox" Height="40" VerticalContentAlignment="Center"
+                     AutomationProperties.Name="Update address"/>
+            <TextBlock Text="Given to you by C-Range. It must start with https://" Style="{StaticResource HintStyle}"/>
+
+            <Button x:Name="CheckButton" Content="Check for updates" Style="{StaticResource PrimaryButton}"
+                    HorizontalAlignment="Left" Margin="0,16,0,0" Click="Check_Click"/>
+
+            <TextBlock x:Name="StatusText" TextWrapping="Wrap" Margin="0,16,0,0"
+                       AutomationProperties.LiveSetting="Polite"/>
+            <TextBox x:Name="NotesBox" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="140"
+                     VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" Visibility="Collapsed"
+                     AutomationProperties.Name="What is new"/>
+            <ProgressBar x:Name="Bar" Height="8" Minimum="0" Maximum="1" Margin="0,12,0,0" Visibility="Collapsed"/>
+
+            <DockPanel Margin="0,20,0,0" LastChildFill="False">
+                <Button x:Name="InstallButton" DockPanel.Dock="Right" Content="Download and install"
+                        Style="{StaticResource PrimaryButton}" Visibility="Collapsed" Click="Install_Click"/>
+                <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close"
+                        Style="{StaticResource SecondaryButton}" IsCancel="True" Margin="0,0,10,0"/>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</Window>

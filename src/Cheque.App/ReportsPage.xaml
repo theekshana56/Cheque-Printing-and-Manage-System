@@ -1,0 +1,166 @@
+﻿<UserControl x:Class="Cheque.App.ReportsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="Page_Loaded">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <TextBlock Text="Reports" Style="{StaticResource TitleStyle}"/>
+            <TextBlock Text="Everything the accountant did, checked and exported to PDF."
+                 Style="{StaticResource SubtitleStyle}"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,16,0,12">
+            <Button x:Name="TabRegister" Tag="register" Content="Cheque register" Click="Tab_Click" Margin="0,0,8,0"/>
+            <Button x:Name="TabDaily" Tag="daily" Content="Daily report" Click="Tab_Click" Margin="0,0,8,0"/>
+            <Button x:Name="TabFlags" Tag="flags" Content="Unusual activity" Click="Tab_Click" Margin="0,0,8,0"/>
+            <Button x:Name="TabLog" Tag="log" Content="Activity log PDF" Click="Tab_Click"/>
+        </StackPanel>
+
+        <Grid Grid.Row="2">
+
+            <!-- Cheque register -->
+            <Grid x:Name="RegisterPanel">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <DockPanel Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right" Content="Export PDF" Style="{StaticResource PrimaryButton}" Click="ExportRegister_Click"/>
+                    <Button DockPanel.Dock="Right" Content="Export Excel / CSV" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="ExportRegisterTable_Click"/>
+                    <TextBlock x:Name="GapText" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                </DockPanel>
+                <DataGrid x:Name="RegisterGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Book #" Binding="{Binding BookId}" Width="70"/>
+                        <DataGridTextColumn Header="Number" Binding="{Binding NumberText}" Width="90"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="80"/>
+                        <DataGridTextColumn Header="Payee" Binding="{Binding PayeeText}" Width="*"/>
+                        <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="150"/>
+                        <DataGridTextColumn Header="Cheque date" Binding="{Binding ChequeDate}" Width="100"/>
+                        <DataGridTextColumn Header="Printed" Binding="{Binding PrintedText}" Width="140"/>
+                        <DataGridTextColumn Header="Voided" Binding="{Binding VoidedText}" Width="140"/>
+                        <DataGridTextColumn Header="Reason" Binding="{Binding VoidReason}" Width="120"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+
+            <!-- Daily report -->
+            <ScrollViewer x:Name="DailyPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Export PDF" Style="{StaticResource PrimaryButton}" Click="ExportDaily_Click"/>
+                        <DatePicker x:Name="DayPicker" Width="160" HorizontalAlignment="Left" SelectedDateChanged="Day_Changed"/>
+                    </DockPanel>
+                    <TextBlock x:Name="DailySummary" FontWeight="SemiBold" Margin="0,0,0,12" TextWrapping="Wrap"/>
+
+                    <TextBlock Text="Printed" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <DataGrid x:Name="DailyPrintedGrid" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="220">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Number" Binding="{Binding NumberText}" Width="90"/>
+                            <DataGridTextColumn Header="Payee" Binding="{Binding PayeeText}" Width="*"/>
+                            <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="150"/>
+                            <DataGridTextColumn Header="Time" Binding="{Binding TimePrinted}" Width="70"/>
+                            <DataGridTextColumn Header="Created by" Binding="{Binding CreatedBy}" Width="110"/>
+                            <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="80"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Text="Voided" FontWeight="SemiBold" Margin="0,14,0,4"/>
+                    <DataGrid x:Name="DailyVoidedGrid" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="220">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Number" Binding="{Binding NumberText}" Width="90"/>
+                            <DataGridTextColumn Header="Payee" Binding="{Binding PayeeText}" Width="*"/>
+                            <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="150"/>
+                            <DataGridTextColumn Header="Time" Binding="{Binding TimeVoided}" Width="70"/>
+                            <DataGridTextColumn Header="Reason" Binding="{Binding VoidReason}" Width="120"/>
+                            <DataGridTextColumn Header="Printed first" Binding="{Binding PrintedText}" Width="140"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Text="Flagged today" FontWeight="SemiBold" Margin="0,14,0,4"/>
+                    <DataGrid x:Name="DailyFlagsGrid" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="220">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="What" Binding="{Binding Title}" Width="170"/>
+                            <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Unusual activity -->
+            <Grid x:Name="FlagsPanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <DockPanel Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right" Content="Export PDF" Style="{StaticResource PrimaryButton}" Click="ExportFlags_Click"/>
+                    <Button DockPanel.Dock="Right" Content="Export Excel / CSV" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="ExportFlagsTable_Click"/>
+                    <TextBlock Text="A flag is something worth a look. It is not proof of anything wrong."
+                     Style="{StaticResource HintStyle}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <DataGrid x:Name="FlagsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="What" Binding="{Binding Title}" Width="190"/>
+                        <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+
+            <!-- Activity log PDF -->
+            <StackPanel x:Name="LogPanel" Visibility="Collapsed">
+                <Border Style="{StaticResource Card}" MaxWidth="520" HorizontalAlignment="Left">
+                    <StackPanel>
+                        <TextBlock Text="Period" Style="{StaticResource LabelStyle}"/>
+                        <ComboBox x:Name="PeriodBox" SelectedIndex="1">
+                            <ComboBoxItem Content="Today"/>
+                            <ComboBoxItem Content="Last 7 days"/>
+                            <ComboBoxItem Content="Last 30 days"/>
+                            <ComboBoxItem Content="Everything"/>
+                        </ComboBox>
+                        <CheckBox x:Name="RiskyOnlyBox" Content="Only risky actions" Margin="0,12,0,0"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                            <Button Content="Export PDF" Style="{StaticResource PrimaryButton}" Click="ExportLog_Click"/>
+                            <Button Content="Export Excel / CSV" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="ExportLogTable_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="LogMessage" Style="{StaticResource HintStyle}" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" MaxWidth="520" HorizontalAlignment="Left" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Check an old PDF" FontWeight="SemiBold" FontSize="16"/>
+                        <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,6,0,0"
+                       Text="Type the entry count and seal code printed on the PDF. This tells you whether the log today still holds exactly that history."/>
+                        <TextBlock Text="Entries" Style="{StaticResource LabelStyle}"/>
+                        <TextBox x:Name="SealEntriesBox" Width="120" HorizontalAlignment="Left"/>
+                        <TextBlock Text="Seal code" Style="{StaticResource LabelStyle}"/>
+                        <TextBox x:Name="SealCodeBox" Width="260" HorizontalAlignment="Left" FontFamily="Consolas"/>
+                        <Button Content="Check" Style="{StaticResource SecondaryButton}" Margin="0,14,0,0"
+                    HorizontalAlignment="Left" Click="CheckSeal_Click"/>
+                        <TextBlock x:Name="SealResult" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+        </Grid>
+    </Grid>
+</UserControl>

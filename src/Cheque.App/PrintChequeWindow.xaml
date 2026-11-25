@@ -1,0 +1,81 @@
+﻿<Window x:Class="Cheque.App.PrintChequeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Print cheque" Width="560" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Style="{StaticResource AppWindow}" Closing="Window_Closing">
+    <Border Style="{StaticResource Card}" Margin="24">
+        <StackPanel>
+            <TextBlock Text="Print cheque" Style="{StaticResource TitleStyle}"/>
+            <TextBlock x:Name="SummaryText" Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"/>
+
+            <Border x:Name="NoLayoutBanner" Visibility="Collapsed" Margin="0,16,0,0" Padding="14,10"
+              CornerRadius="8" Background="#FFF7E6" BorderBrush="#F5C77E" BorderThickness="1">
+                <TextBlock TextWrapping="Wrap" Foreground="#93370D"
+                   Text="No cheque layout has been set up for this bank account yet, so printing on a real cheque is switched off. Go to Bank accounts → Layout to set it up. You can still do a test print on plain paper."/>
+            </Border>
+
+            <!-- Step 1: print -->
+            <StackPanel x:Name="PanelStart" Margin="0,16,0,0">
+                <TextBlock x:Name="StepsText" TextWrapping="Wrap" Style="{StaticResource HintStyle}"/>
+                <StackPanel x:Name="OptionsPanel" Margin="0,16,0,0">
+                    <StackPanel x:Name="CrossingPanel">
+                        <TextBlock Text="Crossing" Style="{StaticResource LabelStyle}"/>
+                        <ComboBox x:Name="CrossingCombo" Height="40" VerticalContentAlignment="Center"
+                      AutomationProperties.Name="Crossing"/>
+                    </StackPanel>
+                    <StackPanel x:Name="WordsPanel" Margin="0,12,0,0">
+                        <TextBlock Text="Amount in words" Style="{StaticResource LabelStyle}"/>
+                        <ComboBox x:Name="WordsCombo" Height="40" VerticalContentAlignment="Center"
+                      AutomationProperties.Name="Amount in words language"/>
+                    </StackPanel>
+                    <CheckBox x:Name="BearerCheck" Margin="0,12,0,0"
+                    Content="Cancel the printed &quot;or Bearer&quot; (prints XXXXX over it)"/>
+                </StackPanel>
+                <TextBlock x:Name="StatusText" Margin="0,8,0,0" TextWrapping="Wrap"
+                   Foreground="{StaticResource SuccessBrush}" Visibility="Collapsed"/>
+                <DockPanel Margin="0,24,0,0" LastChildFill="False">
+                    <Button x:Name="PrintButton" DockPanel.Dock="Right" Content="Print on cheque"
+                  Style="{StaticResource PrimaryButton}" Click="Print_Click"/>
+                    <Button DockPanel.Dock="Right" Content="Alignment ruler"
+                  Style="{StaticResource SecondaryButton}" Click="Ruler_Click" Margin="0,0,10,0"/>
+                    <Button DockPanel.Dock="Right" Content="Test print (plain paper)"
+                  Style="{StaticResource SecondaryButton}" Click="Test_Click" Margin="0,0,10,0"/>
+                    <Button DockPanel.Dock="Left" Content="Cancel" Style="{StaticResource SecondaryButton}"
+                  IsCancel="True"/>
+                </DockPanel>
+            </StackPanel>
+
+            <!-- Step 2: did it work? -->
+            <StackPanel x:Name="PanelAsk" Margin="0,16,0,0" Visibility="Collapsed">
+                <TextBlock Text="Did the cheque print correctly?" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap"
+                   Text="Look at the paper cheque. Choosing Yes marks this cheque as Printed and it can no longer be edited."/>
+                <DockPanel Margin="0,24,0,0" LastChildFill="False">
+                    <Button DockPanel.Dock="Right" Content="Yes, it printed correctly"
+                  Style="{StaticResource PrimaryButton}" Click="Yes_Click"/>
+                    <Button DockPanel.Dock="Right" Content="No, it did not"
+                  Style="{StaticResource SecondaryButton}" Click="No_Click" Margin="0,0,10,0"/>
+                </DockPanel>
+            </StackPanel>
+
+            <!-- Step 3: it did not work -->
+            <StackPanel x:Name="PanelNo" Margin="0,16,0,0" Visibility="Collapsed">
+                <TextBlock Text="What happened to the cheque leaf?" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap"
+                   Text="If nothing usable was printed on it, you can try again on the same leaf. If it is spoiled (jammed, smudged, wrongly printed), void this cheque and write a new one on the next leaf."/>
+                <DockPanel Margin="0,24,0,0" LastChildFill="False">
+                    <Button DockPanel.Dock="Right" Content="The leaf is spoiled: void this cheque"
+                  Style="{StaticResource PrimaryButton}" Click="Spoiled_Click"/>
+                    <Button DockPanel.Dock="Right" Content="The leaf is clean: try again"
+                  Style="{StaticResource SecondaryButton}" Click="Retry_Click" Margin="0,0,10,0"/>
+                </DockPanel>
+            </StackPanel>
+
+            <Border x:Name="ErrorBanner" Style="{StaticResource ErrorBanner}" Margin="0,16,0,0">
+                <TextBlock x:Name="ErrorMessage" Style="{StaticResource ErrorStyle}" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Assertive"/>
+            </Border>
+        </StackPanel>
+    </Border>
+</Window>

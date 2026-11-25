@@ -1,0 +1,73 @@
+﻿<Window x:Class="Cheque.App.ChequeBooksWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Cheque books" Width="700" Height="660" MinWidth="620" MinHeight="540"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource AppWindow}">
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Cheque books" Style="{StaticResource TitleStyle}"/>
+            <TextBlock x:Name="AccountText" Style="{StaticResource SubtitleStyle}"/>
+
+            <Border Style="{StaticResource Card}" Margin="0,20,0,16">
+                <StackPanel>
+                    <TextBlock Text="Add a new cheque book" FontWeight="SemiBold"/>
+                    <TextBlock Text="Enter the first and last numbers printed on the cheque book, for example 000101 and 000150."
+                     Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>
+
+                    <Grid Margin="0,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="First number" Style="{StaticResource LabelStyle}"/>
+                            <TextBox x:Name="FirstBox" MaxLength="6" AutomationProperties.Name="First cheque number"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Last number" Style="{StaticResource LabelStyle}"/>
+                            <TextBox x:Name="LastBox" MaxLength="6" AutomationProperties.Name="Last cheque number"/>
+                        </StackPanel>
+                        <Button Grid.Column="4" Content="Add cheque book" Style="{StaticResource PrimaryButton}"
+                    VerticalAlignment="Bottom" IsDefault="True" Click="Add_Click"/>
+                    </Grid>
+
+                    <Border x:Name="ErrorBanner" Style="{StaticResource ErrorBanner}" Margin="0,16,0,0">
+                        <TextBlock x:Name="ErrorMessage" Style="{StaticResource ErrorStyle}"
+                       AutomationProperties.LiveSetting="Assertive"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <CheckBox x:Name="InactiveCheck" Content="Show inactive" Margin="0,0,0,12"
+                Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+        </StackPanel>
+
+        <Button DockPanel.Dock="Bottom" Content="Close" Style="{StaticResource SecondaryButton}"
+            IsCancel="True" HorizontalAlignment="Right" Margin="0,16,0,0"/>
+
+        <TextBlock x:Name="EmptyText" DockPanel.Dock="Bottom" Style="{StaticResource SubtitleStyle}"
+               HorizontalAlignment="Center" Margin="0,16,0,0" Visibility="Collapsed"
+               Text="No cheque books yet. Add the first one above."/>
+
+        <DataGrid x:Name="BookGrid">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="NUMBERS" Binding="{Binding RangeText}" Width="1.5*"/>
+                <DataGridTextColumn Header="NEXT CHEQUE" Binding="{Binding NextText}" Width="1.2*"/>
+                <DataGridTextColumn Header="LEAVES LEFT" Binding="{Binding Left}" Width="110"/>
+                <DataGridTextColumn Header="STATUS" Binding="{Binding Status}" Width="90"/>
+                <DataGridTemplateColumn Width="120">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Button Content="{Binding ToggleText}" Style="{StaticResource LinkButton}"
+                      Click="Toggle_Click"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>

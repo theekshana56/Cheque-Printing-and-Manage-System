@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Cheque.App/Cheque.App.csproj" />
+    <Project Path="src/Cheque.Core/Cheque.Core.csproj" />
+    <Project Path="src/Cheque.Data/Cheque.Data.csproj" />
+    <Project Path="src/Cheque.Security/Cheque.Security.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Cheque.Tests/Cheque.Tests.csproj" />
+  </Folder>
+</Solution>

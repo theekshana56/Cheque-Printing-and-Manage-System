@@ -1,0 +1,128 @@
+﻿using System.Data;
+using Cheque.Core;
+using Dapper;
+
+namespace Cheque.Data;
+
+public class SettingsService
+{
+    private readonly Func<IDbConnection> _open;
+    private readonly string _user;
+
+    public SettingsService(Func<IDbConnection> open, string user)
+    {
+        _open = open;
+        _user = user;
+    }
+
+    private class Pair
+    {
+        public string Name { get; set; } = "";
+        public string Value { get; set; } = "";
+    }
+
+    /// <summary>The company's limits. Anything not saved yet uses the defaults.</summary>
+    public FlagOptions LoadFlagOptions()
+    {
+        Dictionary<string, string> saved;
+        using (var conn = _open())
+        {
+            saved = conn.Query<Pair>("SELECT setting_key AS Name, setting_value AS Value FROM app_setting")
+                        .ToDictionary(p => p.Name, p => p.Value);
+        }
+
+        var o = new FlagOptions();
+
+        if (saved.TryGetValue("work_start", out var s) && TimeSpan.TryParseExact(s, @"hh\:mm", null, out var start))
+            o.WorkStart = start;
+        if (saved.TryGetValue("work_end", out var e) && TimeSpan.TryParseExact(e, @"hh\:mm", null, out var end))
+            o.WorkEnd = end;
+        if (saved.TryGetValue("work_days", out var d) && !string.IsNullOrWhiteSpace(d))
+            o.WorkDays = d.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                          .Select(x => (DayOfWeek)int.Parse(x)).ToHashSet();
+        if (saved.TryGetValue("large_amount_cents", out var l) && long.TryParse(l, out var large))
+            o.LargeAmountCents = large;
+        if (saved.TryGetValue("voids_per_day", out var v) && int.TryParse(v, out var voids))
+            o.VoidsPerDay = voids;
+
+        return o;
+    }
+
+    public void SaveFlagOptions(FlagOptions o)
+    {
+        if (o.WorkStart >= o.WorkEnd) throw new ArgumentException("Closing time must be after opening time.");
+        if (o.WorkDays.Count == 0) throw new ArgumentException("Choose at least one working day.");
+        if (o.VoidsPerDay < 1) throw new ArgumentException("Voids per day must be at least 1.");
+        if (o.LargeAmountCents <= 0) throw new ArgumentException("The large-amount limit must be more than zero.");
+
+        var days = string.Join(",", o.WorkDays.OrderBy(x => ((int)x + 6) % 7).Select(x => (int)x));   // Monday first
+
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+
+        void Put(string key, string value) => conn.Execute(
+            @"INSERT INTO app_setting (setting_key, setting_value) VALUES (@key, @value)
+              ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value",
+            new { key, value }, tx);
+
+        Put("work_start", o.WorkStart.ToString(@"hh\:mm"));
+        Put("work_end", o.WorkEnd.ToString(@"hh\:mm"));
+        Put("work_days", days);
+        Put("large_amount_cents", o.LargeAmountCents.ToString());
+        Put("voids_per_day", o.VoidsPerDay.ToString());
+
+        new AuditWriter(conn).Write(_user, "SETTINGS_CHANGED",
+            $"Working time {o.WorkStart:hh\\:mm}-{o.WorkEnd:hh\\:mm}; days {string.Join("/", o.WorkDays.OrderBy(x => ((int)x + 6) % 7).Select(x => x.ToString()[..3]))}; " +
+            $"large amount {Money.Currency} {Money.Format(o.LargeAmountCents)}; voids per day {o.VoidsPerDay}", tx);
+
+        tx.Commit();
+    }
+
+
+    // Where the program looks for update.json (an https address). Empty until the Admin sets it.
+    public string UpdateAddress()
+    {
+        using var conn = _open();
+        return conn.ExecuteScalar<string?>("SELECT setting_value FROM app_setting WHERE setting_key = 'update_address'") ?? "";
+    }
+
+    public void SaveUpdateAddress(string address)
+    {
+        address = (address ?? "").Trim();
+        if (address.Length > 300) throw new ArgumentException("The update address is too long.");
+        if (address.Length > 0 && !(Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps))
+            throw new ArgumentException("The update address must start with https://");
+
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+        conn.Execute(
+            @"INSERT INTO app_setting (setting_key, setting_value) VALUES ('update_address', @address)
+              ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value",
+            new { address }, tx);
+        new AuditWriter(conn).Write(_user, "SETTINGS_CHANGED", $"Update address set to {(address.Length == 0 ? "(none)" : address)}", tx);
+        tx.Commit();
+    }
+
+    public string CompanyName()
+    {
+        using var conn = _open();
+        return conn.ExecuteScalar<string?>("SELECT name FROM company ORDER BY id LIMIT 1") ?? "";
+    }
+
+    public void SaveCompanyName(string name)
+    {
+        name = (name ?? "").Trim();
+        if (name.Length > 80) throw new ArgumentException("The company name is too long (80 letters at most).");
+
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+
+        var id = conn.ExecuteScalar<long?>("SELECT id FROM company ORDER BY id LIMIT 1", transaction: tx);
+        if (id == null) conn.Execute("INSERT INTO company (name) VALUES (@name)", new { name }, tx);
+        else conn.Execute("UPDATE company SET name = @name WHERE id = @id", new { name, id }, tx);
+
+        new AuditWriter(conn).Write(_user, "SETTINGS_CHANGED", $"Company name set to \"{name}\"", tx);
+        tx.Commit();
+    }
+
+}

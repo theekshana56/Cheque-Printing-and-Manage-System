@@ -1,0 +1,269 @@
+﻿using System.Data;
+using Cheque.Core;
+using Cheque.Security;
+using Dapper;
+
+namespace Cheque.Data;
+
+public class BankAccountService
+{
+    private const string AccountColumns =
+        "id AS Id, bank_name AS BankName, branch AS Branch, account_name AS AccountName, " +
+        "account_no_last4 AS Last4, is_active AS IsActive";
+
+    private readonly Func<IDbConnection> _open;
+    private readonly string _user;
+    private readonly byte[] _masterKey;
+
+    public BankAccountService(Func<IDbConnection> open, string user, byte[] masterKey)
+    {
+        _open = open;
+        _user = user;
+        _masterKey = masterKey;
+    }
+
+    // ===== Bank accounts =====
+
+    public List<BankAccount> ListAccounts(bool includeInactive)
+    {
+        using var conn = _open();
+        return conn.Query<BankAccount>(
+            $@"SELECT {AccountColumns} FROM bank_account
+               WHERE (@all = 1 OR is_active = 1)
+               ORDER BY bank_name, account_name",
+            new { all = includeInactive ? 1 : 0 }).ToList();
+    }
+
+    public long AddAccount(BankAccount a, string accountNumber)
+    {
+        ValidateAndTrim(a);
+        var number = CleanNumber(accountNumber);
+
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+
+        if (NumberExists(conn, tx, a.BankName, number, null))
+            throw new InvalidOperationException("This bank account is already in the system.");
+
+        var last4 = number[^4..];
+        var id = conn.ExecuteScalar<long>(
+            @"INSERT INTO bank_account (bank_name, branch, account_name, account_no_last4, account_no_enc, is_active, created_at)
+              VALUES (@BankName, @Branch, @AccountName, @last4, @enc, 1, @now);
+              SELECT last_insert_rowid();",
+            new { a.BankName, a.Branch, a.AccountName, last4, enc = Encrypt(number), now = Now() }, tx);
+
+        new AuditWriter(conn).Write(_user, "BANK_ACCOUNT_ADDED", $"{a.BankName} ****{last4}", tx);
+        tx.Commit();
+        return id;
+    }
+
+    // newAccountNumber = null or empty keeps the stored number as it is
+    public void UpdateAccount(BankAccount a, string? newAccountNumber)
+    {
+        ValidateAndTrim(a);
+
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+
+        var old = conn.QuerySingleOrDefault<BankAccount>(
+            $"SELECT {AccountColumns} FROM bank_account WHERE id = @Id", new { a.Id }, tx)
+            ?? throw new InvalidOperationException("This bank account no longer exists.");
+
+        var changeNumber = !string.IsNullOrWhiteSpace(newAccountNumber);
+        string? enc = null, last4 = null;
+
+        if (changeNumber)
+        {
+            var number = CleanNumber(newAccountNumber!);
+            if (NumberExists(conn, tx, a.BankName, number, a.Id))
+                throw new InvalidOperationException("This bank account is already in the system.");
+            enc = Encrypt(number);
+            last4 = number[^4..];
+        }
+
+        conn.Execute(
+            changeNumber
+                ? @"UPDATE bank_account SET bank_name = @BankName, branch = @Branch, account_name = @AccountName,
+                           account_no_last4 = @last4, account_no_enc = @enc WHERE id = @Id"
+                : @"UPDATE bank_account SET bank_name = @BankName, branch = @Branch, account_name = @AccountName
+                    WHERE id = @Id",
+            new { a.BankName, a.Branch, a.AccountName, a.Id, last4, enc }, tx);
+
+        var audit = new AuditWriter(conn);
+        audit.Write(_user, "BANK_ACCOUNT_EDITED", $"{a.BankName} ****{last4 ?? old.Last4}", tx);
+        if (changeNumber)
+            audit.Write(_user, "BANK_ACCOUNT_NUMBER_CHANGED",
+                        $"{a.BankName} ****{old.Last4} -> ****{last4}", tx);
+
+        tx.Commit();
+    }
+
+    public void SetAccountActive(long id, bool active)
+    {
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+
+        var acc = conn.QuerySingleOrDefault<BankAccount>(
+            $"SELECT {AccountColumns} FROM bank_account WHERE id = @id", new { id }, tx)
+            ?? throw new InvalidOperationException("This bank account no longer exists.");
+
+        conn.Execute("UPDATE bank_account SET is_active = @a WHERE id = @id",
+                     new { a = active ? 1 : 0, id }, tx);
+
+        new AuditWriter(conn).Write(_user,
+            active ? "BANK_ACCOUNT_REACTIVATED" : "BANK_ACCOUNT_DEACTIVATED", Label(acc), tx);
+        tx.Commit();
+    }
+
+    // Shows the full account number. Every reveal is written to the activity log.
+    public string RevealNumber(long id)
+    {
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+
+        var acc = conn.QuerySingleOrDefault<BankAccount>(
+            $"SELECT {AccountColumns} FROM bank_account WHERE id = @id", new { id }, tx)
+            ?? throw new InvalidOperationException("This bank account no longer exists.");
+
+        var enc = conn.ExecuteScalar<string?>(
+            "SELECT account_no_enc FROM bank_account WHERE id = @id", new { id }, tx)
+            ?? throw new InvalidOperationException("No account number is stored for this account.");
+
+        var plain = Decrypt(enc);
+        new AuditWriter(conn).Write(_user, "ACCOUNT_NUMBER_VIEWED", Label(acc), tx);
+        tx.Commit();
+        return plain;
+    }
+
+    // ===== Cheque books =====
+
+    public List<ChequeBook> ListBooks(long accountId, bool includeInactive)
+    {
+        using var conn = _open();
+        return conn.Query<ChequeBook>(
+            @"SELECT b.id AS Id, b.bank_account_id AS BankAccountId,
+                     b.first_number AS FirstNumber, b.last_number AS LastNumber, b.is_active AS IsActive,
+                     (SELECT COUNT(*) FROM cheque c WHERE c.cheque_book_id = b.id) AS Used,
+                     (SELECT MAX(c.cheque_number) FROM cheque c WHERE c.cheque_book_id = b.id) AS HighestUsed
+              FROM cheque_book b
+              WHERE b.bank_account_id = @accountId AND (@all = 1 OR b.is_active = 1)
+              ORDER BY b.first_number",
+            new { accountId, all = includeInactive ? 1 : 0 }).ToList();
+    }
+
+    public long AddBook(long accountId, int first, int last)
+    {
+        if (first < 1 || last < first)
+            throw new InvalidOperationException("The last number must be the same as or higher than the first number.");
+        if (last > 999999)
+            throw new InvalidOperationException("Cheque numbers can have at most 6 digits.");
+        if (last - first + 1 > 1000)
+            throw new InvalidOperationException("A cheque book can have at most 1000 leaves.");
+
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+
+        var acc = conn.QuerySingleOrDefault<BankAccount>(
+            $"SELECT {AccountColumns} FROM bank_account WHERE id = @accountId", new { accountId }, tx)
+            ?? throw new InvalidOperationException("This bank account no longer exists.");
+        if (!acc.IsActive)
+            throw new InvalidOperationException("This bank account is deactivated.");
+
+        var overlaps = conn.ExecuteScalar<long>(
+            @"SELECT COUNT(*) FROM cheque_book
+              WHERE bank_account_id = @accountId AND first_number <= @last AND last_number >= @first",
+            new { accountId, first, last }, tx);
+        if (overlaps > 0)
+            throw new InvalidOperationException("These numbers overlap with another cheque book on this account.");
+
+        var id = conn.ExecuteScalar<long>(
+            @"INSERT INTO cheque_book (bank_account_id, first_number, last_number, is_active, created_at)
+              VALUES (@accountId, @first, @last, 1, @now);
+              SELECT last_insert_rowid();",
+            new { accountId, first, last, now = Now() }, tx);
+
+        new AuditWriter(conn).Write(_user, "CHEQUE_BOOK_ADDED", $"{Label(acc)}: {first:D6}-{last:D6}", tx);
+        tx.Commit();
+        return id;
+    }
+
+    public void SetBookActive(long bookId, bool active)
+    {
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+
+        var info = conn.QuerySingleOrDefault<BookInfo>(
+            @"SELECT b.first_number AS First, b.last_number AS Last,
+                     a.bank_name AS BankName, a.account_no_last4 AS Last4
+              FROM cheque_book b JOIN bank_account a ON a.id = b.bank_account_id
+              WHERE b.id = @bookId", new { bookId }, tx)
+            ?? throw new InvalidOperationException("This cheque book no longer exists.");
+
+        conn.Execute("UPDATE cheque_book SET is_active = @a WHERE id = @bookId",
+                     new { a = active ? 1 : 0, bookId }, tx);
+
+        new AuditWriter(conn).Write(_user,
+            active ? "CHEQUE_BOOK_REACTIVATED" : "CHEQUE_BOOK_DEACTIVATED",
+            $"{info.BankName} ****{info.Last4}: {info.First:D6}-{info.Last:D6}", tx);
+        tx.Commit();
+    }
+
+    // ===== Helpers =====
+
+    private static string Now() => DateTime.UtcNow.ToString("o");
+
+    private static string Label(BankAccount a) => $"{a.BankName} ****{a.Last4}";
+
+    private string Encrypt(string number) => FieldCrypto.Protect(number, _masterKey);
+    private string Decrypt(string stored) => FieldCrypto.Unprotect(stored, _masterKey);
+
+    private static void ValidateAndTrim(BankAccount a)
+    {
+        a.BankName = (a.BankName ?? "").Trim();
+        a.AccountName = (a.AccountName ?? "").Trim();
+        a.Branch = string.IsNullOrWhiteSpace(a.Branch) ? null : a.Branch.Trim();
+
+        if (a.BankName.Length == 0)
+            throw new InvalidOperationException("Please enter the bank name.");
+        if (a.AccountName.Length == 0)
+            throw new InvalidOperationException("Please enter the account name (the name on the account).");
+        if (a.BankName.Length > 80 || a.AccountName.Length > 120 || (a.Branch?.Length ?? 0) > 80)
+            throw new InvalidOperationException("One of the names is too long.");
+    }
+
+    private static string CleanNumber(string? raw)
+    {
+        var s = (raw ?? "").Replace(" ", "").Replace("-", "");
+        if (s.Length < 4 || s.Length > 30 || !s.All(char.IsAsciiLetterOrDigit))
+            throw new InvalidOperationException(
+                "Enter the account number using letters and digits only (4 to 30 characters).");
+        return s;
+    }
+
+    // Numbers are stored encrypted with a random value each time, so duplicates are found
+    // by comparing the few accounts at the same bank that end with the same 4 digits.
+    private bool NumberExists(IDbConnection conn, IDbTransaction tx, string bankName, string number, long? exceptId)
+    {
+        var rows = conn.Query<EncRow>(
+            @"SELECT id AS Id, account_no_enc AS Enc FROM bank_account
+              WHERE bank_name = @bankName COLLATE NOCASE
+                AND account_no_last4 = @last4 AND account_no_enc IS NOT NULL",
+            new { bankName, last4 = number[^4..] }, tx);
+
+        return rows.Any(r => r.Id != exceptId && Decrypt(r.Enc) == number);
+    }
+
+    private class EncRow
+    {
+        public long Id { get; set; }
+        public string Enc { get; set; } = "";
+    }
+
+    private class BookInfo
+    {
+        public int First { get; set; }
+        public int Last { get; set; }
+        public string BankName { get; set; } = "";
+        public string? Last4 { get; set; }
+    }
+}

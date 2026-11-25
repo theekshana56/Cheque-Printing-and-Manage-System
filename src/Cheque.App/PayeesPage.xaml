@@ -1,0 +1,68 @@
+﻿<UserControl x:Class="Cheque.App.PayeesPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="Page_Loaded">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left">
+                    <TextBlock Text="Payees" Style="{StaticResource TitleStyle}"/>
+                    <TextBlock Text="People and companies you write cheques to." Style="{StaticResource SubtitleStyle}"/>
+                </StackPanel>
+                <Button DockPanel.Dock="Right" Content="Add payee" Style="{StaticResource PrimaryButton}"
+                Click="Add_Click" VerticalAlignment="Top"/>
+                <Button DockPanel.Dock="Right" Content="Export" Style="{StaticResource SecondaryButton}"
+                Click="Export_Click" VerticalAlignment="Top" Margin="0,0,10,0"/>
+                <Button DockPanel.Dock="Right" Content="Import from Excel" Style="{StaticResource SecondaryButton}"
+                Click="Import_Click" VerticalAlignment="Top" Margin="0,0,10,0"/>
+            </DockPanel>
+
+            <DockPanel Margin="0,20,0,16">
+                <CheckBox x:Name="InactiveCheck" DockPanel.Dock="Right" Content="Show inactive"
+                  VerticalAlignment="Center" Margin="16,0,0,0"
+                  Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+                <Grid>
+                    <TextBox x:Name="SearchBox" TextChanged="Filter_Changed"
+                   AutomationProperties.Name="Search payees"/>
+                    <TextBlock Text="Search by name or contact…" IsHitTestVisible="False"
+                     Foreground="{StaticResource TextMutedBrush}"
+                     Margin="14,0,0,0" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </DockPanel>
+        </StackPanel>
+
+        <TextBlock x:Name="EmptyText" DockPanel.Dock="Bottom" Style="{StaticResource SubtitleStyle}"
+               HorizontalAlignment="Center" Margin="0,24,0,0" Visibility="Collapsed"/>
+
+        <DataGrid x:Name="PayeeGrid" MouseDoubleClick="Grid_DoubleClick">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="NAME" Binding="{Binding Name}" Width="2*"/>
+                <DataGridTextColumn Header="CONTACT" Binding="{Binding Contact}" Width="1.5*"/>
+                <DataGridTextColumn Header="NOTES" Binding="{Binding Notes}" Width="2*"/>
+                <DataGridTextColumn Header="STATUS" Binding="{Binding Status}" Width="90"/>
+                <DataGridTemplateColumn Width="190">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Edit" Style="{StaticResource LinkButton}" Click="Edit_Click"/>
+                                <Button Content="{Binding ToggleText}" Style="{StaticResource LinkButton}"
+                        Click="Toggle_Click"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

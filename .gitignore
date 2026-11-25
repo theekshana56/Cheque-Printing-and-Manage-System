@@ -1,0 +1,13 @@
+# build output
+bin/
+obj/
+.vs/
+
+
+# secrets: never commit these
+*.key
+vendor-private.key
+update-private.key
+publish/
+installer-output/
+Sampath-cheque-scan.png 

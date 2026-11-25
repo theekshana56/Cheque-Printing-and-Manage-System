@@ -1,0 +1,85 @@
+﻿<UserControl x:Class="Cheque.App.HomePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="Page_Loaded">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <TextBlock x:Name="GreetingText" Style="{StaticResource TitleStyle}"/>
+            <TextBlock Text="Here is what is happening today." Style="{StaticResource SubtitleStyle}"/>
+
+            <Border x:Name="AlertBox" Visibility="Collapsed" Margin="0,20,0,0" Padding="16,12"
+              CornerRadius="8" Background="#FFF7E6" BorderBrush="#F5C77E" BorderThickness="1">
+                <TextBlock x:Name="AlertText" TextWrapping="Wrap" Foreground="#93370D" LineHeight="22"/>
+            </Border>
+
+            <WrapPanel Margin="0,20,0,0">
+                <Border Style="{StaticResource Card}" Width="230" Margin="0,0,16,16">
+                    <StackPanel>
+                        <TextBlock x:Name="DraftsNumber" FontSize="32" FontWeight="SemiBold"/>
+                        <TextBlock Text="Drafts waiting to print" Style="{StaticResource HintStyle}"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Width="230" Margin="0,0,16,16">
+                    <StackPanel>
+                        <TextBlock x:Name="PrintedNumber" FontSize="32" FontWeight="SemiBold"/>
+                        <TextBlock Text="Printed today" Style="{StaticResource HintStyle}"/>
+                        <TextBlock x:Name="PrintedSub" Style="{StaticResource HintStyle}"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Width="230" Margin="0,0,16,16">
+                    <StackPanel>
+                        <TextBlock x:Name="VoidedNumber" FontSize="32" FontWeight="SemiBold"/>
+                        <TextBlock Text="Voided today" Style="{StaticResource HintStyle}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Admin only -->
+                <StackPanel x:Name="AdminTiles" Orientation="Horizontal" Visibility="Collapsed">
+                    <Border Style="{StaticResource Card}" Width="230" Margin="0,0,16,16">
+                        <StackPanel>
+                            <TextBlock x:Name="AttentionNumber" FontSize="32" FontWeight="SemiBold"/>
+                            <TextBlock Text="Need attention today" Style="{StaticResource HintStyle}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Width="230" Margin="0,0,16,16">
+                        <StackPanel>
+                            <TextBlock x:Name="LogStatusText" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"
+                         Margin="0,8,0,8"/>
+                            <TextBlock Text="Activity log check" Style="{StaticResource HintStyle}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </WrapPanel>
+
+            <Border x:Name="RecentCard" Style="{StaticResource Card}" Margin="0,4,0,0" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Latest activity" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,12"/>
+                    <TextBlock x:Name="EmptyRecent" Text="Nothing has happened yet." Style="{StaticResource HintStyle}"
+                     Visibility="Collapsed"/>
+                    <ItemsControl x:Name="RecentList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="22"/>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="110"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Marker}" Foreground="#B54708" FontWeight="Bold"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding WhenText}"
+                             Foreground="{StaticResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Who}"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding Sentence}" TextWrapping="Wrap"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

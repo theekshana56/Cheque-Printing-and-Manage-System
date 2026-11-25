@@ -1,0 +1,34 @@
+﻿<UserControl x:Class="Cheque.App.BackupPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="Page_Loaded">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Text="Backup" Style="{StaticResource TitleStyle}"/>
+            <TextBlock Text="A backup is one file with all your data, still encrypted. Keep copies away from this computer."
+                 Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"/>
+
+            <Border Style="{StaticResource Card}" Margin="0,20,0,0">
+                <StackPanel>
+                    <TextBlock Text="Last backup" Style="{StaticResource LabelStyle}"/>
+                    <TextBlock x:Name="LastText" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <Button x:Name="BackupButton" Content="Back up now" Style="{StaticResource PrimaryButton}"
+                  Margin="0,18,0,0" HorizontalAlignment="Left" Click="Backup_Click"/>
+                    <TextBlock x:Name="BackupMessage" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                    <TextBlock Text="Choose a USB drive or another computer on the network. A backup on this same drive will not help if the drive fails."
+                     Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="RestoreCard" Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Restore from a backup" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,6,0,0"
+                     Text="Replaces all current data with the data in the backup. Your current files are kept aside, not deleted. The app closes, and you sign in again with the passwords that were in use when the backup was made."/>
+                    <Button Content="Restore…" Style="{StaticResource SecondaryButton}" Margin="0,14,0,0"
+                  HorizontalAlignment="Left" Click="Restore_Click"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

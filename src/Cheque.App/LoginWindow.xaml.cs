@@ -1,0 +1,146 @@
+﻿using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Threading;
+using Cheque.Data;
+using Cheque.Security;
+
+namespace Cheque.App;
+
+public partial class LoginWindow : Window
+{
+    private readonly DispatcherTimer _lockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private bool _busy;
+
+    private static string LastUserFile => Path.Combine(AppPaths.DataDir, "last_user.txt");
+    private string SelectedSlot => AdminRadio.IsChecked == true ? "admin" : "accountant";
+
+    public LoginWindow()
+    {
+        InitializeComponent();
+        _lockTimer.Tick += (_, _) => UpdateLock();
+
+        // Remember who signed in last time
+        var last = File.Exists(LastUserFile) ? File.ReadAllText(LastUserFile).Trim() : "";
+        if (last == "admin") AdminRadio.IsChecked = true; else AccountantRadio.IsChecked = true;
+
+        Loaded += (_, _) => { PasswordInput.FocusInput(); UpdateLock(); };
+    }
+
+    private void ShowError(string message)
+    {
+        ErrorMessage.Text = "⚠  " + message;
+        ErrorBanner.Visibility = Visibility.Visible;
+    }
+
+    private void HideError() => ErrorBanner.Visibility = Visibility.Collapsed;
+
+    private void SetBusy(bool busy)
+    {
+        _busy = busy;
+        Mouse.OverrideCursor = busy ? Cursors.Wait : null;
+        LoginButton.IsEnabled = !busy;
+        LoginButton.Content = busy ? "Signing in…" : "Sign in";
+        UserPanel.IsEnabled = !busy;
+        PasswordInput.IsEnabled = !busy;
+    }
+
+    // Shows a live countdown while sign-in is temporarily locked
+    private void UpdateLock()
+    {
+        var left = LoginGuard.SecondsLocked();
+        if (left > 0)
+        {
+            ShowError($"Too many wrong attempts. You can try again in {left} s.");
+            LoginButton.IsEnabled = false;
+            if (!_lockTimer.IsEnabled) _lockTimer.Start();
+        }
+        else
+        {
+            if (_lockTimer.IsEnabled) { _lockTimer.Stop(); HideError(); }
+            if (!_busy) LoginButton.IsEnabled = true;
+        }
+    }
+
+    private async void Login_Click(object sender, RoutedEventArgs e)
+    {
+        HideError();
+        if (LoginGuard.SecondsLocked() > 0) { UpdateLock(); return; }
+
+        var slot = SelectedSlot;
+        var password = PasswordInput.Password;
+        if (password.Length == 0)
+        {
+            ShowError("Enter your password.");
+            PasswordInput.FocusInput();
+            return;
+        }
+
+        SetBusy(true);
+        try
+        {
+            var master = await Task.Run(() => KeyVault.UnlockWithPassword(AppPaths.KeyFile, slot, password));
+            if (master == null)
+            {
+                LoginGuard.RecordFailure(slot);
+                PasswordInput.Clear();
+                var left = 3 - LoginGuard.RecentFailures();
+                ShowError(left > 0
+                    ? $"Wrong password. {left} {(left == 1 ? "try" : "tries")} left before a short wait."
+                    : "Wrong password.");
+                return;
+            }
+
+            Session.Start(slot, slot, master);
+
+            if (KeyVault.MustChangePassword(AppPaths.KeyFile, slot))
+            {
+                Mouse.OverrideCursor = null;
+                var nw = new NewPasswordWindow { Owner = this };
+                if (nw.ShowDialog() != true)
+                {
+                    Session.Clear();
+                    ShowError("You need to choose a new password to continue.");
+                    return;
+                }
+                Mouse.OverrideCursor = Cursors.Wait;
+                var newPassword = nw.NewPassword;
+                await Task.Run(() => KeyVault.SetPassword(AppPaths.KeyFile, slot, newPassword, master));
+            }
+
+            var failed = LoginGuard.Pending().Select(f => (f.AtUtc.ToString("o"), f.User)).ToList();
+            await Task.Run(() => DatabaseSetup.OnLogin(AppPaths.DbFile, Session.KeyHex, slot, failed));
+            await Task.Run(() => RestoreNote.ApplyAfterLogin(slot));
+            LoginGuard.Clear();
+            File.WriteAllText(LastUserFile, slot);
+
+            DialogResult = true;
+        }
+        catch (Exception ex)
+        {
+            Session.Clear();
+            ShowError("Could not open your data: " + ex.Message);
+        }
+        finally
+        {
+            SetBusy(false);
+            UpdateLock();
+            PasswordInput.FocusInput();
+        }
+    }
+
+    private void Forgot_Click(object sender, RoutedEventArgs e)
+        => new ForgotPasswordWindow { Owner = this }.ShowDialog();
+
+    private void Licences_Click(object sender, RoutedEventArgs e)
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.txt");
+        if (File.Exists(file))
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true });
+        else
+            MessageBox.Show("The licence notices file was not found.", "Cheque System",
+                            MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+}

@@ -1,0 +1,59 @@
+﻿<Window x:Class="Cheque.App.ChequeEditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Cheque" Width="560" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Style="{StaticResource AppWindow}">
+    <Border Style="{StaticResource Card}" Margin="24">
+        <StackPanel>
+            <TextBlock x:Name="HeadingText" Style="{StaticResource TitleStyle}"/>
+            <TextBlock x:Name="NumberText" FontSize="18" FontWeight="SemiBold"
+                 Foreground="{StaticResource AccentBrush}"/>
+
+            <!-- New cheque: choose the book -->
+            <StackPanel x:Name="BookPanel">
+                <TextBlock Text="Bank account and cheque book" Style="{StaticResource LabelStyle}"/>
+                <ComboBox x:Name="BookCombo" DisplayMemberPath="Text" Height="40"
+                  VerticalContentAlignment="Center" SelectionChanged="Book_Changed"
+                  AutomationProperties.Name="Cheque book"/>
+                <TextBlock x:Name="NoBooksNote" Style="{StaticResource ErrorStyle}" TextWrapping="Wrap"
+                   Margin="0,8,0,0" Visibility="Collapsed"
+                   Text="There is no cheque book with unused numbers. Add a bank account and a cheque book first."/>
+            </StackPanel>
+
+            <!-- Editing a draft: the book is fixed -->
+            <TextBlock x:Name="InfoText" Style="{StaticResource HintStyle}" Visibility="Collapsed"/>
+
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="+ New payee" Style="{StaticResource LinkButton}"
+                Click="NewPayee_Click" VerticalAlignment="Bottom"/>
+                <TextBlock Text="Payee" Style="{StaticResource LabelStyle}"/>
+            </DockPanel>
+            <ComboBox x:Name="PayeeCombo" IsEditable="True" DisplayMemberPath="Name"
+                TextSearch.TextPath="Name" Height="40" VerticalContentAlignment="Center"
+                AutomationProperties.Name="Payee"/>
+
+            <TextBlock Text="Amount" Style="{StaticResource LabelStyle}"/>
+            <TextBox x:Name="AmountBox" TextChanged="Amount_Changed" AutomationProperties.Name="Amount"/>
+            <Border Background="#F2F4F7" CornerRadius="8" Padding="12,10" Margin="0,8,0,0">
+                <TextBlock x:Name="WordsText" TextWrapping="Wrap" FontWeight="SemiBold"/>
+            </Border>
+
+            <TextBlock Text="Date" Style="{StaticResource LabelStyle}"/>
+            <DatePicker x:Name="DatePick" Height="40" Width="200" HorizontalAlignment="Left"
+                  VerticalContentAlignment="Center" AutomationProperties.Name="Cheque date"/>
+
+            <Border x:Name="ErrorBanner" Style="{StaticResource ErrorBanner}" Margin="0,16,0,0">
+                <TextBlock x:Name="ErrorMessage" Style="{StaticResource ErrorStyle}" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Assertive"/>
+            </Border>
+
+            <DockPanel Margin="0,24,0,0" LastChildFill="False">
+                <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Save cheque"
+                Style="{StaticResource PrimaryButton}" IsDefault="True" Click="Save_Click"/>
+                <Button DockPanel.Dock="Right" Content="Cancel" Style="{StaticResource SecondaryButton}"
+                IsCancel="True" Margin="0,0,10,0"/>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</Window>

@@ -1,0 +1,1 @@
+﻿ALTER TABLE cheque_print ADD COLUMN words_language TEXT;
