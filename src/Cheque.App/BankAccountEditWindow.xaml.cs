@@ -32,6 +32,7 @@ public partial class BankAccountEditWindow : Window
             };
 
         HeadingText.Text = _isNew ? "Add bank account" : "Edit bank account";
+        BankBox.ItemsSource = BankLibrary.Banks;           // the Sri Lankan banks the program knows
         BankBox.Text = _account.BankName;
         BranchBox.Text = _account.Branch ?? "";
         AccountNameBox.Text = _account.AccountName;
@@ -51,7 +52,11 @@ public partial class BankAccountEditWindow : Window
                               "is recorded in the activity log.";
         }
 
-        Loaded += (_, _) => { BankBox.Focus(); BankBox.SelectAll(); };
+        Loaded += (_, _) =>
+        {
+            BankBox.Focus();
+            (BankBox.Template.FindName("PART_EditableTextBox", BankBox) as System.Windows.Controls.TextBox)?.SelectAll();
+        };
     }
 
     private void ShowError(string message)

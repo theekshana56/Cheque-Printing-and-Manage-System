@@ -50,8 +50,16 @@
                 <DataGridTextColumn Header="NAME" Binding="{Binding Name}" Width="2*"/>
                 <DataGridTextColumn Header="CONTACT" Binding="{Binding Contact}" Width="1.5*"/>
                 <DataGridTextColumn Header="NOTES" Binding="{Binding Notes}" Width="2*"/>
-                <DataGridTextColumn Header="STATUS" Binding="{Binding Status}" Width="90"/>
-                <DataGridTemplateColumn Width="190">
+                <DataGridTemplateColumn Header="STATUS" Width="110" SortMemberPath="Status">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource StatusBadge}">
+                                <TextBlock Text="{Binding Status}" Style="{StaticResource StatusBadgeText}"/>
+                            </Border>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="Auto" MinWidth="170">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">

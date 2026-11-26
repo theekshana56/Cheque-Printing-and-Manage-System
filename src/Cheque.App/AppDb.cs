@@ -17,4 +17,8 @@ public static class AppDb
     public static ChequeService Cheques() => new(Open, Session.UserName);
 
     public static TemplateService Templates() => new(Open, Session.UserName);
+
+    public static CalendarService Calendar() => new(Open, Session.UserName);
+
+    public static NotificationService Notifications() => new(Open, Session.UserName);
 }

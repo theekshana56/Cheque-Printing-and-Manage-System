@@ -1,5 +1,13 @@
-﻿using System.Windows;
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Cheque.Data;
 
 namespace Cheque.App;
@@ -8,15 +16,35 @@ public partial class MainWindow : Window
 {
     public bool SignedOut { get; private set; }
 
+    private string _current = "home";
+    private string? _chequeStatus;     // status filter for the next Cheques page (from the Home page)
+    private bool _writeNew;            // open "Write cheque" as soon as the Cheques page shows
+
     public MainWindow()
     {
         InitializeComponent();
 
         var isAdmin = Session.Role == "admin";
-        UserText.Text = "Signed in as " + (isAdmin ? "Admin" : "Accountant");
-        NavActivity.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
+        UserText.Text = "Signed in as " + Session.DisplayName + (isAdmin && Session.DisplayName != "Admin" ? " (Admin)" : "");
+        VersionText.Text = "Version " + UpdateService.CurrentVersion;
+
+        // Pages only the Admin can use are not shown to the Accountant at all
+        var adminOnly = isAdmin ? Visibility.Visible : Visibility.Collapsed;
+        NavActivity.Visibility = adminOnly;
+        NavReports.Visibility = adminOnly;
+        NavSettings.Visibility = adminOnly;
+        NavUsers.Visibility = adminOnly;
 
         Navigate("home");
+        PreviewKeyDown += Shortcut_KeyDown;
+
+        Loaded += (_, _) => Reminders.Start(this);      // payment reminders and new-version notices
+        Loaded += (_, _) =>
+        {
+            // The first time each person signs in on this PC, show them around
+            if (!TourDone()) Dispatcher.BeginInvoke(new Action(StartTour), DispatcherPriority.ApplicationIdle);
+        };
+        Closed += (_, _) => Reminders.Stop();
     }
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
@@ -25,35 +53,376 @@ public partial class MainWindow : Window
         Navigate((string)((RadioButton)sender).Tag);
     }
 
+    // Opens a page from code (Home page buttons, shortcuts) and highlights it in the menu
+    public void GoTo(string key, string? chequeStatus = null, bool writeNew = false)
+    {
+        _chequeStatus = chequeStatus;
+        _writeNew = writeNew;
+
+        var nav = new[] { NavHome, NavCheques, NavCalendar, NavNotifications, NavPayees, NavBanks, NavBackup, NavActivity, NavReports, NavUsers, NavSettings }
+                  .FirstOrDefault(r => (string)r.Tag == key && r.Visibility == Visibility.Visible);
+        if (nav != null && nav.IsChecked != true) nav.IsChecked = true;     // Nav_Checked opens the page
+        else Navigate(key);
+    }
+
+    // Ctrl+N writes a cheque, Ctrl+F jumps to the page's search box, F5 loads the page again
+    private void Shortcut_KeyDown(object sender, KeyEventArgs e)
+    {
+        var ctrl = Keyboard.Modifiers == ModifierKeys.Control;
+
+        // During the tour: arrows move through it, Esc ends it, the usual shortcuts wait
+        if (TourLayer.Visibility == Visibility.Visible)
+        {
+            if (e.Key == Key.Escape) EndTour();
+            else if (e.Key == Key.Right) NextTourStep();
+            else if (e.Key == Key.Left && _tourIndex > 0) ShowTourStep(_tourIndex - 1);
+            else if (!(ctrl || e.Key == Key.F5)) return;
+            e.Handled = true;
+            return;
+        }
+
+        if (ctrl && e.Key == Key.N)
+        {
+            GoTo("cheques", writeNew: true);
+            e.Handled = true;
+        }
+        else if (ctrl && e.Key == Key.F && (PageHost.Content as FrameworkElement)?.FindName("SearchBox") is TextBox search)
+        {
+            search.Focus();
+            search.SelectAll();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F5)
+        {
+            GoTo(_current);
+            e.Handled = true;
+        }
+    }
+
     private void Navigate(string key)
     {
+        _current = key;
+        var status = _chequeStatus;
+        var writeNew = _writeNew;
+        _chequeStatus = null;
+        _writeNew = false;
+
         PageHost.Content = key switch
         {
             "payees" => new PayeesPage(),
             "home" => new HomePage(),
             "banks" => new BankAccountsPage(),
-            "cheques" => new ChequesPage(),
+            "cheques" => new ChequesPage(status, writeNew),
+            "calendar" => new CalendarPage(),
+            "notifications" => new NotificationsPage(),
             "activity" when Session.Role == "admin" => new ActivityLogPage(),
             "activity" => new PlaceholderPage("Not available", "Only the Admin can view the activity log."),
             "reports" when Session.Role == "admin" => new ReportsPage(),
             "settings" when Session.Role == "admin" => new SettingsPage(),
+            "users" when Session.Role == "admin" => new UsersPage(),
             "reports" or "settings" => new PlaceholderPage("Not available", "Only the Admin can use this page."),
             "backup" => new BackupPage(),
             _ => new PlaceholderPage("Welcome", "Choose something from the menu on the left.")
         };
     }
 
+    // ===== Guided tour =====
+    // Dims the window, lights up one part at a time and explains it. Shown once to each person on this PC;
+    // "Take the tour" in the menu shows it again. "Skip tour" or Esc ends it at any point.
+
+    private record TourStep(string Title, string Text, Func<FrameworkElement?>? Target = null, string? Page = null);
+
+    private List<TourStep> _tour = new();
+    private int _tourIndex;
+
+    private static string TourFile => Path.Combine(AppPaths.DataDir, "ui", $"tour-{Session.UserName}.done");
+
+    private static bool TourDone()
+    {
+        try { return File.Exists(TourFile); }
+        catch { return true; }
+    }
+
+    private static void MarkTourDone()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(TourFile)!);
+            File.WriteAllText(TourFile, "1");
+        }
+        catch { /* the tour then shows again next time; nothing else depends on it */ }
+    }
+
+    private FrameworkElement? InPage(string name) => (PageHost.Content as FrameworkElement)?.FindName(name) as FrameworkElement;
+
+    private List<TourStep> TourSteps()
+    {
+        var steps = new List<TourStep>
+        {
+            new("Welcome to Cheque System",
+                "This short tour shows you around. It takes about a minute. You can skip it now and take it again any time with \"Take the tour\" at the bottom of the menu.",
+                Page: "home"),
+            new("The menu",
+                "Every part of the program is one click away here. The page you are on is highlighted.",
+                () => NavPanel, "home"),
+            new("Home",
+                "Today at a glance: drafts waiting to print, cheques printed and voided today, and reminders such as a cheque book running out or a backup that is due. Click a number to open that list.",
+                () => NavHome, "home"),
+            new("Write a cheque",
+                "Start a new cheque here, or press Ctrl+N on any page. \"Save and print\" saves it and takes you straight to printing.",
+                () => InPage("WriteButton"), "home"),
+            new("Bank accounts",
+                "Start here the first time: add your bank account and its cheque books. \"Layout\" sets where each detail prints on that bank's cheque leaf.",
+                () => NavBanks, "banks"),
+            new("Payees",
+                "The people and companies you pay. Add them one by one, or import a whole list from Excel.",
+                () => NavPayees, "payees"),
+            new("Cheques",
+                "Every cheque you write: drafts, printed and void. Print a draft from its row. A mistake is voided, never deleted, so every leaf of the cheque book is accounted for.",
+                () => NavCheques, "cheques"),
+            new("Payment calendar",
+                "Cheques by their date and the payments you know are coming, such as rent or suppliers. Add a planned payment once and you get a reminder in the corner of the screen before it is due, then write the cheque in one click.",
+                () => NavCalendar, "calendar"),
+            new("Notifications",
+                "Every reminder and every new version of the program is kept here. The red number shows how many are new. A small notice also pops up in the corner of the screen when something new arrives.",
+                () => NavNotifications, "notifications"),
+            new("Before your first real cheque",
+                "In the print window, do a \"Test print\" on plain paper and print the \"Alignment ruler\". Hold the paper over a real leaf against the light: if anything sits off its line, move it with the arrows, 0.5 mm per click.",
+                Page: "cheques"),
+            new("Backup",
+                "Back up often, to a USB drive or another computer. A backup holds all your data, still encrypted. The Home page reminds you when one is due.",
+                () => NavBackup, "backup"),
+        };
+
+        if (Session.Role == "admin")
+        {
+            steps.Add(new("Activity log",
+                "Every action by every person is recorded here and cannot be changed afterwards. Risky actions, such as voiding a printed cheque, are highlighted.",
+                () => NavActivity, "activity"));
+            steps.Add(new("Reports",
+                "The cheque register, the daily report and the list of things worth checking, ready to save as PDF or Excel.",
+                () => NavReports, "reports"));
+            steps.Add(new("Users",
+                "Add each accountant here, with their own sign-in name and a temporary password. They choose their own password the first time they sign in.",
+                () => NavUsers, "users"));
+            steps.Add(new("Settings",
+                "Working hours and limits that flag unusual activity, program updates and your company details.",
+                () => NavSettings, "settings"));
+        }
+
+        steps.Add(new("Your account",
+            "Change your password or sign out here. A backup is made by itself when you sign out.",
+            () => AccountPanel, "home"));
+        steps.Add(new("You're all set",
+            "That is the tour. Take it again any time with \"Take the tour\" at the bottom of the menu.",
+            Page: "home"));
+        return steps;
+    }
+
+    private void Tour_Click(object sender, RoutedEventArgs e) => StartTour();
+
+    private void StartTour()
+    {
+        if (!IsLoaded || TourLayer.Visibility == Visibility.Visible) return;
+        _tour = TourSteps();
+        TourLayer.Visibility = Visibility.Visible;
+        ShowTourStep(0);
+        TourNext.Focus();
+    }
+
+    private void EndTour()
+    {
+        TourLayer.Visibility = Visibility.Collapsed;
+        MarkTourDone();
+        GoTo("home");
+    }
+
+    private void NextTourStep()
+    {
+        if (_tourIndex >= _tour.Count - 1) EndTour();
+        else ShowTourStep(_tourIndex + 1);
+    }
+
+    private void TourNext_Click(object sender, RoutedEventArgs e) => NextTourStep();
+    private void TourBack_Click(object sender, RoutedEventArgs e) => ShowTourStep(_tourIndex - 1);
+    private void TourSkip_Click(object sender, RoutedEventArgs e) => EndTour();
+    private void TourLayer_SizeChanged(object sender, SizeChangedEventArgs e) => PlaceTour();
+
+    private void ShowTourStep(int index)
+    {
+        if (_tour.Count == 0) return;
+        _tourIndex = Math.Clamp(index, 0, _tour.Count - 1);
+        var step = _tour[_tourIndex];
+        if (step.Page != null && step.Page != _current) GoTo(step.Page);    // show the page being explained
+
+        var first = _tourIndex == 0;
+        var last = _tourIndex == _tour.Count - 1;
+        TourStepText.Text = first ? "QUICK TOUR" : $"{_tourIndex} OF {_tour.Count - 1}";
+        TourTitle.Text = step.Title;
+        TourText.Text = step.Text;
+        TourBack.Visibility = first || last ? Visibility.Collapsed : Visibility.Visible;
+        TourSkip.Visibility = last ? Visibility.Collapsed : Visibility.Visible;
+        TourNext.Content = first ? "Show me around" : last ? "Finish" : "Next";
+
+        var accent = (Brush)FindResource("AccentBrush");
+        var line = (Brush)FindResource("LineBrush");
+        TourDots.Children.Clear();
+        for (var i = 0; i < _tour.Count; i++)
+            TourDots.Children.Add(new Border
+            {
+                Width = i == _tourIndex ? 18 : 6,
+                Height = 6,
+                CornerRadius = new CornerRadius(3),
+                Margin = new Thickness(0, 0, 5, 0),
+                Background = i == _tourIndex ? accent : line
+            });
+
+        TourCard.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
+        Dispatcher.BeginInvoke(new Action(PlaceTour), DispatcherPriority.Loaded);   // after the page is laid out
+    }
+
+    // Cuts a lit-up hole round the part being explained and puts the card beside it
+    private void PlaceTour()
+    {
+        if (TourLayer.Visibility != Visibility.Visible || _tour.Count == 0) return;
+        var w = TourLayer.ActualWidth;
+        var h = TourLayer.ActualHeight;
+        if (w <= 0 || h <= 0) return;
+
+        Rect? hole = null;
+        var target = _tour[_tourIndex].Target?.Invoke();
+        if (target != null && target.IsVisible && target.ActualWidth > 0)
+        {
+            try
+            {
+                var r = target.TransformToVisual(TourLayer).TransformBounds(new Rect(0, 0, target.ActualWidth, target.ActualHeight));
+                r.Inflate(6, 6);
+                hole = r;
+            }
+            catch (InvalidOperationException) { /* not on screen yet: show the card in the middle */ }
+        }
+
+        var whole = new RectangleGeometry(new Rect(0, 0, w, h));
+        TourShade.Data = hole is Rect spot
+            ? new CombinedGeometry(GeometryCombineMode.Exclude, whole, new RectangleGeometry(spot, 10, 10))
+            : whole;
+
+        TourCard.Measure(new Size(TourCard.Width, double.PositiveInfinity));
+        var cw = TourCard.Width;
+        var ch = TourCard.DesiredSize.Height;
+        double left, top;
+
+        if (hole is Rect s)
+        {
+            TourRing.Visibility = Visibility.Visible;
+            Canvas.SetLeft(TourRing, s.Left);
+            Canvas.SetTop(TourRing, s.Top);
+            TourRing.Width = s.Width;
+            TourRing.Height = s.Height;
+
+            if (s.Right + 24 + cw <= w)                // room on the right (the menu): beside it
+            {
+                left = s.Right + 24;
+                top = s.Top + s.Height / 2 - ch / 2;
+            }
+            else if (s.Bottom + 16 + ch <= h)          // otherwise below
+            {
+                left = s.Left;
+                top = s.Bottom + 16;
+            }
+            else                                        // or above
+            {
+                left = s.Left;
+                top = s.Top - 16 - ch;
+            }
+        }
+        else
+        {
+            TourRing.Visibility = Visibility.Collapsed;
+            left = (w - cw) / 2;
+            top = (h - ch) / 2;
+        }
+
+        Canvas.SetLeft(TourCard, Math.Max(16, Math.Min(left, w - cw - 16)));
+        Canvas.SetTop(TourCard, Math.Max(16, Math.Min(top, h - ch - 16)));
+    }
+
+    // ===== Notices (from Reminders) =====
+
+    // True while a dialog of this window is open (printing, writing a cheque...): notices must not interrupt it
+    private bool DialogOpen()
+        => Application.Current.Windows.OfType<Window>().Any(w => w != this && w.Owner == this && w.IsVisible);
+
+    private void BringToFront()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    // "Open calendar" on a notice
+    public void ShowPage(string key)
+    {
+        BringToFront();
+        if (DialogOpen() || TourLayer.Visibility == Visibility.Visible) return;
+        GoTo(key);
+    }
+
+    // The red number next to Notifications in the menu
+    public async void RefreshNotifications()
+    {
+        try
+        {
+            var count = await System.Threading.Tasks.Task.Run(() => AppDb.Notifications().UnreadCount());
+            BellCount.Text = count > 99 ? "99+" : count.ToString();
+            BellBadge.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            NavNotifications.ToolTip = count == 0 ? null : $"{count} new";
+        }
+        catch { /* the number is only a help */ }
+    }
+
+    public void ShowUpdateAvailable(string version)
+    {
+        UpdateBadgeText.Text = $"Version {version}" + (Session.Role == "admin" ? "  ·  click to install" : "  ·  ask the Admin");
+        UpdateBadge.Visibility = Visibility.Visible;
+    }
+
+    // "Update now" on a notice, or the badge in the menu
+    public void OpenUpdate()
+    {
+        BringToFront();
+        if (Session.Role != "admin")
+        {
+            MessageBox.Show(this, "A new version of the program is available. Only the Admin can install it: " +
+                            "ask them to open Settings → Program updates.", "Program updates",
+                            MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (DialogOpen())
+        {
+            MessageBox.Show(this, "Finish what you are doing first, then click “New version available” at the bottom of the menu.",
+                            "Program updates", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        new UpdateWindow(checkNow: true) { Owner = this }.ShowDialog();
+    }
+
+    private void UpdateBadge_Click(object sender, RoutedEventArgs e) => OpenUpdate();
+
     private void ChangePassword_Click(object sender, RoutedEventArgs e)
     {
         new ChangePasswordWindow { Owner = this }.ShowDialog();
     }
 
-    private void SignOut_Click(object sender, RoutedEventArgs e)
+    private void SignOut_Click(object sender, RoutedEventArgs e) => SignOutNow();
+
+    private void SignOutNow()
     {
         try { DatabaseSetup.Audit(AppPaths.DbFile, Session.KeyHex, Session.UserName, "LOGOUT"); }
         catch { /* signing out must always work */ }
 
         SignedOut = true;
+        foreach (var w in Application.Current.Windows.OfType<Window>().Where(w => w != this && w.Owner != null).ToList())
+            w.Close();                       // dialogs left open are closed with it
         Close();
     }
 }

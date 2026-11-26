@@ -1,5 +1,14 @@
+﻿# Build only:                 .\installer\build-installer.ps1
+# Build, sign and publish:    .\installer\build-installer.ps1 -Version 1.0.7 -Notes "What is new"
+param(
+    [string]$Version = "",
+    [string]$Notes = ""
+)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+
+$repo = "theekshana56/Cheque-System-Releases"
 
 # --- Where is Inno Setup? Put the full path to ISCC.exe here if it is somewhere else ---
 $manualPath = "C:\Users\Theekshana\AppData\Local\Programs\Inno Setup 6\ISCC.exe"
@@ -12,6 +21,24 @@ $iscc = @(
 ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 
 if (-not $iscc) { throw "Could not find ISCC.exe. Put its full path in `$manualPath at the top of this file." }
+
+$release = $Version -ne ""
+if ($release) {
+    if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 1.0.7" }
+    if (-not (Test-Path "$root\update-private.key")) { throw "update-private.key is not in $root" }
+    if ($Notes -eq "") { $Notes = "Version $Version" }
+
+    # Straight double quotes in the notes break the way Windows PowerShell passes text to other programs
+    # (the notes get cut into pieces). Curly quotes look the same and are safe.
+    $Notes = [regex]::Replace($Notes, '"([^"]*)"', ([char]0x201C + '$1' + [char]0x201D))
+    $Notes = $Notes.Replace('"', [string][char]0x201D)
+
+    Write-Host "Setting the version to $Version ..."
+    $csproj = "$root\src\Cheque.App\Cheque.App.csproj"
+    (Get-Content $csproj -Raw) -replace '<Version>[^<]*</Version>', "<Version>$Version</Version>" | Set-Content $csproj -NoNewline -Encoding UTF8
+    $iss = "$root\installer\ChequeSystem.iss"
+    (Get-Content $iss -Raw) -replace '#define AppVersion "[^"]*"', "#define AppVersion `"$Version`"" | Set-Content $iss -NoNewline -Encoding UTF8
+}
 
 Write-Host "1/3 Running the tests..."
 dotnet test "$root\tests\Cheque.Tests" -c Release
@@ -26,6 +53,42 @@ Write-Host "3/3 Building the installer..."
 & $iscc "$root\installer\ChequeSystem.iss"
 if ($LASTEXITCODE -ne 0) { throw "Installer build failed." }
 
+$built = Get-ChildItem "$root\installer-output\ChequeSystem-Setup-*.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 Write-Host ""
 Write-Host "Done. Your installer is here:"
-Get-ChildItem "$root\installer-output\ChequeSystem-Setup-*.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName | Write-Host
+Write-Host $built.FullName
+
+if (-not $release) { return }
+
+# ---------- sign and publish ----------
+$tag = "v$Version"
+$name = "ChequeSystem-Setup-$Version.exe"
+$installer = "$root\installer-output\$name"
+if (-not (Test-Path $installer)) { throw "Installer not found: $installer" }
+
+Write-Host ""
+Write-Host "Signing ..."
+$url = "https://github.com/$repo/releases/download/$tag/$name"
+dotnet run --project "$root\tools\Cheque.UpdateTool" -- sign $installer $Version $url $Notes
+if ($LASTEXITCODE -ne 0) { throw "Signing failed." }
+
+Write-Host "Publishing on GitHub ..."
+if (Get-Command gh -ErrorAction SilentlyContinue) {
+    # The notes go in through a file, so long notes with any characters arrive whole
+    $notesFile = Join-Path $env:TEMP "cheque-release-notes.txt"
+    [System.IO.File]::WriteAllText($notesFile, $Notes, (New-Object System.Text.UTF8Encoding($false)))
+    gh release create $tag $installer "$root\update.json" --repo $repo --title "Version $Version" --notes-file $notesFile --latest
+    if ($LASTEXITCODE -ne 0) { throw "gh release failed. Is gh logged in? Run: gh auth login" }
+    Write-Host ""
+    Write-Host "Released $Version. PCs can update now." -ForegroundColor Green
+}
+else {
+    Write-Host ""
+    Write-Host "GitHub CLI (gh) is not installed, so upload by hand:" -ForegroundColor Yellow
+    Write-Host "  1. Open https://github.com/$repo/releases/new"
+    Write-Host "  2. Tag: $tag    Title: Version $Version"
+    Write-Host "  3. Attach: $installer"
+    Write-Host "             $root\update.json"
+    Write-Host "  4. Publish release"
+    Start-Process explorer.exe "/select,`"$root\update.json`""
+}

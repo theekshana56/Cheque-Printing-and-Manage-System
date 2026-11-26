@@ -12,7 +12,7 @@
         <!-- Sidebar -->
         <Border Background="White" BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="0,0,1,0">
             <DockPanel Margin="16">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,8,0,24">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,4,0,20">
                     <Border Width="36" Height="36" CornerRadius="9" Background="{StaticResource AccentBrush}">
                         <Path Data="M3,6 L21,6 L21,18 L3,18 Z M6,10 L18,10 M6,14 L12,14"
                   Stroke="White" StrokeThickness="1.6" StrokeLineJoin="Round"
@@ -22,36 +22,193 @@
                      VerticalAlignment="Center" Margin="10,0,0,0"/>
                 </StackPanel>
 
-                <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
-                    <TextBlock x:Name="UserText" Style="{StaticResource HintStyle}" Margin="8,0,0,8"/>
-                    <Button Content="Change my password" Style="{StaticResource SecondaryButton}"
-                  Click="ChangePassword_Click" HorizontalAlignment="Stretch" Margin="0,0,0,8"/>
-                    <Button Content="Sign out" Style="{StaticResource SecondaryButton}"
-                  Click="SignOut_Click" HorizontalAlignment="Stretch"/>
+                <StackPanel x:Name="AccountPanel" DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <!-- Shown when a newer version of the program is out -->
+                    <Button x:Name="UpdateBadge" Visibility="Collapsed" Click="UpdateBadge_Click" Margin="0,0,0,10"
+                            Cursor="Hand" AutomationProperties.Name="A new version is available">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Background="{StaticResource AccentSoftBrush}" CornerRadius="8" Padding="10,8"
+                                        BorderBrush="{StaticResource AccentBrush}" BorderThickness="1">
+                                    <ContentPresenter/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#D6E4F2"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE896;" Style="{StaticResource NavIcon}" FontSize="14" Width="24"
+                                       Foreground="{StaticResource AccentBrush}"/>
+                            <StackPanel>
+                                <TextBlock x:Name="UpdateBadgeTitle" Text="New version available" FontSize="13"
+                                           FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
+                                <TextBlock x:Name="UpdateBadgeText" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+                    <Border BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="0,1,0,0" Margin="0,0,0,10"/>
+                    <Button Click="Tour_Click" Style="{StaticResource LinkButton}" HorizontalAlignment="Left"
+                            AutomationProperties.Name="Take the tour"
+                            ToolTip="Shortcuts: Ctrl+N write a cheque, Ctrl+F search, F5 refresh">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE897;" Style="{StaticResource NavIcon}" FontSize="14" Width="26"/>
+                            <TextBlock Text="Take the tour" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Click="ChangePassword_Click" Style="{StaticResource LinkButton}" HorizontalAlignment="Left"
+                            AutomationProperties.Name="Change my password">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72E;" Style="{StaticResource NavIcon}" FontSize="14" Width="26"/>
+                            <TextBlock Text="Change my password" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Click="SignOut_Click" Style="{StaticResource LinkButton}" HorizontalAlignment="Left"
+                            AutomationProperties.Name="Sign out">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7E8;" Style="{StaticResource NavIcon}" FontSize="14" Width="26"/>
+                            <TextBlock Text="Sign out" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <DockPanel Margin="8,10,0,0">
+                        <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Style="{StaticResource HintStyle}" Margin="0"/>
+                        <TextBlock x:Name="UserText" Style="{StaticResource HintStyle}" Margin="0"/>
+                    </DockPanel>
                 </StackPanel>
 
-                <StackPanel>
-                    <RadioButton Content="Home" Tag="home" GroupName="Nav" IsChecked="True"
-                       Style="{StaticResource NavButton}" Checked="Nav_Checked"/>
-                    <RadioButton Content="Cheques" Tag="cheques" GroupName="Nav"
-                       Style="{StaticResource NavButton}" Checked="Nav_Checked"/>
-                    <RadioButton Content="Payees" Tag="payees" GroupName="Nav"
-                       Style="{StaticResource NavButton}" Checked="Nav_Checked"/>
-                    <RadioButton Content="Bank accounts" Tag="banks" GroupName="Nav"
-                       Style="{StaticResource NavButton}" Checked="Nav_Checked"/>
-                    <RadioButton Content="Backup" Tag="backup" GroupName="Nav"
-                       Style="{StaticResource NavButton}" Checked="Nav_Checked"/>
-                    <RadioButton x:Name="NavActivity" Content="Activity log" Tag="activity" GroupName="Nav"
-                       Style="{StaticResource NavButton}" Checked="Nav_Checked"/>
-                    <RadioButton x:Name="NavReports" Content="Reports" Tag="reports" GroupName="Nav"
-                       Style="{StaticResource NavButton}" Checked="Nav_Checked"/>
-                    <RadioButton x:Name="NavSettings" Content="Settings" Tag="settings" GroupName="Nav"
-                       Style="{StaticResource NavButton}" Checked="Nav_Checked"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="NavPanel">
+                    <RadioButton x:Name="NavHome" Tag="home" GroupName="Nav" IsChecked="True"
+                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Home">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE80F;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Home" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavCheques" Tag="cheques" GroupName="Nav"
+                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Cheques">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8A5;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Cheques" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavCalendar" Tag="calendar" GroupName="Nav"
+                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Calendar">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE787;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Calendar" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavNotifications" Tag="notifications" GroupName="Nav"
+                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Notifications">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE7E7;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Grid.Column="1" Text="Notifications" VerticalAlignment="Center"/>
+                            <!-- How many are new -->
+                            <Border x:Name="BellBadge" Grid.Column="2" Visibility="Collapsed" Background="#D92D20"
+                                    CornerRadius="9" MinWidth="20" Height="18" Padding="6,0" Margin="10,0,0,0"
+                                    VerticalAlignment="Center">
+                                <TextBlock x:Name="BellCount" Foreground="White" FontSize="11" FontWeight="Bold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Grid>
+                    </RadioButton>
+                    <RadioButton x:Name="NavPayees" Tag="payees" GroupName="Nav"
+                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Payees">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE716;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Payees" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavBanks" Tag="banks" GroupName="Nav"
+                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Bank accounts">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE825;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Bank accounts" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavBackup" Tag="backup" GroupName="Nav"
+                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Backup">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74E;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Backup" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavActivity" Tag="activity" GroupName="Nav"
+                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Activity log">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE81C;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Activity log" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavReports" Tag="reports" GroupName="Nav"
+                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Reports">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE9D2;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Reports" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavUsers" Tag="users" GroupName="Nav"
+                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Users">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE716;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Users" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavSettings" Tag="settings" GroupName="Nav"
+                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Settings">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE713;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Settings" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
                 </StackPanel>
+                </ScrollViewer>
             </DockPanel>
         </Border>
 
         <!-- Page area -->
         <ContentControl x:Name="PageHost" Grid.Column="1" Margin="32"/>
+
+        <!-- Guided tour: dims the window, lights up one part and explains it -->
+        <Grid x:Name="TourLayer" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="100"
+              SizeChanged="TourLayer_SizeChanged">
+            <Border Background="Transparent"/>
+            <Path x:Name="TourShade" Fill="#A6101828" IsHitTestVisible="False"/>
+            <Canvas>
+                <Border x:Name="TourRing" BorderBrush="White" BorderThickness="2" CornerRadius="10"
+                        IsHitTestVisible="False" Visibility="Collapsed"/>
+                <Border x:Name="TourCard" Width="380" Background="White" CornerRadius="12" Padding="24,20">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="30" ShadowDepth="6" Opacity="0.25" Color="#101828"/>
+                    </Border.Effect>
+                    <StackPanel>
+                        <TextBlock x:Name="TourStepText" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AccentBrush}"/>
+                        <TextBlock x:Name="TourTitle" FontSize="19" FontWeight="SemiBold" Margin="0,6,0,0"
+                                   TextWrapping="Wrap"/>
+                        <TextBlock x:Name="TourText" Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="21"
+                                   Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <StackPanel x:Name="TourDots" Orientation="Horizontal" Margin="0,18,0,0"/>
+                        <DockPanel Margin="0,16,0,0" LastChildFill="False">
+                            <Button x:Name="TourSkip" Content="Skip tour" Style="{StaticResource LinkButton}"
+                                    Click="TourSkip_Click" Margin="-8,0,0,0" VerticalAlignment="Center"
+                                    ToolTip="You can take the tour again from the menu"/>
+                            <Button x:Name="TourNext" DockPanel.Dock="Right" Content="Next" MinWidth="96"
+                                    Style="{StaticResource PrimaryButton}" Click="TourNext_Click"/>
+                            <Button x:Name="TourBack" DockPanel.Dock="Right" Content="Back" MinWidth="80"
+                                    Style="{StaticResource SecondaryButton}" Click="TourBack_Click" Margin="0,0,8,0"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+            </Canvas>
+        </Grid>
     </Grid>
 </Window>

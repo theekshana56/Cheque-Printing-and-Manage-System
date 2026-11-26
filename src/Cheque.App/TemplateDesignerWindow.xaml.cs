@@ -156,8 +156,8 @@ public partial class TemplateDesignerWindow : Window
         foreach (var (f, box) in _boxes)
         {
             box.Visibility = f.Enabled ? Visibility.Visible : Visibility.Collapsed;
-            Canvas.SetLeft(box, (f.X + _t.OffsetXMm) * PxPerMm);
-            Canvas.SetTop(box, (f.Y + _t.OffsetYMm) * PxPerMm);
+            Canvas.SetLeft(box, f.X * PxPerMm);              // the cheque itself: the printer shift is not shown
+            Canvas.SetTop(box, f.Y * PxPerMm);
             var (w, h) = ChequeRenderer.SizeMm(f, _sample, _t.Layout);
             box.Width = Math.Max(10, w * PxPerMm);
             box.Height = Math.Max(10, h * PxPerMm);
@@ -254,6 +254,8 @@ public partial class TemplateDesignerWindow : Window
         }
         _loading = false;
 
+        if (field != null) FieldPanel.BringIntoView();       // the field's numbers come into sight on the right
+
         RefreshPreview();
     }
 
@@ -317,14 +319,27 @@ public partial class TemplateDesignerWindow : Window
     private void ResetDefault_Click(object sender, RoutedEventArgs e)
     {
         var answer = MessageBox.Show(
-            "Replace this layout with the standard Sampath layout?\n\nYour printer shift is kept. Nothing is saved until you click Save layout.",
+            "Replace this layout with the standard Sampath layout?\n\nYour printer shift and the way the cheque goes into the printer are kept. Nothing is saved until you click Save layout.",
             "Cheque layout", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
 
         var d = TemplateDefaults.Create(_t.BankAccountId);
-        _t.WidthMm = d.WidthMm;
-        _t.HeightMm = d.HeightMm;
-        _t.Layout = d.Layout;
+        UseLayout(d.WidthMm, d.HeightMm, d.Layout);
+    }
+
+    // Puts another layout in place (standard, bank layout or file). How the cheque goes into this printer
+    // (feed and paper guide) belongs to the printer, like the shift, so it is kept.
+    private void UseLayout(double width, double height, TemplateLayout layout)
+    {
+        layout.FeedRotation = _t.Layout.FeedRotation;
+        layout.FeedGuide = _t.Layout.FeedGuide;
+        foreach (var key in new[] { FieldKeys.Words2, FieldKeys.Bearer })
+            if (!layout.Fields.Any(f => f.Key == key))
+                layout.Fields.Add(TemplateDefaults.Create(0).Layout.Fields.First(f => f.Key == key));
+
+        _t.WidthMm = width;
+        _t.HeightMm = height;
+        _t.Layout = layout;
         ReloadFromTemplate();
     }
 
@@ -406,14 +421,11 @@ public partial class TemplateDesignerWindow : Window
             }
 
             var answer = MessageBox.Show(
-                "Replace this layout with " + what + "?\n\nYour printer shift is kept. Nothing is saved until you click Save layout.",
+                "Replace this layout with " + what + "?\n\nYour printer shift and the way the cheque goes into the printer are kept. Nothing is saved until you click Save layout.",
                 "Cheque layout", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return;
 
-            _t.WidthMm = width;
-            _t.HeightMm = height;
-            _t.Layout = layout;
-            ReloadFromTemplate();
+            UseLayout(width, height, layout);
         }
         catch (InvalidOperationException ex) { ShowError(ex.Message); }
         catch (Exception ex) { ShowError("Could not load the layout: " + ex.Message); }
@@ -479,14 +491,11 @@ public partial class TemplateDesignerWindow : Window
             var (width, height, layout) = LayoutFile.Import(File.ReadAllText(dialog.FileName));
 
             var answer = MessageBox.Show(
-                "Replace this layout with the one in the file?\n\nYour printer shift is kept. Nothing is saved until you click Save layout.",
+                "Replace this layout with the one in the file?\n\nYour printer shift and the way the cheque goes into the printer are kept. Nothing is saved until you click Save layout.",
                 "Cheque layout", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return;
 
-            _t.WidthMm = width;
-            _t.HeightMm = height;
-            _t.Layout = layout;
-            ReloadFromTemplate();
+            UseLayout(width, height, layout);
         }
         catch (InvalidOperationException ex) { ShowError(ex.Message); }
         catch (Exception ex) { ShowError("Could not read the file: " + ex.Message); }

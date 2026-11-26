@@ -1,0 +1,67 @@
+﻿<UserControl x:Class="Cheque.App.UsersPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="Page_Loaded">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left">
+                    <TextBlock Text="Users" Style="{StaticResource TitleStyle}"/>
+                    <TextBlock Text="Everyone who can sign in. Give each accountant their own sign-in, so the activity log shows who did what."
+                               Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"/>
+                </StackPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Click="Add_Click" VerticalAlignment="Top">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE8FA;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="Add accountant" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </DockPanel>
+            <TextBlock x:Name="MessageText" Margin="0,14,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+        </StackPanel>
+
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource AccentSoftBrush}" CornerRadius="8" Padding="14,10" Margin="0,16,0,0">
+            <TextBlock TextWrapping="Wrap" FontSize="13"
+                       Text="A new accountant gets a temporary password from you. The first time they sign in, they must choose their own, so nobody else knows it. If someone forgets their password, give them a new temporary one here."/>
+        </Border>
+
+        <DataGrid x:Name="UserGrid" Margin="0,20,0,0" IsReadOnly="True">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="NAME" Binding="{Binding DisplayName}" Width="2*"/>
+                <DataGridTextColumn Header="SIGN-IN NAME" Binding="{Binding Name}" Width="1.4*"/>
+                <DataGridTextColumn Header="ROLE" Binding="{Binding RoleText}" Width="120"/>
+                <DataGridTemplateColumn Header="STATUS" Width="1.6*">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock x:Name="State" Text="Active" Margin="14,0,8,0" VerticalAlignment="Center"
+                                       Foreground="{StaticResource SuccessBrush}" FontWeight="SemiBold"/>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding MustChange}" Value="True">
+                                    <Setter TargetName="State" Property="Text" Value="Must choose a password at sign-in"/>
+                                    <Setter TargetName="State" Property="Foreground" Value="#B54708"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="Auto" MinWidth="230">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel x:Name="Actions" Orientation="Horizontal">
+                                <Button Content="Temporary password" Style="{StaticResource LinkButton}" Click="Reset_Click"
+                                        ToolTip="Give a new temporary password (for a forgotten password)"/>
+                                <Button Content="Remove" Style="{StaticResource LinkButton}" Click="Remove_Click"
+                                        Foreground="{StaticResource DangerBrush}"/>
+                            </StackPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsAdmin}" Value="True">
+                                    <Setter TargetName="Actions" Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

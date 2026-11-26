@@ -28,7 +28,7 @@
                      Style="{StaticResource ChipButton}" Checked="Filter_Changed"/>
             </StackPanel>
 
-            <Grid Margin="0,16,0,16">
+            <Grid Margin="0,16,0,8">
                 <TextBox x:Name="SearchBox" TextChanged="Filter_Changed"
                  AutomationProperties.Name="Search cheques"/>
                 <TextBlock Text="Search by payee or cheque number…" IsHitTestVisible="False"
@@ -46,6 +46,7 @@
                     </TextBlock.Style>
                 </TextBlock>
             </Grid>
+            <TextBlock x:Name="SummaryText" Style="{StaticResource HintStyle}" Margin="2,0,0,12"/>
         </StackPanel>
 
         <TextBlock x:Name="EmptyText" DockPanel.Dock="Bottom" Style="{StaticResource SubtitleStyle}"
@@ -53,8 +54,7 @@
 
         <DataGrid x:Name="ChequeGrid" MouseDoubleClick="Grid_DoubleClick">
             <DataGrid.RowStyle>
-                <Style TargetType="DataGridRow">
-                    <Setter Property="Background" Value="White"/>
+                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding Status}" Value="VOID">
                             <Setter Property="Foreground" Value="#98A2B3"/>
@@ -66,21 +66,26 @@
             <DataGrid.Columns>
                 <DataGridTextColumn Header="NO." Binding="{Binding NumberText}" Width="90"/>
                 <DataGridTextColumn Header="PAYEE" Binding="{Binding PayeeText}" Width="2*"/>
-                <DataGridTextColumn Header="AMOUNT" Binding="{Binding AmountText}" Width="140">
-                    <DataGridTextColumn.ElementStyle>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="HorizontalAlignment" Value="Right"/>
-                        </Style>
-                    </DataGridTextColumn.ElementStyle>
-                </DataGridTextColumn>
+                <DataGridTextColumn Header="AMOUNT" Binding="{Binding AmountText}" Width="150"
+                                    ElementStyle="{StaticResource RightCell}" HeaderStyle="{StaticResource RightHeader}"/>
                 <DataGridTextColumn Header="DATE" Binding="{Binding DateText}" Width="110"/>
                 <DataGridTextColumn Header="BANK" Binding="{Binding BankText}" Width="1.5*"/>
-                <DataGridTextColumn Header="STATUS" Binding="{Binding StatusText}" Width="80"/>
+                <DataGridTemplateColumn Header="STATUS" Width="100" SortMemberPath="StatusText">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource StatusBadge}">
+                                <TextBlock Text="{Binding StatusText}" Style="{StaticResource StatusBadgeText}"/>
+                            </Border>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="VOID REASON" Binding="{Binding ReasonText}" Width="1.5*"/>
-                <DataGridTemplateColumn Width="130">
+                <DataGridTemplateColumn Width="Auto" MinWidth="150">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">
+                                <Button Content="Preview" Click="Preview_Click" Style="{StaticResource LinkButton}"
+                                        ToolTip="See the cheque as it will be printed"/>
                                 <Button Content="Edit" Click="Edit_Click">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource LinkButton}">
@@ -100,6 +105,20 @@
                                             <Setter Property="Visibility" Value="Collapsed"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding Status}" Value="DRAFT">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+
+                                <Button Content="Reprint" Click="Reprint_Click"
+                                        ToolTip="Print this cheque again on the same leaf after a paper jam or a blank print. Recorded and highlighted for the Admin.">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource LinkButton}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Status}" Value="PRINTED">
                                                     <Setter Property="Visibility" Value="Visible"/>
                                                 </DataTrigger>
                                             </Style.Triggers>

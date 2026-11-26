@@ -1,0 +1,45 @@
+﻿<Window x:Class="Cheque.App.UserEditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Cheque.App"
+        Title="Add accountant" Width="500" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Style="{StaticResource AppWindow}">
+    <Border Style="{StaticResource Card}" Margin="24">
+        <StackPanel>
+            <TextBlock x:Name="HeadingText" Text="Add accountant" Style="{StaticResource TitleStyle}"/>
+            <TextBlock x:Name="SubText" Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"
+                       Text="They sign in with this name and the temporary password, then choose their own password."/>
+
+            <StackPanel x:Name="NamePanel">
+                <TextBlock Text="Full name" Style="{StaticResource LabelStyle}"/>
+                <TextBox x:Name="DisplayBox" MaxLength="60" TextChanged="Display_Changed" AutomationProperties.Name="Full name"/>
+                <TextBlock Text="Sign-in name" Style="{StaticResource LabelStyle}"/>
+                <TextBox x:Name="SignInBox" MaxLength="24" TextChanged="SignIn_Changed" AutomationProperties.Name="Sign-in name"/>
+                <TextBlock Style="{StaticResource HintStyle}" Text="Letters and digits, for example nimal. Not case-sensitive."/>
+            </StackPanel>
+
+            <TextBlock Text="Temporary password" Style="{StaticResource LabelStyle}"/>
+            <local:PasswordField x:Name="Pw1" PasswordChanged="Field_Changed" AutomationProperties.Name="Temporary password"/>
+            <TextBlock Text="Repeat the temporary password" Style="{StaticResource LabelStyle}"/>
+            <local:PasswordField x:Name="Pw2" PasswordChanged="Field_Changed" AutomationProperties.Name="Repeat the temporary password"/>
+
+            <StackPanel Margin="0,14,0,0">
+                <TextBlock x:Name="RuleLength" FontSize="13"/>
+                <TextBlock x:Name="RuleMatch" FontSize="13" Margin="0,4,0,0"/>
+            </StackPanel>
+
+            <Border x:Name="ErrorBanner" Style="{StaticResource ErrorBanner}" Margin="0,16,0,0">
+                <TextBlock x:Name="ErrorMessage" Style="{StaticResource ErrorStyle}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Assertive"/>
+            </Border>
+
+            <DockPanel Margin="0,24,0,0" LastChildFill="False">
+                <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Add accountant" Style="{StaticResource PrimaryButton}"
+                        IsDefault="True" IsEnabled="False" Click="Save_Click"/>
+                <Button DockPanel.Dock="Right" Content="Cancel" Style="{StaticResource SecondaryButton}"
+                        IsCancel="True" Margin="0,0,10,0"/>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</Window>

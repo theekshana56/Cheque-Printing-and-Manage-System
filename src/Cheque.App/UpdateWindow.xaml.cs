@@ -16,15 +16,18 @@ public partial class UpdateWindow : Window
     private readonly CancellationTokenSource _cts = new();
     private bool _busy;
 
-    public UpdateWindow()
+    // checkNow: start checking (and installing) straight away, as from the "new version" notice
+    public UpdateWindow(bool checkNow = false)
     {
         InitializeComponent();
         VersionText.Text = $"You are using version {UpdateService.CurrentVersion}.";
         Loaded += (_, _) =>
         {
-            try { AddressBox.Text = new SettingsService(AppDb.Open, Session.UserName).UpdateAddress(); } catch { }
+            
             if (UpdateService.PublicKey() == null)
                 Say("This copy of the program has no update key, so it cannot check for updates.", true);
+            else if (checkNow)
+                Check_Click(this, new RoutedEventArgs());
         };
         Closing += (_, e) => { if (_busy) e.Cancel = true; else _cts.Cancel(); };
     }
@@ -41,7 +44,7 @@ public partial class UpdateWindow : Window
         CheckButton.IsEnabled = !busy;
         InstallButton.IsEnabled = !busy;
         CloseButton.IsEnabled = !busy;
-        AddressBox.IsEnabled = !busy;
+     
     }
 
     private async void Check_Click(object sender, RoutedEventArgs e)
@@ -53,11 +56,7 @@ public partial class UpdateWindow : Window
         Say("Checking\u2026");
         try
         {
-            var address = AddressBox.Text.Trim();
-            var settings = new SettingsService(AppDb.Open, Session.UserName);
-            if (address != settings.UpdateAddress()) settings.SaveUpdateAddress(address);
-
-            var manifest = await UpdateService.CheckAsync(address, _cts.Token);
+            var manifest = await UpdateService.CheckAsync(UpdateService.UpdateAddress, _cts.Token);
             if (!UpdateRules.IsNewer(manifest.Version, UpdateService.CurrentVersion))
             {
                 Say($"You already have the newest version ({UpdateService.CurrentVersion}).");
@@ -72,12 +71,15 @@ public partial class UpdateWindow : Window
                 NotesBox.Visibility = Visibility.Visible;
             }
             InstallButton.Visibility = Visibility.Visible;
+            await RunInstall();   // goes straight on to backup, download and install
         }
         catch (Exception ex) { Say(ex.Message, true); }
         finally { SetBusy(false); }
     }
 
-    private async void Install_Click(object sender, RoutedEventArgs e)
+    private async void Install_Click(object sender, RoutedEventArgs e) => await RunInstall();
+
+    private async Task RunInstall()
     {
         if (_offer == null) return;
         var offer = _offer;
@@ -94,6 +96,8 @@ public partial class UpdateWindow : Window
         SetBusy(true);
         Bar.Value = 0;
         Bar.Visibility = Visibility.Visible;
+        PercentText.Text = "0%";
+        PercentText.Visibility = Visibility.Visible;
         try
         {
             // 1. backup first
@@ -107,7 +111,7 @@ public partial class UpdateWindow : Window
             Say("Downloading the update\u2026");
             var folder = Directory.CreateTempSubdirectory("cheque-update-").FullName;
             var installer = Path.Combine(folder, $"ChequeSystem-Setup-{offer.Version}.exe");
-            await UpdateService.DownloadAsync(offer, installer, new Progress<double>(p => Bar.Value = p), _cts.Token);
+            await UpdateService.DownloadAsync(offer, installer, new Progress<double>(p => { Bar.Value = p; PercentText.Text = $"{(int)(p * 100)}%"; }), _cts.Token);
 
             // 3. record it, then hand over to the installer
             Say("Starting the installer\u2026");
@@ -123,6 +127,7 @@ public partial class UpdateWindow : Window
         {
             Say("The update was not installed: " + ex.Message + "\nYour data and your current version are untouched.", true);
             Bar.Visibility = Visibility.Collapsed;
+            PercentText.Visibility = Visibility.Collapsed;
             SetBusy(false);
         }
     }

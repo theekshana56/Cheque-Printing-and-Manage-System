@@ -49,8 +49,12 @@
             </Border>
 
             <DockPanel Margin="0,24,0,0" LastChildFill="False">
-                <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Save cheque"
-                Style="{StaticResource PrimaryButton}" IsDefault="True" Click="Save_Click"/>
+                <Button x:Name="SavePrintButton" DockPanel.Dock="Right" Content="Save and print"
+                Style="{StaticResource PrimaryButton}" IsDefault="True" Click="SavePrint_Click"
+                ToolTip="Saves the cheque and opens the print window"/>
+                <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Save as draft"
+                Style="{StaticResource SecondaryButton}" Click="Save_Click" Margin="0,0,10,0"
+                ToolTip="Saves the cheque to print later"/>
                 <Button DockPanel.Dock="Right" Content="Cancel" Style="{StaticResource SecondaryButton}"
                 IsCancel="True" Margin="0,0,10,0"/>
             </DockPanel>

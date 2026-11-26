@@ -9,7 +9,13 @@ using Cheque.Core;
 namespace Cheque.App;
 
 public static class UpdateService
+
+
 {
+
+    public const string UpdateAddress =
+    "https://github.com/theekshana56/Cheque-System-Releases/releases/latest/download/update.json";
+
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(30) };
 
     public static string CurrentVersion
@@ -48,6 +54,10 @@ public static class UpdateService
         {
             using var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             response.EnsureSuccessStatusCode();
+            var kind = response.Content.Headers.ContentType?.MediaType ?? "";
+            if (kind.Contains("html", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(
+                    "That address is a web page, not the update file. It should end with /releases/latest/download/update.json");
             if (response.Content.Headers.ContentLength > UpdateRules.MaxManifestChars)
                 throw new InvalidOperationException("The update file is too large.");
             text = await response.Content.ReadAsStringAsync(timeout.Token);

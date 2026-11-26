@@ -24,10 +24,14 @@
     <UseWPF>true</UseWPF>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
-	  <Version>1.0.1</Version>
+	  <Version>1.2.1</Version>
 	  <Product>Cheque System</Product>
 	  <Company>C-Range (PVT) LTD</Company>
 	  <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+	  <!-- Faster start: when the installer is built (publish), the program is compiled for Windows ahead of time
+	       instead of on every launch. Normal Debug/Release builds in Visual Studio are not affected. -->
+	  <PublishReadyToRun>true</PublishReadyToRun>
 	  
   </PropertyGroup>
 
@@ -46,6 +50,12 @@
 		<None Update="THIRD-PARTY-NOTICES.txt">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
+	</ItemGroup>
+
+	<!-- Auto-lock was removed. These old files are left out of the build; they can be deleted. -->
+	<ItemGroup>
+		<Compile Remove="IdleLock.cs;LockWindow.xaml.cs" />
+		<Page Remove="LockWindow.xaml" />
 	</ItemGroup>
 
 </Project>

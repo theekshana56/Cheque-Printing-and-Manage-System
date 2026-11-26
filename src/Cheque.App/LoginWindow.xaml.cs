@@ -15,16 +15,21 @@ public partial class LoginWindow : Window
     private bool _busy;
 
     private static string LastUserFile => Path.Combine(AppPaths.DataDir, "last_user.txt");
-    private string SelectedSlot => AdminRadio.IsChecked == true ? "admin" : "accountant";
+    private UserPicker? _picker;
+    private UserAccount? SelectedUser => _picker?.Selected;
 
     public LoginWindow()
     {
         InitializeComponent();
         _lockTimer.Tick += (_, _) => UpdateLock();
 
-        // Remember who signed in last time
-        var last = File.Exists(LastUserFile) ? File.ReadAllText(LastUserFile).Trim() : "";
-        if (last == "admin") AdminRadio.IsChecked = true; else AccountantRadio.IsChecked = true;
+        // Admin or Accountant, as before; the person who signed in last is chosen
+        try
+        {
+            var last = File.Exists(LastUserFile) ? File.ReadAllText(LastUserFile).Trim() : "";
+            _picker = new UserPicker(AdminRadio, AccountantRadio, AccountantPanel, UserCombo, last);
+        }
+        catch (Exception ex) { ShowError("Could not read the list of users: " + ex.Message); }
 
         Loaded += (_, _) => { PasswordInput.FocusInput(); UpdateLock(); };
     }
@@ -37,6 +42,8 @@ public partial class LoginWindow : Window
 
     private void HideError() => ErrorBanner.Visibility = Visibility.Collapsed;
 
+    private void Role_Changed(object sender, RoutedEventArgs e) => _picker?.Refresh();
+
     private void SetBusy(bool busy)
     {
         _busy = busy;
@@ -44,6 +51,7 @@ public partial class LoginWindow : Window
         LoginButton.IsEnabled = !busy;
         LoginButton.Content = busy ? "Signing in…" : "Sign in";
         UserPanel.IsEnabled = !busy;
+        AccountantPanel.IsEnabled = !busy;
         PasswordInput.IsEnabled = !busy;
     }
 
@@ -69,7 +77,12 @@ public partial class LoginWindow : Window
         HideError();
         if (LoginGuard.SecondsLocked() > 0) { UpdateLock(); return; }
 
-        var slot = SelectedSlot;
+        if (SelectedUser is not UserAccount user)
+        {
+            ShowError("Choose who you are.");
+            return;
+        }
+        var slot = user.Name;
         var password = PasswordInput.Password;
         if (password.Length == 0)
         {
@@ -93,7 +106,7 @@ public partial class LoginWindow : Window
                 return;
             }
 
-            Session.Start(slot, slot, master);
+            Session.Start(slot, user.Role, master, user.DisplayName);
 
             if (KeyVault.MustChangePassword(AppPaths.KeyFile, slot))
             {

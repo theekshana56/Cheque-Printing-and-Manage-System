@@ -49,11 +49,9 @@ public partial class FirstRunWindow : Window
         Step2Panel.Visibility = step == 2 ? Visibility.Visible : Visibility.Collapsed;
         Step3Panel.Visibility = step == 3 ? Visibility.Visible : Visibility.Collapsed;
 
-        var accent = (Brush)FindResource("AccentBrush");
-        var line = (Brush)FindResource("LineBrush");
-        Bar1.Background = accent;
-        Bar2.Background = step >= 2 ? accent : line;
-        Bar3.Background = step >= 3 ? accent : line;
+        PaintStep(Step1Dot, Step1Mark, Step1Title, 1, step);
+        PaintStep(Step2Dot, Step2Mark, Step2Title, 2, step);
+        PaintStep(Step3Dot, Step3Mark, Step3Title, 3, step);
         StepLabel.Text = $"STEP {step} OF 3";
 
         switch (step)
@@ -64,8 +62,8 @@ public partial class FirstRunWindow : Window
                 NextButton.Content = "Continue";
                 break;
             case 2:
-                TitleText.Text = "Create two passwords";
-                SubtitleText.Text = "Each person gets their own password. Please make them different.";
+                TitleText.Text = "Create the Admin password";
+                SubtitleText.Text = "The Admin sets up the system and adds the accountants afterwards.";
                 NextButton.Content = "Continue";
                 break;
             default:
@@ -79,6 +77,54 @@ public partial class FirstRunWindow : Window
         BackButton.Visibility = step == 2 ? Visibility.Visible : Visibility.Collapsed;
         if (_busy) NextButton.Content = _busyText;
         UpdateNextEnabled();
+    }
+
+    // The list of steps on the left: done steps get a tick, the current one is white, later ones are faint
+    private void PaintStep(Border dot, TextBlock mark, TextBlock title, int index, int current)
+    {
+        var accent = (Brush)FindResource("AccentBrush");
+        var faint = new SolidColorBrush(Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF));
+
+        if (index <= current)
+        {
+            dot.Background = Brushes.White;
+            dot.BorderBrush = Brushes.White;
+            mark.Text = index < current ? "\u2713" : index.ToString();
+            mark.Foreground = accent;
+            title.Foreground = Brushes.White;
+            title.FontWeight = index == current ? FontWeights.SemiBold : FontWeights.Normal;
+        }
+        else
+        {
+            dot.Background = Brushes.Transparent;
+            dot.BorderBrush = faint;
+            mark.Text = index.ToString();
+            mark.Foreground = faint;
+            title.Foreground = faint;
+            title.FontWeight = FontWeights.Normal;
+        }
+    }
+
+    // A rough guide to how hard a password is to guess, shown as a bar under the field
+    private static void ShowStrength(string password, ProgressBar bar, TextBlock label)
+    {
+        var score = 0;
+        if (password.Length >= 10) score++;
+        if (password.Length >= 14) score++;
+        if (password.Any(char.IsUpper) && password.Any(char.IsLower)) score++;
+        if (password.Any(char.IsDigit) && password.Any(ch => !char.IsLetterOrDigit(ch))) score++;
+
+        var (text, color) = password.Length == 0 ? ("", Color.FromRgb(0xD0, 0xD5, 0xDD))
+            : password.Length < 10 ? ("Too short", Color.FromRgb(0xB4, 0x23, 0x18))
+            : score <= 1 ? ("Weak", Color.FromRgb(0xB4, 0x23, 0x18))
+            : score == 2 ? ("Fair", Color.FromRgb(0xDC, 0x68, 0x03))
+            : score == 3 ? ("Good", Color.FromRgb(0x03, 0x98, 0x55))
+            : ("Strong", Color.FromRgb(0x02, 0x7A, 0x48));
+
+        bar.Value = password.Length == 0 ? 0 : Math.Max(1, score);
+        bar.Foreground = new SolidColorBrush(color);
+        label.Text = text;
+        label.Foreground = new SolidColorBrush(color);
     }
 
     private void UpdateNextEnabled()
@@ -97,16 +143,14 @@ public partial class FirstRunWindow : Window
     private bool PasswordsValid()
     {
         var a = AdminPw.Password; var a2 = AdminPw2.Password;
-        var c = AcctPw.Password; var c2 = AcctPw2.Password;
 
-        var longEnough = a.Length >= 10 && c.Length >= 10;
-        var match = a.Length > 0 && a == a2 && c.Length > 0 && c == c2;
-        var different = a.Length > 0 && a != c;
+        var longEnough = a.Length >= 10;
+        var match = a.Length > 0 && a == a2;
 
-        UiHelpers.SetRule(RuleLength, longEnough, "Each password has at least 10 characters");
-        UiHelpers.SetRule(RuleMatch, match, "The repeated passwords match");
-        UiHelpers.SetRule(RuleDifferent, different, "Admin and accountant passwords are different");
-        return longEnough && match && different;
+        ShowStrength(a, AdminStrengthBar, AdminStrengthText);
+        UiHelpers.SetRule(RuleLength, longEnough, "At least 10 characters");
+        UiHelpers.SetRule(RuleMatch, match, "The repeated password matches");
+        return longEnough && match;
     }
 
     private void Field_Changed(object? sender, EventArgs e) => UpdateNextEnabled();
@@ -165,8 +209,7 @@ public partial class FirstRunWindow : Window
         try
         {
             var admin = AdminPw.Password;
-            var acct = AcctPw.Password;
-            var recoveryKey = await Task.Run(() => KeyVault.Create(AppPaths.KeyFile, admin, acct));
+            var recoveryKey = await Task.Run(() => KeyVault.Create(AppPaths.KeyFile, admin));
 
             KeyBox.Text = recoveryKey;
             ConfirmBox.Clear();
@@ -193,7 +236,7 @@ public partial class FirstRunWindow : Window
             {
                 var master = KeyVault.UnlockWithPassword(AppPaths.KeyFile, "admin", admin)
                              ?? throw new InvalidOperationException("Could not unlock the new key file.");
-                Session.Start("admin", "admin", master);
+                Session.Start("admin", KeyVault.AdminRole, master, "Admin");
                 DatabaseSetup.Initialize(AppPaths.DbFile, Session.KeyHex, company);
             });
 

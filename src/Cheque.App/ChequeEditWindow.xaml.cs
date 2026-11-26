@@ -15,7 +15,12 @@ public partial class ChequeEditWindow : Window
     private readonly ChequeRow? _existing;
     private List<Payee> _payees = new();
 
-    public ChequeEditWindow(ChequeRow? existing)
+    // Set when the person chose "Save and print"; SavedChequeId is the cheque that was saved
+    public bool PrintAfterSave { get; private set; }
+    public long? SavedChequeId { get; private set; }
+
+    // prefill: a new cheque that starts with these details (from a planned payment in the calendar)
+    public ChequeEditWindow(ChequeRow? existing, ChequePrefill? prefill = null)
     {
         InitializeComponent();
         _existing = existing;
@@ -32,10 +37,21 @@ public partial class ChequeEditWindow : Window
             {
                 NoBooksNote.Visibility = Visibility.Visible;
                 SaveButton.IsEnabled = false;
+                SavePrintButton.IsEnabled = false;
             }
             else
             {
                 BookCombo.SelectedIndex = 0;
+            }
+
+            if (prefill != null)
+            {
+                if (prefill.BankAccountId is long account &&
+                    books.FirstOrDefault(b => b.BankAccountId == account) is BookChoice fromAccount)
+                    BookCombo.SelectedItem = fromAccount;
+                PayeeCombo.SelectedItem = _payees.FirstOrDefault(p => p.Id == prefill.PayeeId);
+                AmountBox.Text = (prefill.AmountCents / 100m).ToString("0.00", CultureInfo.InvariantCulture);
+                DatePick.SelectedDate = prefill.Date;
             }
         }
         else
@@ -103,6 +119,13 @@ public partial class ChequeEditWindow : Window
         if (win.ShowDialog() == true) LoadPayees(before);
     }
 
+    private void SavePrint_Click(object sender, RoutedEventArgs e)
+    {
+        PrintAfterSave = true;
+        Save_Click(sender, e);
+        if (DialogResult != true) PrintAfterSave = false;     // not saved (a message is shown): nothing to print
+    }
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         ErrorBanner.Visibility = Visibility.Collapsed;
@@ -132,11 +155,12 @@ public partial class ChequeEditWindow : Window
                     ShowError("Choose the cheque book.");
                     return;
                 }
-                _service.CreateDraft(book.BookId, payee.Id, cents, date);
+                SavedChequeId = _service.CreateDraft(book.BookId, payee.Id, cents, date);
             }
             else
             {
                 _service.UpdateDraft(_existing.Id, payee.Id, cents, date);
+                SavedChequeId = _existing.Id;
             }
             DialogResult = true;
         }

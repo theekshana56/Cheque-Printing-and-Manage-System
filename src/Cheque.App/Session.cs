@@ -6,19 +6,21 @@ public static class Session
 {
     public static string UserName { get; private set; } = "";
     public static string Role { get; private set; } = "";
+    public static string DisplayName { get; private set; } = "";     // the person's name as shown, e.g. "Nimal Perera"
     public static byte[]? MasterKey { get; private set; }
 
     public static string KeyHex =>
         Convert.ToHexString(MasterKey ?? throw new InvalidOperationException("Not logged in"));
 
-    public static void Start(string user, string role, byte[] master)
+    public static void Start(string user, string role, byte[] master, string? displayName = null)
     {
         UserName = user; Role = role; MasterKey = master;
+        DisplayName = string.IsNullOrWhiteSpace(displayName) ? (role == "admin" ? "Admin" : user) : displayName;
     }
 
     public static void Clear()
     {
         if (MasterKey != null) CryptographicOperations.ZeroMemory(MasterKey);
-        MasterKey = null; UserName = ""; Role = "";
+        MasterKey = null; UserName = ""; Role = ""; DisplayName = "";
     }
 }

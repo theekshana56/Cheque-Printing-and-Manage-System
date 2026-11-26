@@ -24,11 +24,18 @@
             <Border x:Name="UserPanel" Background="#EAECF0" CornerRadius="8">
                 <UniformGrid Columns="2">
                     <RadioButton x:Name="AdminRadio" Content="Admin" GroupName="User"
-                       Style="{StaticResource SegmentButton}"/>
-                    <RadioButton x:Name="AccountantRadio" Content="Accountant" GroupName="User"
-                       IsChecked="True" Style="{StaticResource SegmentButton}"/>
+                       Style="{StaticResource SegmentButton}" Checked="Role_Changed"/>
+                    <RadioButton x:Name="AccountantRadio" Content="Accountant" GroupName="User" IsChecked="True"
+                       Style="{StaticResource SegmentButton}" Checked="Role_Changed"/>
                 </UniformGrid>
             </Border>
+
+            <!-- Accountants: each has their own sign-in, so choose the name -->
+            <StackPanel x:Name="AccountantPanel">
+                <TextBlock Text="Your name" Style="{StaticResource LabelStyle}"/>
+                <ComboBox x:Name="UserCombo" Height="44" VerticalContentAlignment="Center"
+                          DisplayMemberPath="DisplayName" AutomationProperties.Name="Your name"/>
+            </StackPanel>
 
             <TextBlock Text="Password" Style="{StaticResource LabelStyle}"/>
             <local:PasswordField x:Name="PasswordInput" AutomationProperties.Name="Password"/>

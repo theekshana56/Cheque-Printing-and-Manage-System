@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
@@ -94,6 +95,106 @@ public static class ChequeRenderer
     private static bool IsBoxedDate(TemplateField f, TemplateLayout l) => f.Key == FieldKeys.Date && l.DateBoxPitchMm > 0;
 
     private static Point Dip(double xMm, double yMm) => new(xMm * MmToDip, yMm * MmToDip);
+
+    // ===== Keeping text on its line =====
+
+    // Text that is too long for its line is made smaller, down to this share of its size, before it is allowed to wrap
+    private const double MinShrink = 0.7;
+
+    private static TemplateField Scaled(TemplateField f, double scale) => scale >= 0.999 ? f : new TemplateField
+    {
+        Key = f.Key, Label = f.Label, Enabled = f.Enabled, X = f.X, Y = f.Y, Width = f.Width,
+        FontSize = f.FontSize * scale, Bold = f.Bold, Align = f.Align, Text = f.Text
+    };
+
+    private static double LineWidth(TemplateField f, string text, TemplateLayout layout)
+        => OneLine(f, text, layout).WidthIncludingTrailingWhitespace;
+
+    // A one-line field (payee, amount, date) made smaller when its text is longer than the field, so it
+    // never wraps on to the line below
+    private static TemplateField FitOneLine(TemplateField f, string text, TemplateLayout layout)
+    {
+        var width = LineWidth(f, text, layout);
+        var available = f.Width * MmToDip;
+        return width <= available ? f : Scaled(f, Math.Max(MinShrink, available / width * 0.99));
+    }
+
+    // How far down (mm) to draw a line of text so that its baseline (the line the letters sit on) stays where the
+    // layout's own font at full size puts it. This keeps smaller text, and Sinhala or Tamil letters (another font),
+    // sitting on the cheque's printed line instead of floating above or dropping below it.
+    private static double BaselineDropMm(TemplateField original, TemplateLayout reference, TemplateField drawn, TemplateLayout actual)
+    {
+        if (ReferenceEquals(original, drawn) && ReferenceEquals(reference, actual)) return 0;
+        var want = OneLine(original, "Xg", reference).Baseline;
+        var have = OneLine(drawn, "Xg", actual).Baseline;
+        return (want - have) / MmToDip;
+    }
+
+    // Splits the amount in words over its two lines. When the words do not fit, the letters are made a little
+    // smaller (down to MinShrink) rather than running on to a third line.
+    private static (double Scale, string First, string Remainder) SplitWords(TemplateField first, TemplateField second,
+                                                                       TemplateLayout layout, string full)
+    {
+        var words = full.Split(' ');
+        var result = (1.0, full, "");
+        for (var step = 0; step <= 6; step++)
+        {
+            var scale = 1.0 - 0.05 * step;                 // 100 %, 95 % ... 70 %
+            var f1 = Scaled(first, scale);
+
+            var line = "";
+            var used = 0;
+            for (; used < words.Length; used++)
+            {
+                var test = line.Length == 0 ? words[used] : line + " " + words[used];
+                if (line.Length > 0 && Format(f1, test, layout, 100000).Width > first.Width * MmToDip) break;
+                line = test;
+            }
+            var rest = string.Join(" ", words.Skip(used));
+            result = (scale, line, rest);
+
+            if (rest.Length == 0 || LineWidth(Scaled(second, scale), rest, layout) <= second.Width * MmToDip)
+                break;
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Warnings for the print window: text that had to be made smaller to stay on its line, or that still does
+    /// not fit and will wrap.
+    /// </summary>
+    public static List<string> FitProblems(ChequeTemplate t, ChequeRow cheque, PrintOptions? options = null)
+    {
+        var o = Resolve(t.Layout, options);
+        var problems = new List<string>();
+        var words2 = t.Layout.Fields.FirstOrDefault(g => g.Key == FieldKeys.Words2 && g.Enabled);
+
+        foreach (var f in t.Layout.Fields.Where(f => f.Enabled))
+        {
+            if (f.Key is FieldKeys.Payee or FieldKeys.Amount || (f.Key == FieldKeys.Date && !IsBoxedDate(f, t.Layout)))
+            {
+                var text = ChequePrintText.For(f, cheque, t.Layout, o);
+                if (text.Length == 0) continue;
+                var fit = FitOneLine(f, text, t.Layout);
+                if (LineWidth(fit, text, t.Layout) > f.Width * MmToDip + 0.5)
+                    problems.Add($"{f.Label}: too long for its line even in smaller letters, so it will wrap on to a second line.");
+                else if (!ReferenceEquals(fit, f))
+                    problems.Add($"{f.Label}: printed at {Math.Round(fit.FontSize / f.FontSize * 100)}% size so it fits on its line.");
+            }
+            else if (f.Key == FieldKeys.Words && words2 != null)
+            {
+                var full = ChequePrintText.For(f, cheque, t.Layout, o);
+                if (full.Length == 0) continue;
+                var wl = WordsLayout(t.Layout, o);
+                var (scale, _, rest) = SplitWords(f, words2, wl, full);
+                if (rest.Length > 0 && LineWidth(Scaled(words2, scale), rest, wl) > words2.Width * MmToDip + 0.5)
+                    problems.Add("Amount in words: too long for its two lines even in smaller letters, so it will run on to a third line.");
+                else if (scale < 0.999)
+                    problems.Add($"Amount in words: printed at {Math.Round(scale * 100)}% size so it fits on its two lines.");
+            }
+        }
+        return problems;
+    }
 
     // Size in mm of the area a field covers, so the designer can draw a box around it
     public static (double Width, double Height) SizeMm(TemplateField f, ChequeRow cheque, TemplateLayout layout)
@@ -210,21 +311,16 @@ public static class ChequeRenderer
         if (full.Length == 0) return;
         var wl = WordsLayout(t.Layout, options);
 
-        var line = "";
-        var words = full.Split(' ');
-        var used = 0;
-        for (; used < words.Length; used++)
-        {
-            var test = line.Length == 0 ? words[used] : line + " " + words[used];
-            if (line.Length > 0 && Format(first, test, wl, 100000).Width > first.Width * MmToDip) break;
-            line = test;
-        }
-        var rest = string.Join(" ", words.Skip(used));
+        var (scale, line, rest) = SplitWords(first, second, wl, full);
+        var f1 = Scaled(first, scale);
+        var f2 = Scaled(second, scale);
 
         // The opening stars go on the first line and the closing stars on the last one
-        DrawStarred(dc, first, wl, line, x, y, leadingStars: true, trailingStars: rest.Length == 0);
+        DrawStarred(dc, f1, wl, line, x, y + BaselineDropMm(first, t.Layout, f1, wl),
+                    leadingStars: true, trailingStars: rest.Length == 0);
         if (rest.Length > 0)
-            DrawStarred(dc, second, wl, rest, second.X + t.OffsetXMm, second.Y + t.OffsetYMm,
+            DrawStarred(dc, f2, wl, rest, second.X + t.OffsetXMm,
+                        second.Y + t.OffsetYMm + BaselineDropMm(second, t.Layout, f2, wl),
                         leadingStars: false, trailingStars: true);
     }
 
@@ -260,13 +356,28 @@ public static class ChequeRenderer
 
             var text = ChequePrintText.For(f, cheque, t.Layout, options);
             if (text.Length == 0) continue;
-            DrawStarred(dc, f, f.Key == FieldKeys.Words ? WordsLayout(t.Layout, options) : t.Layout, text, x, y);
+
+            if (f.Key == FieldKeys.Words)            // words with no second line: they wrap inside the field's width
+            {
+                var wl = WordsLayout(t.Layout, options);
+                DrawStarred(dc, f, wl, text, x, y + BaselineDropMm(f, t.Layout, f, wl));
+                continue;
+            }
+
+            var fit = FitOneLine(f, text, t.Layout);
+            DrawStarred(dc, fit, t.Layout, text, x, y + BaselineDropMm(f, t.Layout, fit, t.Layout));
         }
     }
 
-    // The on-screen preview: a white cheque with the text on it
+    // The on-screen preview: a white cheque with the text on it. It shows the cheque itself, so the printer
+    // shift is left out: the shift only corrects where the printer puts things, not where they belong.
     public static DrawingImage Preview(ChequeTemplate t, ChequeRow cheque, PrintOptions? options = null, bool paper = true)
     {
+        t = new ChequeTemplate
+        {
+            Id = t.Id, BankAccountId = t.BankAccountId, WidthMm = t.WidthMm, HeightMm = t.HeightMm,
+            OffsetXMm = 0, OffsetYMm = 0, Layout = t.Layout
+        };
         var area = new Rect(0, 0, t.WidthMm * MmToDip, t.HeightMm * MmToDip);
         var group = new DrawingGroup { ClipGeometry = new RectangleGeometry(area) };
         using (var dc = group.Open())
@@ -278,6 +389,8 @@ public static class ChequeRenderer
     }
 
     // What goes to the printer. A test page also gets the cheque outline and a "not a cheque" note.
+    // The outline moves with the printer shift like everything else, so on a spoiled leaf it lands on the
+    // leaf's edges once the shift is right, and on plain paper the text sits inside it exactly as on the cheque.
     public static DrawingVisual PrintPage(ChequeTemplate t, ChequeRow cheque, bool testPage, PrintOptions? options = null)
     {
         var visual = new DrawingVisual();
@@ -287,6 +400,7 @@ public static class ChequeRenderer
             {
                 var w = t.WidthMm * MmToDip;
                 var h = t.HeightMm * MmToDip;
+                dc.PushTransform(new TranslateTransform(t.OffsetXMm * MmToDip, t.OffsetYMm * MmToDip));
                 dc.DrawRectangle(null, new Pen(Brushes.Gray, 0.75), new Rect(0, 0, w, h));
 
                 var note = new FormattedText(
@@ -294,14 +408,18 @@ public static class ChequeRenderer
                     CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                     new Typeface("Arial"), 9.0 * 96.0 / 72.0, Brushes.Gray, 1.0);
                 dc.DrawText(note, new Point(0, h + 6 * MmToDip));
+                dc.Pop();
             }
             DrawText(dc, t, cheque, Resolve(t.Layout, options));
         }
         return visual;
     }
 
-    // A ruler page for finding the alignment: print it on plain paper, lay it over a real leaf against a light,
-    // and read how far the cross marks are from the real boxes. It ignores every shift on purpose.
+    // A ruler page for finding the alignment. It moves with the printer shift, like a real cheque does, so:
+    //  - printed on a spoiled leaf (or paper cut to the cheque's size) fed like a cheque, the outline and the
+    //    ticks show how far the printer is off; after correcting the shift, a second ruler shows it is right;
+    //  - printed on plain paper and laid over a leaf with the outline on the leaf's edges, the crosses show
+    //    whether the fields themselves are in the right place (the shift does not change that).
     public static DrawingVisual CalibrationPage(ChequeTemplate t)
     {
         var visual = new DrawingVisual();
@@ -313,6 +431,7 @@ public static class ChequeRenderer
 
         using (var dc = visual.RenderOpen())
         {
+            dc.PushTransform(new TranslateTransform(t.OffsetXMm * MmToDip, t.OffsetYMm * MmToDip));
             double w = t.WidthMm, h = t.HeightMm;
             dc.DrawRectangle(null, new Pen(Brushes.Black, 0.75), new Rect(0, 0, w * MmToDip, h * MmToDip));
 
@@ -347,8 +466,12 @@ public static class ChequeRenderer
                 dc.DrawText(Label($"{f.Label} ({f.X:0.#}, {f.Y:0.#})", 6.5), new Point(p.X + 1.5 * MmToDip, p.Y + 0.8 * MmToDip));
             }
 
-            dc.DrawText(Label($"ALIGNMENT RULER - NOT A CHEQUE. Page is {w:0.#} x {h:0.#} mm. Ticks are 1 mm; crosses mark where each field starts.", 8, Brushes.Gray),
-                        new Point(0, h * MmToDip + 6 * MmToDip));
+            var inv = CultureInfo.InvariantCulture;
+            var note = Label($"ALIGNMENT RULER - NOT A CHEQUE. Page is {w.ToString("0.#", inv)} x {h.ToString("0.#", inv)} mm. Ticks are 1 mm; crosses mark where each field starts. " +
+                             $"Printer shift included: {t.OffsetXMm.ToString("+0.0;-0.0;0.0", inv)} mm across, {t.OffsetYMm.ToString("+0.0;-0.0;0.0", inv)} mm down.", 8, Brushes.Gray);
+            note.MaxTextWidth = w * MmToDip;           // wraps inside the cheque's width instead of running off the page
+            dc.DrawText(note, new Point(0, h * MmToDip + 6 * MmToDip));
+            dc.Pop();
         }
         return visual;
     }

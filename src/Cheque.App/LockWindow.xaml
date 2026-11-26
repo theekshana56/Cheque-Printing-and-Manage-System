@@ -1,0 +1,30 @@
+﻿<Window x:Class="Cheque.App.LockWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Cheque.App"
+        Title="Cheque System - Locked" WindowStyle="None" ResizeMode="NoResize"
+        WindowStartupLocation="Manual" Topmost="True" ShowInTaskbar="False"
+        Background="{StaticResource AccentBrush}" FontFamily="Segoe UI" FontSize="14">
+    <Grid>
+        <Border Width="400" VerticalAlignment="Center" HorizontalAlignment="Center"
+                Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Locked" Style="{StaticResource TitleStyle}"/>
+                <TextBlock x:Name="WhoText" Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"/>
+
+                <TextBlock Text="Password" Style="{StaticResource LabelStyle}"/>
+                <local:PasswordField x:Name="PasswordInput" AutomationProperties.Name="Password"/>
+
+                <Border x:Name="ErrorBanner" Style="{StaticResource ErrorBanner}" Margin="0,16,0,0">
+                    <TextBlock x:Name="ErrorMessage" Style="{StaticResource ErrorStyle}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Assertive"/>
+                </Border>
+
+                <Button x:Name="UnlockButton" Content="Unlock" Style="{StaticResource PrimaryButton}"
+                        IsDefault="True" Click="Unlock_Click" Margin="0,20,0,0" HorizontalAlignment="Stretch"/>
+                <Button Content="Sign out instead" Style="{StaticResource LinkButton}"
+                        Click="SignOut_Click" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

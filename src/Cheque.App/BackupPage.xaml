@@ -3,20 +3,83 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Loaded="Page_Loaded">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+        <StackPanel MaxWidth="720" HorizontalAlignment="Left">
             <TextBlock Text="Backup" Style="{StaticResource TitleStyle}"/>
             <TextBlock Text="A backup is one file with all your data, still encrypted. Keep copies away from this computer."
-                 Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"/>
+                       Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"/>
 
+            <!-- ===== Automatic backup ===== -->
             <Border Style="{StaticResource Card}" Margin="0,20,0,0">
+                <StackPanel>
+                    <DockPanel LastChildFill="False">
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                            <TextBlock Text="Automatic backup" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                            <Border x:Name="AutoBadge" Style="{StaticResource StatusBadge}" Margin="10,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="AutoBadgeText" Style="{StaticResource StatusBadgeText}"/>
+                            </Border>
+                        </StackPanel>
+                        <Button DockPanel.Dock="Right" Content="Open backup folder" Style="{StaticResource LinkButton}"
+                                Click="OpenFolder_Click"/>
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,6,0,0"
+                               Text="Like QuickBooks: when someone signs out or closes the program, a backup is made by itself, checked, and the oldest automatic backups are removed. Backups you make by hand are never removed."/>
+                    <TextBlock x:Name="AutoStatus" Margin="0,12,0,0" TextWrapping="Wrap" FontWeight="SemiBold"/>
+
+                    <!-- Admin only -->
+                    <StackPanel x:Name="AutoSettings" Margin="0,8,0,0">
+                        <CheckBox x:Name="AutoOnCheck" Content="Back up automatically" Margin="0,8,0,0"/>
+
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*"/>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="When" Style="{StaticResource LabelStyle}"/>
+                                <ComboBox x:Name="WhenCombo" Height="40" VerticalContentAlignment="Center" AutomationProperties.Name="When"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Keep the last" Style="{StaticResource LabelStyle}"/>
+                                <ComboBox x:Name="KeepCombo" Height="40" VerticalContentAlignment="Center" AutomationProperties.Name="Keep the last"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="Save backups in" Style="{StaticResource LabelStyle}"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Browse…" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0"
+                                    Click="BrowseFolder_Click"/>
+                            <TextBox x:Name="FolderBox" AutomationProperties.Name="Backup folder"/>
+                        </DockPanel>
+
+                        <TextBlock Text="Also copy each backup to (optional, a USB drive or network folder is best)" Style="{StaticResource LabelStyle}"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Clear" Style="{StaticResource LinkButton}" Margin="6,0,0,0"
+                                    Click="ClearCopy_Click"/>
+                            <Button DockPanel.Dock="Right" Content="Browse…" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0"
+                                    Click="BrowseCopy_Click"/>
+                            <TextBox x:Name="CopyBox" AutomationProperties.Name="Second copy folder"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="If that drive is not plugged in at sign-out, the main backup is still made and you are told about the missing copy."/>
+
+                        <Button Content="Save automatic backup settings" Style="{StaticResource SecondaryButton}"
+                                HorizontalAlignment="Left" Margin="0,16,0,0" Click="SaveAuto_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="AutoMessage" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <!-- ===== By hand ===== -->
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
                 <StackPanel>
                     <TextBlock Text="Last backup" Style="{StaticResource LabelStyle}"/>
                     <TextBlock x:Name="LastText" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
                     <Button x:Name="BackupButton" Content="Back up now" Style="{StaticResource PrimaryButton}"
-                  Margin="0,18,0,0" HorizontalAlignment="Left" Click="Backup_Click"/>
+                            Margin="0,18,0,0" HorizontalAlignment="Left" Click="Backup_Click"/>
                     <TextBlock x:Name="BackupMessage" Margin="0,12,0,0" TextWrapping="Wrap"/>
                     <TextBlock Text="Choose a USB drive or another computer on the network. A backup on this same drive will not help if the drive fails."
-                     Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                               Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                 </StackPanel>
             </Border>
 
@@ -24,9 +87,9 @@
                 <StackPanel>
                     <TextBlock Text="Restore from a backup" FontWeight="SemiBold" FontSize="16"/>
                     <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,6,0,0"
-                     Text="Replaces all current data with the data in the backup. Your current files are kept aside, not deleted. The app closes, and you sign in again with the passwords that were in use when the backup was made."/>
+                               Text="Replaces all current data with the data in the backup. Your current files are kept aside, not deleted. The app closes, and you sign in again with the passwords that were in use when the backup was made. Automatic backups are in the backup folder above."/>
                     <Button Content="Restore…" Style="{StaticResource SecondaryButton}" Margin="0,14,0,0"
-                  HorizontalAlignment="Left" Click="Restore_Click"/>
+                            HorizontalAlignment="Left" Click="Restore_Click"/>
                 </StackPanel>
             </Border>
         </StackPanel>

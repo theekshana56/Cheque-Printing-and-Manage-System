@@ -17,7 +17,7 @@
                 <TextBlock Text="Cheque layout" Style="{StaticResource TitleStyle}"/>
                 <TextBlock x:Name="AccountText" Style="{StaticResource SubtitleStyle}"/>
                 <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,8,0,16"
-                   Text="Click a field and drag it, or use the arrow keys (hold Shift for bigger steps). The preview uses sample data."/>
+                   Text="Click a field and drag it, or use the arrow keys (hold Shift for bigger steps). The preview uses sample data and shows the cheque itself: the printer shift is not shown here, it only moves what the printer prints."/>
             </StackPanel>
 
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
@@ -48,6 +48,63 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="0,0,8,0">
 
+                    <TextBlock Text="Fields" FontWeight="SemiBold" FontSize="14"/>
+                    <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,2,0,8"
+                               Text="Click a field on the cheque picture or in this list, then drag it or type its numbers."/>
+                    <ListBox x:Name="FieldList" DisplayMemberPath="Label" Height="172"
+                   SelectionChanged="FieldList_Changed" AutomationProperties.Name="Fields"/>
+
+                    <StackPanel x:Name="FieldPanel" IsEnabled="False">
+                        <CheckBox x:Name="EnabledCheck" Content="Print this field" Margin="0,12,0,0"
+                      Checked="FieldEdit_Changed" Unchecked="FieldEdit_Changed"/>
+
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Grid.Column="0">
+                                <TextBlock Text="Across (mm)" Style="{StaticResource LabelStyle}"/>
+                                <TextBox x:Name="XBox" TextChanged="FieldEdit_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="2">
+                                <TextBlock Text="Down (mm)" Style="{StaticResource LabelStyle}"/>
+                                <TextBox x:Name="YBox" TextChanged="FieldEdit_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="0">
+                                <TextBlock Text="Width (mm)" Style="{StaticResource LabelStyle}"/>
+                                <TextBox x:Name="WidthFieldBox" TextChanged="FieldEdit_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="2">
+                                <TextBlock Text="Font size (pt)" Style="{StaticResource LabelStyle}"/>
+                                <TextBox x:Name="FontBox" TextChanged="FieldEdit_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <CheckBox x:Name="BoldCheck" Content="Bold" Margin="0,12,0,0"
+                      Checked="FieldEdit_Changed" Unchecked="FieldEdit_Changed"/>
+
+                        <TextBlock Text="Alignment" Style="{StaticResource LabelStyle}"/>
+                        <ComboBox x:Name="AlignCombo" Height="40" VerticalContentAlignment="Center"
+                      SelectionChanged="FieldEdit_Changed">
+                            <ComboBoxItem Content="Left"/>
+                            <ComboBoxItem Content="Center"/>
+                            <ComboBoxItem Content="Right"/>
+                        </ComboBox>
+
+                        <StackPanel x:Name="FixedTextPanel" Visibility="Collapsed">
+                            <TextBlock Text="Text" Style="{StaticResource LabelStyle}"/>
+                            <TextBox x:Name="FixedTextBox" MaxLength="40" TextChanged="FieldEdit_Changed"/>
+                        </StackPanel>
+                    </StackPanel>
+
+
+                    <TextBlock Text="Starting layout" FontWeight="SemiBold" FontSize="14" Margin="0,24,0,8"/>
                     <Button Content="Reset to the standard Sampath layout" Style="{StaticResource SecondaryButton}"
                 Click="ResetDefault_Click" HorizontalAlignment="Left" Margin="0,0,0,8"/>
                     <TextBlock Text="Start from a bank's layout" Style="{StaticResource LabelStyle}"/>
@@ -55,14 +112,12 @@
                     AutomationProperties.Name="Bank layout"/>
                     <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap"
                      Text="Only Sampath is measured from a real leaf. For other banks, load the standard layout, fit your scan to it, correct the fields, print a test page, then save it to your bank layouts so it is ready next time."/>
-                    <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
-                        <Button Content="Load this bank's layout" Style="{StaticResource SecondaryButton}" Click="LoadBank_Click"/>
-                        <Button Content="Save to my bank layouts" Style="{StaticResource SecondaryButton}" Click="SaveBank_Click" Margin="8,0,0,0"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
-                        <Button Content="Export layout..." Style="{StaticResource SecondaryButton}" Click="Export_Click"/>
-                        <Button Content="Import layout..." Style="{StaticResource SecondaryButton}" Click="Import_Click" Margin="8,0,0,0"/>
-                    </StackPanel>
+                    <WrapPanel Margin="0,4,0,8">
+                        <Button Content="Load this bank's layout" Style="{StaticResource SecondaryButton}" Click="LoadBank_Click" Margin="0,0,8,8"/>
+                        <Button Content="Save to my bank layouts" Style="{StaticResource SecondaryButton}" Click="SaveBank_Click" Margin="0,0,8,8"/>
+                        <Button Content="Export layout..." Style="{StaticResource SecondaryButton}" Click="Export_Click" Margin="0,0,8,8"/>
+                        <Button Content="Import layout..." Style="{StaticResource SecondaryButton}" Click="Import_Click" Margin="0,0,8,8"/>
+                    </WrapPanel>
 
                     <TextBlock Text="Cheque size (mm)" FontWeight="SemiBold" FontSize="14"/>
                     <Grid Margin="0,4,0,0">
@@ -118,59 +173,6 @@
                     </Grid>
                     <TextBlock Text="How strong the scan shows" Style="{StaticResource LabelStyle}"/>
                     <Slider x:Name="BgOpacity" Minimum="0.1" Maximum="1" Value="0.6" ValueChanged="Scan_Changed"/>
-
-                    <TextBlock Text="Fields" FontWeight="SemiBold" FontSize="14" Margin="0,24,0,8"/>
-                    <ListBox x:Name="FieldList" DisplayMemberPath="Label" Height="132"
-                   SelectionChanged="FieldList_Changed" AutomationProperties.Name="Fields"/>
-
-                    <StackPanel x:Name="FieldPanel" IsEnabled="False">
-                        <CheckBox x:Name="EnabledCheck" Content="Print this field" Margin="0,12,0,0"
-                      Checked="FieldEdit_Changed" Unchecked="FieldEdit_Changed"/>
-
-                        <Grid Margin="0,4,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="12"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <StackPanel Grid.Row="0" Grid.Column="0">
-                                <TextBlock Text="Across (mm)" Style="{StaticResource LabelStyle}"/>
-                                <TextBox x:Name="XBox" TextChanged="FieldEdit_Changed"/>
-                            </StackPanel>
-                            <StackPanel Grid.Row="0" Grid.Column="2">
-                                <TextBlock Text="Down (mm)" Style="{StaticResource LabelStyle}"/>
-                                <TextBox x:Name="YBox" TextChanged="FieldEdit_Changed"/>
-                            </StackPanel>
-                            <StackPanel Grid.Row="1" Grid.Column="0">
-                                <TextBlock Text="Width (mm)" Style="{StaticResource LabelStyle}"/>
-                                <TextBox x:Name="WidthFieldBox" TextChanged="FieldEdit_Changed"/>
-                            </StackPanel>
-                            <StackPanel Grid.Row="1" Grid.Column="2">
-                                <TextBlock Text="Font size (pt)" Style="{StaticResource LabelStyle}"/>
-                                <TextBox x:Name="FontBox" TextChanged="FieldEdit_Changed"/>
-                            </StackPanel>
-                        </Grid>
-
-                        <CheckBox x:Name="BoldCheck" Content="Bold" Margin="0,12,0,0"
-                      Checked="FieldEdit_Changed" Unchecked="FieldEdit_Changed"/>
-
-                        <TextBlock Text="Alignment" Style="{StaticResource LabelStyle}"/>
-                        <ComboBox x:Name="AlignCombo" Height="40" VerticalContentAlignment="Center"
-                      SelectionChanged="FieldEdit_Changed">
-                            <ComboBoxItem Content="Left"/>
-                            <ComboBoxItem Content="Center"/>
-                            <ComboBoxItem Content="Right"/>
-                        </ComboBox>
-
-                        <StackPanel x:Name="FixedTextPanel" Visibility="Collapsed">
-                            <TextBlock Text="Text" Style="{StaticResource LabelStyle}"/>
-                            <TextBox x:Name="FixedTextBox" MaxLength="40" TextChanged="FieldEdit_Changed"/>
-                        </StackPanel>
-                    </StackPanel>
 
                     <TextBlock Text="Date and amount" FontWeight="SemiBold" FontSize="14" Margin="0,24,0,0"/>
                     <TextBlock Text="Date format" Style="{StaticResource LabelStyle}"/>
@@ -229,7 +231,7 @@
 
                     <TextBlock Text="Printer alignment" FontWeight="SemiBold" FontSize="14" Margin="0,24,0,0"/>
                     <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap"
-                     Text="1. Print the test page on plain paper. 2. Hold it against a real cheque, up to the light. 3. If the text sits too far right, press ◀ until it matches (and so on). The shift applies to everything this printer prints."/>
+                     Text="Field positions: print the test page on plain paper, lay it over a real leaf with the printed outline on the leaf's edges, and hold it up to the light. Move any field that is not on its line or box. Printer shift: print the test page on a spoiled leaf (or paper cut to the cheque's size) fed exactly like a cheque. If everything, outline included, sits 2 mm too far right, press ◀ four times, then print again to check. The shift applies to this account's cheques on this printer."/>
 
                     <Grid Margin="0,12,0,0" HorizontalAlignment="Left">
                         <Grid.ColumnDefinitions>

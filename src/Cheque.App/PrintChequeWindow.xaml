@@ -6,7 +6,7 @@
         Style="{StaticResource AppWindow}" Closing="Window_Closing">
     <Border Style="{StaticResource Card}" Margin="24">
         <StackPanel>
-            <TextBlock Text="Print cheque" Style="{StaticResource TitleStyle}"/>
+            <TextBlock x:Name="TitleText" Text="Print cheque" Style="{StaticResource TitleStyle}"/>
             <TextBlock x:Name="SummaryText" Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"/>
 
             <Border x:Name="NoLayoutBanner" Visibility="Collapsed" Margin="0,16,0,0" Padding="14,10"
@@ -15,9 +15,26 @@
                    Text="No cheque layout has been set up for this bank account yet, so printing on a real cheque is switched off. Go to Bank accounts → Layout to set it up. You can still do a test print on plain paper."/>
             </Border>
 
+            <Border x:Name="WarningBanner" Visibility="Collapsed" Margin="0,16,0,0" Padding="14,10"
+              CornerRadius="8" Background="#FFF7E6" BorderBrush="#F5C77E" BorderThickness="1">
+                <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="#93370D"/>
+            </Border>
+
             <!-- Step 1: print -->
             <StackPanel x:Name="PanelStart" Margin="0,16,0,0">
                 <TextBlock x:Name="StepsText" TextWrapping="Wrap" Style="{StaticResource HintStyle}"/>
+
+                <!-- Reprint only: why, and a clear warning -->
+                <StackPanel x:Name="ReprintPanel" Visibility="Collapsed" Margin="0,16,0,0">
+                    <Border Padding="14,10" CornerRadius="8" Background="#FEF3F2" BorderBrush="#FECDCA" BorderThickness="1">
+                        <TextBlock TextWrapping="Wrap" Foreground="#B42318"
+                           Text="This cheque is already marked as Printed. Reprint only on the SAME leaf, and only if it came out blank, faint or half printed and is not torn, creased or smudged. If the leaf is damaged, cancel and void this cheque instead. Every reprint is recorded and highlighted for the Admin."/>
+                    </Border>
+                    <TextBlock Text="Why are you printing it again? (required)" Style="{StaticResource LabelStyle}" Margin="0,14,0,6"/>
+                    <TextBox x:Name="ReasonBox" MaxLength="200" AutomationProperties.Name="Reason for the reprint"/>
+                    <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="For example: paper jammed and nothing printed on the leaf."/>
+                </StackPanel>
                 <StackPanel x:Name="OptionsPanel" Margin="0,16,0,0">
                     <StackPanel x:Name="CrossingPanel">
                         <TextBlock Text="Crossing" Style="{StaticResource LabelStyle}"/>
@@ -32,14 +49,32 @@
                     <CheckBox x:Name="BearerCheck" Margin="0,12,0,0"
                     Content="Cancel the printed &quot;or Bearer&quot; (prints XXXXX over it)"/>
                 </StackPanel>
+                <StackPanel x:Name="AlignPanel" Margin="0,16,0,0">
+                    <TextBlock Text="Alignment for this cheque book" Style="{StaticResource LabelStyle}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="&#9664;" Width="40" Height="36" Style="{StaticResource SecondaryButton}" MinWidth="0" Padding="0" Click="NudgeLeft_Click" AutomationProperties.Name="Move print left" ToolTip="Move everything 0.5 mm left"/>
+                        <Button Content="&#9650;" Width="40" Height="36" Style="{StaticResource SecondaryButton}" MinWidth="0" Padding="0" Margin="6,0,0,0" Click="NudgeUp_Click" AutomationProperties.Name="Move print up" ToolTip="Move everything 0.5 mm up"/>
+                        <Button Content="&#9660;" Width="40" Height="36" Style="{StaticResource SecondaryButton}" MinWidth="0" Padding="0" Margin="6,0,0,0" Click="NudgeDown_Click" AutomationProperties.Name="Move print down" ToolTip="Move everything 0.5 mm down"/>
+                        <Button Content="&#9654;" Width="40" Height="36" Style="{StaticResource SecondaryButton}" MinWidth="0" Padding="0" Margin="6,0,0,0" Click="NudgeRight_Click" AutomationProperties.Name="Move print right" ToolTip="Move everything 0.5 mm right"/>
+                        <Button Content="Reset" Height="36" Padding="12,0" MinWidth="0" Margin="14,0,0,0" Style="{StaticResource LinkButton}" Click="NudgeReset_Click" ToolTip="Back to no extra shift for this cheque book"/>
+                        <TextBlock x:Name="ShiftText" VerticalAlignment="Center" Margin="14,0,0,0" Style="{StaticResource HintStyle}"/>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap"
+                               Text="Moves everything by 0.5 mm per click, for this cheque book only. It is remembered as soon as you print with it."/>
+                </StackPanel>
+                <CheckBox x:Name="ExactPageCheck" Margin="0,16,0,0" Click="ExactPage_Click"
+                          Content="Excel-style page setup (page exactly the size of the cheque)"/>
+                <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap"
+                           Text="Try it if cheques land in a different place on different printers. After changing it, print the Alignment ruler again."/>
                 <TextBlock x:Name="StatusText" Margin="0,8,0,0" TextWrapping="Wrap"
                    Foreground="{StaticResource SuccessBrush}" Visibility="Collapsed"/>
                 <DockPanel Margin="0,24,0,0" LastChildFill="False">
                     <Button x:Name="PrintButton" DockPanel.Dock="Right" Content="Print on cheque"
                   Style="{StaticResource PrimaryButton}" Click="Print_Click"/>
                     <Button DockPanel.Dock="Right" Content="Alignment ruler"
-                  Style="{StaticResource SecondaryButton}" Click="Ruler_Click" Margin="0,0,10,0"/>
-                    <Button DockPanel.Dock="Right" Content="Test print (plain paper)"
+                  Style="{StaticResource SecondaryButton}" Click="Ruler_Click" Margin="0,0,10,0"
+                  ToolTip="Prints a millimetre ruler with a cross where each field starts"/>
+                    <Button x:Name="TestButton" DockPanel.Dock="Right" Content="Test print (plain paper)"
                   Style="{StaticResource SecondaryButton}" Click="Test_Click" Margin="0,0,10,0"/>
                     <Button DockPanel.Dock="Left" Content="Cancel" Style="{StaticResource SecondaryButton}"
                   IsCancel="True"/>
@@ -48,9 +83,10 @@
 
             <!-- Step 2: did it work? -->
             <StackPanel x:Name="PanelAsk" Margin="0,16,0,0" Visibility="Collapsed">
-                <TextBlock Text="Did the cheque print correctly?" FontSize="18" FontWeight="SemiBold"/>
-                <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap"
+                <TextBlock x:Name="AskTitle" Text="Did the cheque print correctly?" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock x:Name="AskHint" Style="{StaticResource HintStyle}" TextWrapping="Wrap"
                    Text="Look at the paper cheque. Choosing Yes marks this cheque as Printed and it can no longer be edited."/>
+                <TextBlock x:Name="SentText" Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                 <DockPanel Margin="0,24,0,0" LastChildFill="False">
                     <Button DockPanel.Dock="Right" Content="Yes, it printed correctly"
                   Style="{StaticResource PrimaryButton}" Click="Yes_Click"/>

@@ -1,0 +1,91 @@
+﻿<Window x:Class="Cheque.App.PlannedPaymentWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Planned payment" Width="560" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Style="{StaticResource AppWindow}">
+    <Border Style="{StaticResource Card}" Margin="24">
+        <StackPanel>
+            <TextBlock x:Name="HeadingText" Text="Add planned payment" Style="{StaticResource TitleStyle}"/>
+            <TextBlock Style="{StaticResource SubtitleStyle}"
+                       Text="A payment you know is coming, such as rent or a supplier on credit. You get a reminder before it is due, and can write the cheque in one click."/>
+
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="+ New payee" Style="{StaticResource LinkButton}"
+                        Click="NewPayee_Click" VerticalAlignment="Bottom"/>
+                <TextBlock Text="Payee" Style="{StaticResource LabelStyle}"/>
+            </DockPanel>
+            <ComboBox x:Name="PayeeCombo" IsEditable="True" DisplayMemberPath="Name" TextSearch.TextPath="Name"
+                      Height="40" VerticalContentAlignment="Center" AutomationProperties.Name="Payee"/>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Amount" Style="{StaticResource LabelStyle}"/>
+                    <TextBox x:Name="AmountBox" AutomationProperties.Name="Amount"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Pay from" Style="{StaticResource LabelStyle}"/>
+                    <ComboBox x:Name="AccountCombo" Height="40" VerticalContentAlignment="Center"
+                              AutomationProperties.Name="Bank account"/>
+                </StackPanel>
+            </Grid>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock x:Name="DateLabel" Text="Due date" Style="{StaticResource LabelStyle}"/>
+                    <DatePicker x:Name="DatePick" Height="40" VerticalContentAlignment="Center"
+                                AutomationProperties.Name="Due date"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Repeats" Style="{StaticResource LabelStyle}"/>
+                    <ComboBox x:Name="RepeatCombo" Height="40" VerticalContentAlignment="Center"
+                              SelectionChanged="Repeat_Changed" AutomationProperties.Name="Repeats"/>
+                </StackPanel>
+            </Grid>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Remind me" Style="{StaticResource LabelStyle}"/>
+                    <ComboBox x:Name="RemindCombo" Height="40" VerticalContentAlignment="Center"
+                              AutomationProperties.Name="Remind me"/>
+                </StackPanel>
+                <StackPanel x:Name="EndPanel" Grid.Column="2">
+                    <TextBlock Text="Last payment (optional)" Style="{StaticResource LabelStyle}"/>
+                    <DatePicker x:Name="EndPick" Height="40" VerticalContentAlignment="Center"
+                                AutomationProperties.Name="Last payment date"/>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Text="Note (optional)" Style="{StaticResource LabelStyle}"/>
+            <TextBox x:Name="NoteBox" MaxLength="200" AutomationProperties.Name="Note"/>
+            <TextBlock Style="{StaticResource HintStyle}" Text="For example: office rent, invoice 2045, loan instalment."/>
+
+            <Border x:Name="ErrorBanner" Style="{StaticResource ErrorBanner}" Margin="0,16,0,0">
+                <TextBlock x:Name="ErrorMessage" Style="{StaticResource ErrorStyle}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Assertive"/>
+            </Border>
+
+            <DockPanel Margin="0,24,0,0" LastChildFill="False">
+                <Button DockPanel.Dock="Right" Content="Save" Style="{StaticResource PrimaryButton}"
+                        IsDefault="True" Click="Save_Click"/>
+                <Button DockPanel.Dock="Right" Content="Cancel" Style="{StaticResource SecondaryButton}"
+                        IsCancel="True" Margin="0,0,10,0"/>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</Window>

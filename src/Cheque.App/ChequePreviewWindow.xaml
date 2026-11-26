@@ -1,0 +1,211 @@
+﻿<Window x:Class="Cheque.App.ChequePreviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Print cheque" Width="1100" Height="720" MinWidth="860" MinHeight="560"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource AppWindow}" Closing="Window_Closing">
+    <!-- One screen for printing: the cheque as it will print, the choices, and the Print button -->
+    <DockPanel>
+        <!-- ===== Top bar ===== -->
+        <Border DockPanel.Dock="Top" Background="White" BorderBrush="{StaticResource LineSoftBrush}"
+                BorderThickness="0,0,0,1" Padding="24,14">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="TitleText" Text="Print cheque" FontSize="20" FontWeight="SemiBold"/>
+                        <Border Style="{StaticResource StatusBadge}" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="StatusText" Style="{StaticResource StatusBadgeText}"/>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="SummaryText" Style="{StaticResource HintStyle}" Margin="0,4,0,0"/>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Zoom" Style="{StaticResource HintStyle}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox x:Name="ZoomCombo" Width="150" Height="36" VerticalContentAlignment="Center"
+                              SelectionChanged="Zoom_Changed" AutomationProperties.Name="Zoom">
+                        <ComboBoxItem Content="Fit to window" Tag="0" IsSelected="True"/>
+                        <ComboBoxItem Content="Actual size" Tag="1"/>
+                        <ComboBoxItem Content="150 %" Tag="1.5"/>
+                        <ComboBoxItem Content="200 %" Tag="2"/>
+                    </ComboBox>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ===== Bottom bar: the actions ===== -->
+        <Border x:Name="ActionBar" DockPanel.Dock="Bottom" Background="White" BorderBrush="{StaticResource LineSoftBrush}"
+                BorderThickness="0,1,0,0" Padding="24,14">
+            <DockPanel LastChildFill="False">
+                <Button DockPanel.Dock="Left" Content="Close" Style="{StaticResource SecondaryButton}" IsCancel="True"/>
+                <Button x:Name="EditButton" DockPanel.Dock="Left" Content="Edit cheque" Style="{StaticResource SecondaryButton}"
+                        Margin="10,0,0,0" Click="Edit_Click" ToolTip="Change the payee, amount or date before printing"/>
+
+                <Button x:Name="PrintButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}"
+                        IsDefault="True" Click="Print_Click" ToolTip="Ctrl+P">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="PrintButtonText" Text="Print on cheque" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="TestButton" DockPanel.Dock="Right" Content="Test print (plain paper)"
+                        Style="{StaticResource SecondaryButton}" Margin="0,0,10,0" Click="Test_Click"
+                        ToolTip="Prints the cheque on plain paper, to hold against a cheque leaf"/>
+                <TextBlock x:Name="LeafHint" DockPanel.Dock="Right" Style="{StaticResource HintStyle}"
+                           VerticalAlignment="Center" Margin="0,0,16,0"/>
+            </DockPanel>
+        </Border>
+
+        <!-- ===== Right: the choices ===== -->
+        <Border DockPanel.Dock="Right" Width="320" Background="White" BorderBrush="{StaticResource LineSoftBrush}"
+                BorderThickness="1,0,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="20">
+                    <!-- Reprint only -->
+                    <StackPanel x:Name="ReprintPanel" Visibility="Collapsed" Margin="0,0,0,20">
+                        <Border Padding="12,10" CornerRadius="8" Background="#FEF3F2" BorderBrush="#FECDCA" BorderThickness="1">
+                            <TextBlock TextWrapping="Wrap" Foreground="#B42318" FontSize="13"
+                                       Text="This cheque is already printed. Reprint only on the SAME leaf, and only if it came out blank, faint or half printed and is not torn or smudged. If the leaf is damaged, void the cheque instead. Every reprint is recorded and highlighted for the Admin."/>
+                        </Border>
+                        <TextBlock Text="Why are you printing it again? (required)" Style="{StaticResource LabelStyle}" Margin="0,12,0,6"/>
+                        <TextBox x:Name="ReasonBox" MaxLength="200" AutomationProperties.Name="Reason for the reprint"/>
+                        <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="For example: paper jammed and nothing printed on the leaf."/>
+                    </StackPanel>
+
+                    <StackPanel x:Name="OptionsPanel">
+                        <TextBlock Text="HOW IT PRINTS" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}"/>
+                        <StackPanel x:Name="CrossingPanel" Margin="0,4,0,0">
+                            <TextBlock Text="Crossing" Style="{StaticResource LabelStyle}"/>
+                            <ComboBox x:Name="CrossingCombo" Height="38" VerticalContentAlignment="Center"
+                                      SelectionChanged="Option_Changed" AutomationProperties.Name="Crossing"/>
+                        </StackPanel>
+                        <StackPanel x:Name="WordsPanel">
+                            <TextBlock Text="Amount in words" Style="{StaticResource LabelStyle}"/>
+                            <ComboBox x:Name="WordsCombo" Height="38" VerticalContentAlignment="Center"
+                                      SelectionChanged="Option_Changed" AutomationProperties.Name="Amount in words language"/>
+                        </StackPanel>
+                        <CheckBox x:Name="BearerCheck" Margin="0,14,0,0" Content="Cancel the printed &quot;or Bearer&quot;"
+                                  Checked="Option_Changed" Unchecked="Option_Changed"/>
+                    </StackPanel>
+
+                    <!-- Alignment: folded away, as it is rarely needed -->
+                    <StackPanel x:Name="AlignSection" Margin="0,22,0,0">
+                        <Button x:Name="AlignToggle" Style="{StaticResource LinkButton}" HorizontalAlignment="Left"
+                                Margin="-8,0,0,0" Click="AlignToggle_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="AlignArrow" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock Text="Alignment and page setup"/>
+                            </StackPanel>
+                        </Button>
+                        <StackPanel x:Name="AlignPanel" Visibility="Collapsed" Margin="0,6,0,0">
+                            <TextBlock Text="Move everything for this cheque book" Style="{StaticResource LabelStyle}" Margin="0,4,0,6"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="&#9664;" Width="38" Height="34" Style="{StaticResource SecondaryButton}" MinWidth="0" Padding="0" Click="NudgeLeft_Click" AutomationProperties.Name="Move print left" ToolTip="0.5 mm left"/>
+                                <Button Content="&#9650;" Width="38" Height="34" Style="{StaticResource SecondaryButton}" MinWidth="0" Padding="0" Margin="6,0,0,0" Click="NudgeUp_Click" AutomationProperties.Name="Move print up" ToolTip="0.5 mm up"/>
+                                <Button Content="&#9660;" Width="38" Height="34" Style="{StaticResource SecondaryButton}" MinWidth="0" Padding="0" Margin="6,0,0,0" Click="NudgeDown_Click" AutomationProperties.Name="Move print down" ToolTip="0.5 mm down"/>
+                                <Button Content="&#9654;" Width="38" Height="34" Style="{StaticResource SecondaryButton}" MinWidth="0" Padding="0" Margin="6,0,0,0" Click="NudgeRight_Click" AutomationProperties.Name="Move print right" ToolTip="0.5 mm right"/>
+                                <Button Content="Reset" Style="{StaticResource LinkButton}" Margin="6,0,0,0" Click="NudgeReset_Click"/>
+                            </StackPanel>
+                            <TextBlock x:Name="ShiftText" Style="{StaticResource HintStyle}" Margin="0,6,0,0"/>
+                            <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                       Text="0.5 mm per click. Remembered as soon as you print with it."/>
+                            <Button Content="Print the alignment ruler" Style="{StaticResource LinkButton}" HorizontalAlignment="Left"
+                                    Margin="-8,8,0,0" Click="Ruler_Click"
+                                    ToolTip="Prints a millimetre ruler with a cross where each field starts"/>
+                            <CheckBox x:Name="ExactPageCheck" Margin="0,10,0,0" Click="ExactPage_Click">
+                                <TextBlock Text="Excel-style page setup (page exactly the size of the cheque)" TextWrapping="Wrap"/>
+                            </CheckBox>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Border x:Name="NoLayoutBanner" Visibility="Collapsed" Margin="0,20,0,0" Padding="12,10"
+                            CornerRadius="8" Background="#FFFAEB" BorderBrush="#FEDF89" BorderThickness="1">
+                        <TextBlock TextWrapping="Wrap" Foreground="#93370D" FontSize="13"
+                                   Text="No cheque layout is set up for this account yet, so printing on a real cheque is switched off. Set it up in Bank accounts → Layout. A test print on plain paper still works."/>
+                    </Border>
+                    <Border x:Name="WarningBanner" Visibility="Collapsed" Margin="0,20,0,0" Padding="12,10"
+                            CornerRadius="8" Background="#FFFAEB" BorderBrush="#FEDF89" BorderThickness="1">
+                        <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="#93370D" FontSize="13"/>
+                    </Border>
+                    <TextBlock x:Name="StatusLine" Margin="0,16,0,0" TextWrapping="Wrap" FontSize="13"
+                               Foreground="{StaticResource SuccessBrush}" Visibility="Collapsed"/>
+                    <Border x:Name="ErrorBanner" Style="{StaticResource ErrorBanner}" Margin="0,16,0,0">
+                        <TextBlock x:Name="ErrorMessage" Style="{StaticResource ErrorStyle}" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Assertive"/>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- ===== Middle: the cheque on a grey desk, and the question after printing ===== -->
+        <Grid Background="#E9EDF2">
+            <ScrollViewer x:Name="Desk" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                          SizeChanged="Desk_SizeChanged">
+                <Grid Margin="40">
+                    <Border x:Name="Paper" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Background="White" BorderBrush="#C9D3DE" BorderThickness="1">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="30" ShadowDepth="6" Opacity="0.20" Color="#101828"/>
+                        </Border.Effect>
+                        <Grid>
+                            <Image x:Name="ChequeImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <Rectangle IsHitTestVisible="False">
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#00FFFFFF" Offset="0"/>
+                                        <GradientStop Color="#1A5B9BD5" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                            <Border x:Name="Stamp" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    BorderThickness="3" CornerRadius="6" Padding="18,4" Opacity="0.55"
+                                    IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="-12"/>
+                                </Border.RenderTransform>
+                                <TextBlock x:Name="StampText" FontSize="34" FontWeight="Bold"/>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </ScrollViewer>
+
+            <TextBlock x:Name="SizeText" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="16,0,0,10"
+                       FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
+
+            <!-- After a real print: did it work? -->
+            <Grid x:Name="AskOverlay" Visibility="Collapsed" Background="#B3F5F7FA">
+                <Border Style="{StaticResource Card}" Padding="28,24" MaxWidth="520" HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                    <StackPanel>
+                        <StackPanel x:Name="PanelAsk">
+                            <TextBlock x:Name="AskTitle" Text="Did the cheque print correctly?" FontSize="18" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="AskHint" Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="Look at the paper cheque. Choosing Yes marks this cheque as Printed and it can no longer be edited."/>
+                            <TextBlock x:Name="SentText" Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="12"/>
+                            <DockPanel Margin="0,22,0,0" LastChildFill="False">
+                                <Button DockPanel.Dock="Right" Content="Yes, it printed correctly"
+                                        Style="{StaticResource PrimaryButton}" Click="Yes_Click"/>
+                                <Button DockPanel.Dock="Right" Content="No, it did not"
+                                        Style="{StaticResource SecondaryButton}" Click="No_Click" Margin="0,0,10,0"/>
+                            </DockPanel>
+                        </StackPanel>
+                        <StackPanel x:Name="PanelNo" Visibility="Collapsed">
+                            <TextBlock Text="What happened to the cheque leaf?" FontSize="18" FontWeight="SemiBold"/>
+                            <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="If nothing usable was printed on it, try again on the same leaf. If it is spoiled (jammed, smudged, wrongly printed), void this cheque and write a new one on the next leaf."/>
+                            <DockPanel Margin="0,22,0,0" LastChildFill="False">
+                                <Button DockPanel.Dock="Right" Content="Spoiled: void this cheque"
+                                        Style="{StaticResource PrimaryButton}" Click="Spoiled_Click"/>
+                                <Button DockPanel.Dock="Right" Content="Clean: try again"
+                                        Style="{StaticResource SecondaryButton}" Click="Retry_Click" Margin="0,0,10,0"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</Window>

@@ -37,15 +37,15 @@
                 </DockPanel>
                 <DataGrid x:Name="RegisterGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Book #" Binding="{Binding BookId}" Width="70"/>
-                        <DataGridTextColumn Header="Number" Binding="{Binding NumberText}" Width="90"/>
-                        <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="80"/>
-                        <DataGridTextColumn Header="Payee" Binding="{Binding PayeeText}" Width="*"/>
-                        <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="150"/>
-                        <DataGridTextColumn Header="Cheque date" Binding="{Binding ChequeDate}" Width="100"/>
-                        <DataGridTextColumn Header="Printed" Binding="{Binding PrintedText}" Width="140"/>
-                        <DataGridTextColumn Header="Voided" Binding="{Binding VoidedText}" Width="140"/>
-                        <DataGridTextColumn Header="Reason" Binding="{Binding VoidReason}" Width="120"/>
+                        <DataGridTextColumn Header="BOOK" Binding="{Binding BookId}" Width="70"/>
+                        <DataGridTextColumn Header="NO." Binding="{Binding NumberText}" Width="90"/>
+                        <DataGridTextColumn Header="STATUS" Binding="{Binding StatusText}" Width="80"/>
+                        <DataGridTextColumn Header="PAYEE" Binding="{Binding PayeeText}" Width="*"/>
+                        <DataGridTextColumn Header="AMOUNT" Binding="{Binding AmountText}" Width="150" ElementStyle="{StaticResource RightCell}" HeaderStyle="{StaticResource RightHeader}"/>
+                        <DataGridTextColumn Header="CHEQUE DATE" Binding="{Binding ChequeDate}" Width="100"/>
+                        <DataGridTextColumn Header="PRINTED" Binding="{Binding PrintedText}" Width="140"/>
+                        <DataGridTextColumn Header="VOIDED" Binding="{Binding VoidedText}" Width="140"/>
+                        <DataGridTextColumn Header="REASON" Binding="{Binding VoidReason}" Width="120"/>
                     </DataGrid.Columns>
                 </DataGrid>
             </Grid>
@@ -62,32 +62,32 @@
                     <TextBlock Text="Printed" FontWeight="SemiBold" Margin="0,0,0,4"/>
                     <DataGrid x:Name="DailyPrintedGrid" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="220">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Number" Binding="{Binding NumberText}" Width="90"/>
-                            <DataGridTextColumn Header="Payee" Binding="{Binding PayeeText}" Width="*"/>
-                            <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="150"/>
-                            <DataGridTextColumn Header="Time" Binding="{Binding TimePrinted}" Width="70"/>
-                            <DataGridTextColumn Header="Created by" Binding="{Binding CreatedBy}" Width="110"/>
-                            <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="80"/>
+                            <DataGridTextColumn Header="NO." Binding="{Binding NumberText}" Width="90"/>
+                            <DataGridTextColumn Header="PAYEE" Binding="{Binding PayeeText}" Width="*"/>
+                            <DataGridTextColumn Header="AMOUNT" Binding="{Binding AmountText}" Width="150" ElementStyle="{StaticResource RightCell}" HeaderStyle="{StaticResource RightHeader}"/>
+                            <DataGridTextColumn Header="TIME" Binding="{Binding TimePrinted}" Width="70"/>
+                            <DataGridTextColumn Header="CREATED BY" Binding="{Binding CreatedBy}" Width="110"/>
+                            <DataGridTextColumn Header="STATUS" Binding="{Binding StatusText}" Width="80"/>
                         </DataGrid.Columns>
                     </DataGrid>
 
                     <TextBlock Text="Voided" FontWeight="SemiBold" Margin="0,14,0,4"/>
                     <DataGrid x:Name="DailyVoidedGrid" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="220">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Number" Binding="{Binding NumberText}" Width="90"/>
-                            <DataGridTextColumn Header="Payee" Binding="{Binding PayeeText}" Width="*"/>
-                            <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="150"/>
-                            <DataGridTextColumn Header="Time" Binding="{Binding TimeVoided}" Width="70"/>
-                            <DataGridTextColumn Header="Reason" Binding="{Binding VoidReason}" Width="120"/>
-                            <DataGridTextColumn Header="Printed first" Binding="{Binding PrintedText}" Width="140"/>
+                            <DataGridTextColumn Header="NO." Binding="{Binding NumberText}" Width="90"/>
+                            <DataGridTextColumn Header="PAYEE" Binding="{Binding PayeeText}" Width="*"/>
+                            <DataGridTextColumn Header="AMOUNT" Binding="{Binding AmountText}" Width="150" ElementStyle="{StaticResource RightCell}" HeaderStyle="{StaticResource RightHeader}"/>
+                            <DataGridTextColumn Header="TIME" Binding="{Binding TimeVoided}" Width="70"/>
+                            <DataGridTextColumn Header="REASON" Binding="{Binding VoidReason}" Width="120"/>
+                            <DataGridTextColumn Header="PRINTED FIRST" Binding="{Binding PrintedText}" Width="140"/>
                         </DataGrid.Columns>
                     </DataGrid>
 
                     <TextBlock Text="Flagged today" FontWeight="SemiBold" Margin="0,14,0,4"/>
                     <DataGrid x:Name="DailyFlagsGrid" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="220">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="What" Binding="{Binding Title}" Width="170"/>
-                            <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*">
+                            <DataGridTextColumn Header="WHAT" Binding="{Binding Title}" Width="170"/>
+                            <DataGridTextColumn Header="DETAIL" Binding="{Binding Detail}" Width="*">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="TextWrapping" Value="Wrap"/>
@@ -113,8 +113,8 @@
                 </DockPanel>
                 <DataGrid x:Name="FlagsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="What" Binding="{Binding Title}" Width="190"/>
-                        <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*">
+                        <DataGridTextColumn Header="WHAT" Binding="{Binding Title}" Width="190"/>
+                        <DataGridTextColumn Header="DETAIL" Binding="{Binding Detail}" Width="*">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="TextWrapping" Value="Wrap"/>

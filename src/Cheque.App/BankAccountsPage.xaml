@@ -27,8 +27,16 @@
                 <DataGridTextColumn Header="BRANCH" Binding="{Binding Branch}" Width="1*"/>
                 <DataGridTextColumn Header="ACCOUNT NAME" Binding="{Binding AccountName}" Width="1.5*"/>
                 <DataGridTextColumn Header="ACCOUNT NO." Binding="{Binding NumberMasked}" Width="130"/>
-                <DataGridTextColumn Header="STATUS" Binding="{Binding Status}" Width="90"/>
-                <DataGridTemplateColumn Width="270">
+                <DataGridTemplateColumn Header="STATUS" Width="110" SortMemberPath="Status">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource StatusBadge}">
+                                <TextBlock Text="{Binding Status}" Style="{StaticResource StatusBadgeText}"/>
+                            </Border>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="Auto" MinWidth="330">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">

@@ -9,7 +9,9 @@
             <TextBlock x:Name="HeadingText" Style="{StaticResource TitleStyle}"/>
 
             <TextBlock Text="Bank name" Style="{StaticResource LabelStyle}"/>
-            <TextBox x:Name="BankBox" MaxLength="80" AutomationProperties.Name="Bank name"/>
+            <ComboBox x:Name="BankBox" IsEditable="True" AutomationProperties.Name="Bank name"/>
+            <TextBlock Text="Pick your bank from the list, or type its name. Picking it lets the program start from that bank's cheque layout."
+                 Style="{StaticResource HintStyle}"/>
 
             <TextBlock Text="Branch (optional)" Style="{StaticResource LabelStyle}"/>
             <TextBox x:Name="BranchBox" MaxLength="80" AutomationProperties.Name="Branch"/>

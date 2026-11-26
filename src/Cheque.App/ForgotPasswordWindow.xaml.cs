@@ -10,11 +10,17 @@ namespace Cheque.App;
 
 public partial class ForgotPasswordWindow : Window
 {
+    private UserPicker? _picker;
+
     public ForgotPasswordWindow()
     {
         InitializeComponent();
+        try { _picker = new UserPicker(AdminRadio, AccountantRadio, AccountantPanel, UserCombo, null); }
+        catch { /* the error shows when resetting */ }
         Loaded += (_, _) => { RecoveryBox.Focus(); UpdateState(); };
     }
+
+    private void Role_Changed(object sender, RoutedEventArgs e) => _picker?.Refresh();
 
     private bool UpdateState()
     {
@@ -47,6 +53,7 @@ public partial class ForgotPasswordWindow : Window
         CancelButton.IsEnabled = !busy;
         RecoveryBox.IsEnabled = !busy;
         UserPanel.IsEnabled = !busy;
+        AccountantPanel.IsEnabled = !busy;
         NewPw.IsEnabled = !busy;
         NewPw2.IsEnabled = !busy;
     }
@@ -55,7 +62,12 @@ public partial class ForgotPasswordWindow : Window
     {
         ErrorBanner.Visibility = Visibility.Collapsed;
 
-        var slot = AdminRadio.IsChecked == true ? "admin" : "accountant";
+        if (_picker?.Selected is not UserAccount user)
+        {
+            ShowError("Choose whose password to reset.");
+            return;
+        }
+        var slot = user.Name;
         var recoveryKey = RecoveryBox.Text.Trim();
         var password = NewPw.Password;
         var failed = LoginGuard.Pending().Select(f => (f.AtUtc.ToString("o"), f.User)).ToList();
