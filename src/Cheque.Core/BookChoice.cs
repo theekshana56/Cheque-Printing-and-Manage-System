@@ -4,6 +4,7 @@
 public class BookChoice
 {
     public long BookId { get; set; }
+    public long BankAccountId { get; set; }
     public string AccountText { get; set; } = "";
     public int NextNumber { get; set; }
     public int Left { get; set; }

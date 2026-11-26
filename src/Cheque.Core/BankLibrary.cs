@@ -80,13 +80,23 @@ public static class BankLibrary
          : IsFromPicture(bank) ? "from a sample picture, check it"
          : "standard, not measured";
 
-    // The bank in the list that matches an account's bank name, or null
+    // The bank in the list that matches an account's bank name, or null. An exact name wins; otherwise the
+    // longest bank name found inside the account's name, so "Pan Asia Bank (First Class)" gets its own layout
+    // and not the plain Pan Asia one.
     public static string? Match(string? bankName)
     {
         if (string.IsNullOrWhiteSpace(bankName)) return null;
-        return Banks.FirstOrDefault(b =>
-            bankName.Contains(b, StringComparison.OrdinalIgnoreCase) ||
-            b.Contains(bankName.Trim(), StringComparison.OrdinalIgnoreCase));
+        var name = bankName.Trim();
+
+        var exact = Banks.FirstOrDefault(b => string.Equals(b, name, StringComparison.OrdinalIgnoreCase));
+        if (exact != null) return exact;
+
+        var inside = Banks.Where(b => name.Contains(b, StringComparison.OrdinalIgnoreCase))
+                          .OrderByDescending(b => b.Length)
+                          .FirstOrDefault();
+        if (inside != null) return inside;
+
+        return Banks.FirstOrDefault(b => b.Contains(name, StringComparison.OrdinalIgnoreCase));
     }
 
     // The starting layout for a bank. Every bank is the Sampath layout moved by how much that bank's

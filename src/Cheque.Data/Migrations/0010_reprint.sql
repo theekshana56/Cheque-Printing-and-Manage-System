@@ -1,0 +1,1 @@
+﻿ALTER TABLE cheque_print ADD COLUMN reprint_reason TEXT;
