@@ -121,44 +121,32 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="0,0,4,8">
 
-            <!-- ===== Welcome banner ===== -->
-            <Border CornerRadius="16">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#0F4C81" Offset="0"/>
-                        <GradientStop Color="#1D6FB8" Offset="1"/>
-                    </LinearGradientBrush>
-                </Border.Background>
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.18" Color="#0F4C81"/>
-                </Border.Effect>
-                <Grid ClipToBounds="True">
-                    <!-- A faint cheque mark for depth -->
-                    <TextBlock Text="&#xE8C7;" FontFamily="Segoe MDL2 Assets" FontSize="150" Foreground="#12FFFFFF"
-                               HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,-40,330,-60"
-                               IsHitTestVisible="False"/>
-
-                    <Grid Margin="30,26">
+            <!-- ===== Welcome header: a plain white card with the greeting, the two main buttons and Find ===== -->
+            <Border Background="White" CornerRadius="12" BorderBrush="#B0B8C4" BorderThickness="1.5"
+                    Padding="28,22,28,24">
+                <StackPanel>
+                    <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="DateText" FontSize="12" FontWeight="SemiBold" Foreground="#B3D4F0"/>
-                            <TextBlock x:Name="GreetingText" FontSize="28" FontWeight="SemiBold" Foreground="White"
-                                       Margin="0,6,0,0" TextWrapping="Wrap"/>
-                            <TextBlock x:Name="SummaryText" FontSize="14" Foreground="#DCEBF8" Margin="0,6,0,0"
-                                       TextWrapping="Wrap" Text="Here is what is happening today."/>
+                            <TextBlock x:Name="DateText" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextMutedBrush}"/>
+                            <TextBlock x:Name="GreetingText" FontSize="24" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="SummaryText" FontSize="14" Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="0,4,0,0" TextWrapping="Wrap" Text="Here is what is happening today."/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="24,0,0,0">
-                            <Button Style="{StaticResource HeroGhostButton}" Click="Drafts_Click" Margin="0,0,10,0">
+                            <Button Style="{StaticResource SecondaryButton}" Click="Drafts_Click" Margin="0,0,10,0">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="14"
                                                VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <TextBlock Text="Print drafts" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button x:Name="WriteButton" Style="{StaticResource HeroButton}" Click="Write_Click"
+                            <Button x:Name="WriteButton" Style="{StaticResource PrimaryButton}" Click="Write_Click"
                                     ToolTip="Ctrl+N from anywhere">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="14"
@@ -168,7 +156,53 @@
                             </Button>
                         </StackPanel>
                     </Grid>
-                </Grid>
+
+                    <!-- Find: a large search bar with a grey border (also Ctrl+F) -->
+                    <Button x:Name="FindButton" Margin="0,20,0,0" Click="Find_Click" Cursor="Hand" Focusable="False"
+                            ToolTip="Find anything. Ctrl+F from any page" AutomationProperties.Name="Find">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Height="52" CornerRadius="10" Background="White" Padding="18,0,7,0"
+                                        BorderBrush="#B0B8C4" BorderThickness="1.5">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="17"
+                                                   Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" FontSize="15">
+                                            <Run Text="Find a cheque, payee, amount or date" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                            <Run Text="   e.g. ABC, 000123, &gt;50000, void, last week" FontSize="13"
+                                                 Foreground="{StaticResource TextMutedBrush}"/>
+                                        </TextBlock>
+                                        <Border Grid.Column="2" Background="White" CornerRadius="5" Padding="8,3"
+                                                BorderBrush="{StaticResource LineBrush}" BorderThickness="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Ctrl + F" FontSize="12" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"/>
+                                        </Border>
+                                        <Border x:Name="Go" Grid.Column="3" Height="38" CornerRadius="7" Padding="22,0" Margin="10,0,0,0"
+                                                Background="{StaticResource AccentBrush}" VerticalAlignment="Center">
+                                            <TextBlock Text="Find" FontSize="14" FontWeight="SemiBold" Foreground="White"
+                                                       VerticalAlignment="Center"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Go" Property="Background" Value="{StaticResource AccentHoverBrush}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="Go" Property="Background" Value="{StaticResource AccentPressedBrush}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </StackPanel>
             </Border>
 
             <!-- ===== Things to look at (low leaves, backup) ===== -->

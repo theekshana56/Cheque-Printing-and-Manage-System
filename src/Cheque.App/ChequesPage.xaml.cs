@@ -10,12 +10,16 @@ namespace Cheque.App;
 public partial class ChequesPage : UserControl
 {
     private bool _writeNew;
+    private FindRequest? _request;
 
-    // status: open with this filter ("DRAFT", "PRINTED", "VOID"); writeNew: open "Write cheque" straight away
-    public ChequesPage(string? status = null, bool writeNew = false)
+    // status: open with this filter ("DRAFT", "PRINTED", "VOID"); writeNew: open "Write cheque" straight away;
+    // request: what Find asked for (open a cheque, write one for a payee, show a payee's cheques)
+    public ChequesPage(string? status = null, bool writeNew = false, FindRequest? request = null)
     {
         InitializeComponent();
         _writeNew = writeNew;
+        _request = request;
+        if (request?.Action == "search") SearchBox.Text = request.Text ?? "";
         switch (status)
         {
             case "DRAFT": ChipDraft.IsChecked = true; break;
@@ -31,6 +35,45 @@ public partial class ChequesPage : UserControl
         {
             _writeNew = false;
             Dispatcher.BeginInvoke(new Action(() => OpenEditor(null)), DispatcherPriority.ContextIdle);
+        }
+        if (_request is { } request)
+        {
+            _request = null;
+            Dispatcher.BeginInvoke(new Action(() => DoFound(request)), DispatcherPriority.ContextIdle);
+        }
+    }
+
+    // Carries out what was chosen in Find
+    private void DoFound(FindRequest request)
+    {
+        if (request.Action == "search") return;
+        if (request.Action == "write")
+        {
+            OpenEditor(null, request.Prefill);
+            return;
+        }
+
+        var r = AppDb.Cheques().Get(request.Id);
+        if (r == null) return;
+        ChequeGrid.SelectedItem = (ChequeGrid.ItemsSource as System.Collections.IEnumerable)?
+            .OfType<ChequeRow>().FirstOrDefault(x => x.Id == r.Id);
+        if (ChequeGrid.SelectedItem != null) ChequeGrid.ScrollIntoView(ChequeGrid.SelectedItem);
+
+        switch (request.Action)
+        {
+            case "edit" when r.Status == "DRAFT":
+                OpenEditor(r);
+                break;
+            case "void" when r.Status != "VOID":
+                StartVoid(r, null);
+                break;
+            case "reprint" when r.Status == "PRINTED":
+                ShowPreview(r, true);
+                break;
+            default:
+                if (r.Status == "DRAFT" && request.Action == "open") OpenEditor(r);
+                else ShowPreview(r);
+                break;
         }
     }
 
@@ -73,9 +116,9 @@ public partial class ChequesPage : UserControl
         }
     }
 
-    private void OpenEditor(ChequeRow? cheque)
+    private void OpenEditor(ChequeRow? cheque, ChequePrefill? prefill = null)
     {
-        var win = new ChequeEditWindow(cheque) { Owner = Window.GetWindow(this) ?? Application.Current.MainWindow };
+        var win = new ChequeEditWindow(cheque, prefill) { Owner = Window.GetWindow(this) ?? Application.Current.MainWindow };
         if (win.ShowDialog() != true) return;
         Reload();
 

@@ -21,7 +21,16 @@ public partial class CalendarPage : UserControl
     private DateTime _firstCell;
     private List<CalendarItem> _items = new();
 
-    public CalendarPage() { InitializeComponent(); }
+    // day: open on this day (from Find)
+    public CalendarPage(DateTime? day = null)
+    {
+        InitializeComponent();
+        if (day is DateTime d)
+        {
+            _selected = d.Date;
+            _month = new DateTime(d.Year, d.Month, 1);
+        }
+    }
 
     private MainWindow? Main => Window.GetWindow(this) as MainWindow;
 

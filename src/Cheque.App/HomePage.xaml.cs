@@ -22,6 +22,7 @@ public partial class HomePage : UserControl
 
     private void Write_Click(object sender, RoutedEventArgs e) => Main?.GoTo("cheques", writeNew: true);
     private void Drafts_Click(object sender, RoutedEventArgs e) => Main?.GoTo("cheques", "DRAFT");
+    private void Find_Click(object sender, RoutedEventArgs e) => Main?.OpenFind();
     private void Backup_Click(object sender, RoutedEventArgs e) => Main?.GoTo("backup");
     private void Calendar_Click(object sender, RoutedEventArgs e) => Main?.GoTo("calendar");
     private void Notifications_Click(object sender, RoutedEventArgs e) => Main?.GoTo("notifications");

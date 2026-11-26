@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Cheque.Core;
 using Cheque.Data;
 
 namespace Cheque.App;
@@ -19,6 +20,7 @@ public partial class MainWindow : Window
     private string _current = "home";
     private string? _chequeStatus;     // status filter for the next Cheques page (from the Home page)
     private bool _writeNew;            // open "Write cheque" as soon as the Cheques page shows
+    private FindRequest? _request;     // what Find asked the next page to open
 
     public MainWindow()
     {
@@ -44,7 +46,9 @@ public partial class MainWindow : Window
             // The first time each person signs in on this PC, show them around
             if (!TourDone()) Dispatcher.BeginInvoke(new Action(StartTour), DispatcherPriority.ApplicationIdle);
         };
+        Loaded += (_, _) => _ = FindIndex.RefreshAsync();   // Find is ready the moment it is opened
         Closed += (_, _) => Reminders.Stop();
+        Closed += (_, _) => FindIndex.Clear();
     }
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
@@ -54,10 +58,11 @@ public partial class MainWindow : Window
     }
 
     // Opens a page from code (Home page buttons, shortcuts) and highlights it in the menu
-    public void GoTo(string key, string? chequeStatus = null, bool writeNew = false)
+    public void GoTo(string key, string? chequeStatus = null, bool writeNew = false, FindRequest? request = null)
     {
         _chequeStatus = chequeStatus;
         _writeNew = writeNew;
+        _request = request;
 
         var nav = new[] { NavHome, NavCheques, NavCalendar, NavNotifications, NavPayees, NavBanks, NavBackup, NavActivity, NavReports, NavUsers, NavSettings }
                   .FirstOrDefault(r => (string)r.Tag == key && r.Visibility == Visibility.Visible);
@@ -65,7 +70,7 @@ public partial class MainWindow : Window
         else Navigate(key);
     }
 
-    // Ctrl+N writes a cheque, Ctrl+F jumps to the page's search box, F5 loads the page again
+    // Ctrl+N writes a cheque, Ctrl+F opens Find, F5 loads the page again
     private void Shortcut_KeyDown(object sender, KeyEventArgs e)
     {
         var ctrl = Keyboard.Modifiers == ModifierKeys.Control;
@@ -86,11 +91,10 @@ public partial class MainWindow : Window
             GoTo("cheques", writeNew: true);
             e.Handled = true;
         }
-        else if (ctrl && e.Key == Key.F && (PageHost.Content as FrameworkElement)?.FindName("SearchBox") is TextBox search)
+        else if (ctrl && e.Key == Key.F)
         {
-            search.Focus();
-            search.SelectAll();
             e.Handled = true;
+            Dispatcher.BeginInvoke(new Action(() => OpenFind()));
         }
         else if (e.Key == Key.F5)
         {
@@ -104,16 +108,18 @@ public partial class MainWindow : Window
         _current = key;
         var status = _chequeStatus;
         var writeNew = _writeNew;
+        var request = _request;
         _chequeStatus = null;
         _writeNew = false;
+        _request = null;
 
         PageHost.Content = key switch
         {
             "payees" => new PayeesPage(),
             "home" => new HomePage(),
             "banks" => new BankAccountsPage(),
-            "cheques" => new ChequesPage(status, writeNew),
-            "calendar" => new CalendarPage(),
+            "cheques" => new ChequesPage(status, writeNew, request),
+            "calendar" => new CalendarPage(request?.Day),
             "notifications" => new NotificationsPage(),
             "activity" when Session.Role == "admin" => new ActivityLogPage(),
             "activity" => new PlaceholderPage("Not available", "Only the Admin can view the activity log."),
@@ -124,6 +130,41 @@ public partial class MainWindow : Window
             "backup" => new BackupPage(),
             _ => new PlaceholderPage("Welcome", "Choose something from the menu on the left.")
         };
+    }
+
+    // ===== Find =====
+
+    // Ctrl+F anywhere, or the Find box on Home
+    public void OpenFind(string? text = null)
+    {
+        if (TourLayer.Visibility == Visibility.Visible || DialogOpen()) return;
+        var win = new FindWindow(this, text);
+        win.ShowDialog();
+        if (win.ChosenEntry is FindEntry entry && win.ChosenAction is string action) OpenFound(entry, action);
+    }
+
+    // Opens what was chosen in Find, on the page where it lives
+    private void OpenFound(FindEntry e, string action)
+    {
+        switch (e.Kind)
+        {
+            case FindKinds.Cheque:
+                GoTo("cheques", request: new FindRequest(action, e.Id));
+                break;
+            case FindKinds.Payee when action == "write":
+                GoTo("cheques", request: new FindRequest("write", e.Id,
+                    Prefill: new ChequePrefill { PayeeId = e.Id, Date = DateTime.Today }));
+                break;
+            case FindKinds.Payee:
+                GoTo("cheques", request: new FindRequest("search", e.Id, Text: e.Title));
+                break;
+            case FindKinds.Plan:
+                GoTo("calendar", request: new FindRequest("day", e.Id, Day: e.Date ?? DateTime.Today));
+                break;
+            default:
+                GoTo("banks");
+                break;
+        }
     }
 
     // ===== Guided tour =====
@@ -171,6 +212,9 @@ public partial class MainWindow : Window
             new("Write a cheque",
                 "Start a new cheque here, or press Ctrl+N on any page. \"Save and print\" saves it and takes you straight to printing.",
                 () => InPage("WriteButton"), "home"),
+            new("Find anything",
+                "Type a payee, a cheque number, an amount or a date and the results appear as you type. Words like \"void\", \"printed\", \"last week\" or \">50000\" narrow it down. Press Ctrl+F on any page to open it.",
+                () => InPage("FindButton"), "home"),
             new("Bank accounts",
                 "Start here the first time: add your bank account and its cheque books. \"Layout\" sets where each detail prints on that bank's cheque leaf.",
                 () => NavBanks, "banks"),
@@ -426,3 +470,6 @@ public partial class MainWindow : Window
         Close();
     }
 }
+
+// What Find asks a page to do: open a cheque, start one for a payee, show a day in the calendar...
+public record FindRequest(string Action, long Id, string? Text = null, ChequePrefill? Prefill = null, DateTime? Day = null);

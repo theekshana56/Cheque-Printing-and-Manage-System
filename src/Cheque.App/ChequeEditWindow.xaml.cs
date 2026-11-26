@@ -50,7 +50,8 @@ public partial class ChequeEditWindow : Window
                     books.FirstOrDefault(b => b.BankAccountId == account) is BookChoice fromAccount)
                     BookCombo.SelectedItem = fromAccount;
                 PayeeCombo.SelectedItem = _payees.FirstOrDefault(p => p.Id == prefill.PayeeId);
-                AmountBox.Text = (prefill.AmountCents / 100m).ToString("0.00", CultureInfo.InvariantCulture);
+                if (prefill.AmountCents > 0)
+                    AmountBox.Text = (prefill.AmountCents / 100m).ToString("0.00", CultureInfo.InvariantCulture);
                 DatePick.SelectedDate = prefill.Date;
             }
         }
@@ -70,7 +71,12 @@ public partial class ChequeEditWindow : Window
         }
 
         UpdateWords();
-        Loaded += (_, _) => PayeeCombo.Focus();
+        // With the payee already chosen (from Find), start at the amount
+        Loaded += (_, _) =>
+        {
+            if (existing == null && prefill != null && PayeeCombo.SelectedItem != null && prefill.AmountCents == 0) AmountBox.Focus();
+            else PayeeCombo.Focus();
+        };
     }
 
     // Active payees, plus the cheque's own payee even if they were deactivated since
