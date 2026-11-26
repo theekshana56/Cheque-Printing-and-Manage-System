@@ -32,7 +32,8 @@ public class DashboardService
             var printed = conn.QuerySingle<PrintedRow>(
                 @"SELECT COUNT(DISTINCT cp.cheque_id) AS Count, IFNULL(SUM(c.amount_cents), 0) AS Cents
                   FROM cheque_print cp JOIN cheque c ON c.id = cp.cheque_id
-                  WHERE cp.kind = 'REAL' AND cp.printed_at >= @sinceText", new { sinceText });
+                  WHERE cp.kind = 'REAL' AND cp.reprint_reason IS NULL      -- a reprint is not a new cheque
+                    AND cp.printed_at >= @sinceText", new { sinceText });
             data.PrintedToday = printed.Count;
             data.PrintedTodayCents = printed.Cents;
 
@@ -73,7 +74,7 @@ public class DashboardService
             data.NeedAttentionToday = log.Query(since, true, null).Count;
             data.Recent = log.Query(null, false, null, 8);
 
-            var check = log.Verify();
+            var check = log.VerifyQuick();          // the full check runs on the Activity log page
             data.LogChecked = true;
             data.LogOk = check.Ok;
             data.LogBrokenAt = check.BrokenAtId;

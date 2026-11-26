@@ -44,7 +44,7 @@ public class ReportService
                      c.void_reason AS VoidReason, c.voided_at AS VoidedAt,
                      c.created_at AS CreatedAt, c.created_by AS CreatedBy,
                      (SELECT MAX(cp.printed_at) FROM cheque_print cp
-                       WHERE cp.cheque_id = c.id AND cp.kind = 'REAL') AS PrintedAt
+                       WHERE cp.cheque_id = c.id AND cp.kind = 'REAL' AND cp.reprint_reason IS NULL) AS PrintedAt
               FROM cheque c LEFT JOIN payee p ON p.id = c.payee_id
               ORDER BY c.cheque_book_id, c.cheque_number");
 

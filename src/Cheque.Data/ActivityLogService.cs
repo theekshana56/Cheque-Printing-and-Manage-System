@@ -53,11 +53,18 @@ public class ActivityLogService
         return new AuditWriter(conn).Verify();
     }
 
+    // The same answer, quicker: only the entries added since the last full check (see AuditWriter.VerifyQuick)
+    public (bool Ok, long? BrokenAtId) VerifyQuick()
+    {
+        using var conn = _open();
+        return new AuditWriter(conn).VerifyQuick();
+    }
+
     // ===== Turning log rows into sentences =====
 
     private static readonly HashSet<string> RiskyActions = new()
     {
-        "LOGIN_FAILED", "CHEQUE_VOIDED", "CHEQUE_REPRINTED", "CHEQUE_EDITED",
+        "LOGIN_FAILED", "USER_REMOVED", "USER_PASSWORD_RESET", "CHEQUE_VOIDED", "CHEQUE_REPRINTED", "CHEQUE_EDITED", "CHEQUE_BOOK_EDITED", "CHEQUE_BOOK_DELETED",
         "BACKUP_RESTORED", "PASSWORD_RESET", "RECOVERY_USED"
     };
 
@@ -100,12 +107,22 @@ public class ActivityLogService
                 return ("Reactivated bank account " + d, false);
             case "ACCOUNT_NUMBER_VIEWED":
                 return ("Viewed the full account number of " + d, false);
+            case "USER_ADDED":
+                return ("Added a user " + d, false);
+            case "USER_REMOVED":
+                return ("Removed the user " + d, true);
+            case "USER_PASSWORD_RESET":
+                return ("Gave a temporary password to " + d, true);
             case "CHEQUE_BOOK_ADDED":
                 return ("Added cheque book " + d, false);
             case "CHEQUE_BOOK_DEACTIVATED":
                 return ("Deactivated cheque book " + d, true);
             case "CHEQUE_BOOK_REACTIVATED":
                 return ("Reactivated cheque book " + d, false);
+            case "CHEQUE_BOOK_EDITED":
+                return ("Changed the numbers of cheque book " + d, true);
+            case "CHEQUE_BOOK_DELETED":
+                return ("Deleted cheque book " + d, true);
             case "CHEQUE_CREATED":
                 return ("Wrote cheque " + d, false);
             case "CHEQUE_EDITED":
@@ -118,10 +135,26 @@ public class ActivityLogService
                 return ("Marked a cheque leaf as spoiled " + d, true);
             case "CHEQUE_PRINTED":
                 return ("Printed cheque " + d, false);
+            case "CHEQUE_REPRINTED":
+                return ("Printed a cheque AGAIN (reprint) " + d, true);
             case "CHEQUE_TEST_PRINTED":
                 return ("Test-printed a draft cheque " + d, false);
+            case "PLANNED_PAYMENT_ADDED":
+                return ("Planned a payment: " + d, false);
+            case "PLANNED_PAYMENT_EDITED":
+                return ("Changed a planned payment: " + d, false);
+            case "PLANNED_PAYMENT_STOPPED":
+                return ("Stopped a planned payment: " + d, false);
+            case "PLANNED_PAYMENT_RESUMED":
+                return ("Resumed a planned payment: " + d, false);
+            case "PLANNED_PAYMENT_SKIPPED":
+                return ("Skipped a planned payment: " + d, false);
             case "TEMPLATE_SAVED":
                 return ("Changed the cheque layout of " + d, true);
+            case "SCREEN_LOCKED":
+                return ("The screen locked itself" + (d == null ? "" : ": " + d), false);
+            case "SCREEN_UNLOCKED":
+                return ("Unlocked the screen", false);
             case "UPDATE_STARTED":
                 return ("Started a program update: " + d, true);
             case "PASSWORD_CHANGED":

@@ -40,7 +40,8 @@ public class BackupService
     }
 
     /// <summary>Writes one backup file. The database inside is still encrypted with the same key.</summary>
-    public BackupInfo CreateBackup(string zipPath)
+    // kind: "automatic" for the backup made by itself at sign-out; null for one made by hand
+    public BackupInfo CreateBackup(string zipPath, string? kind = null)
     {
         var temp = Directory.CreateTempSubdirectory("cheque-backup-").FullName;
         try
@@ -71,7 +72,7 @@ public class BackupService
 
             using (var live = new DbConnectionFactory(_dbFile).Open(_keyHex))
                 new AuditWriter(live).Write(_user, "BACKUP_CREATED",
-                    $"{Path.GetFileName(zipPath)} ({info.LogEntries} log entries)");
+                    (kind == null ? "" : kind + ": ") + $"{Path.GetFileName(zipPath)} ({info.LogEntries} log entries)");
 
             return info;
         }

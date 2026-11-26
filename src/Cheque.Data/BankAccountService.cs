@@ -142,7 +142,8 @@ public class BankAccountService
         using var conn = _open();
         return conn.Query<ChequeBook>(
             @"SELECT b.id AS Id, b.bank_account_id AS BankAccountId,
-                     b.first_number AS FirstNumber, b.last_number AS LastNumber, b.is_active AS IsActive,
+                     b.first_number AS FirstNumber, b.last_number AS LastNumber, b.start_number AS StartNumber,
+                     b.is_active AS IsActive,
                      (SELECT COUNT(*) FROM cheque c WHERE c.cheque_book_id = b.id) AS Used,
                      (SELECT MAX(c.cheque_number) FROM cheque c WHERE c.cheque_book_id = b.id) AS HighestUsed
               FROM cheque_book b
@@ -151,14 +152,12 @@ public class BankAccountService
             new { accountId, all = includeInactive ? 1 : 0 }).ToList();
     }
 
-    public long AddBook(long accountId, int first, int last)
+    // startAt: the first leaf this system should use, when the book's first leaves were already used
+    // before it (by hand). Null or the first number = use the whole book.
+    public long AddBook(long accountId, int first, int last, int? startAt = null)
     {
-        if (first < 1 || last < first)
-            throw new InvalidOperationException("The last number must be the same as or higher than the first number.");
-        if (last > 999999)
-            throw new InvalidOperationException("Cheque numbers can have at most 6 digits.");
-        if (last - first + 1 > 1000)
-            throw new InvalidOperationException("A cheque book can have at most 1000 leaves.");
+        CheckNumbers(first, last, startAt);
+        var start = startAt is int s && s > first ? s : (int?)null;
 
         using var conn = _open();
         using var tx = conn.BeginTransaction();
@@ -169,23 +168,106 @@ public class BankAccountService
         if (!acc.IsActive)
             throw new InvalidOperationException("This bank account is deactivated.");
 
-        var overlaps = conn.ExecuteScalar<long>(
-            @"SELECT COUNT(*) FROM cheque_book
-              WHERE bank_account_id = @accountId AND first_number <= @last AND last_number >= @first",
-            new { accountId, first, last }, tx);
-        if (overlaps > 0)
-            throw new InvalidOperationException("These numbers overlap with another cheque book on this account.");
+        CheckOverlap(conn, tx, accountId, first, last, null);
 
         var id = conn.ExecuteScalar<long>(
-            @"INSERT INTO cheque_book (bank_account_id, first_number, last_number, is_active, created_at)
-              VALUES (@accountId, @first, @last, 1, @now);
+            @"INSERT INTO cheque_book (bank_account_id, first_number, last_number, start_number, is_active, created_at)
+              VALUES (@accountId, @first, @last, @start, 1, @now);
               SELECT last_insert_rowid();",
-            new { accountId, first, last, now = Now() }, tx);
+            new { accountId, first, last, start, now = Now() }, tx);
 
-        new AuditWriter(conn).Write(_user, "CHEQUE_BOOK_ADDED", $"{Label(acc)}: {first:D6}-{last:D6}", tx);
+        new AuditWriter(conn).Write(_user, "CHEQUE_BOOK_ADDED",
+            $"{Label(acc)}: {first:D6}-{last:D6}{StartText(first, start)}", tx);
         tx.Commit();
         return id;
     }
+
+    // Corrects a cheque book's numbers. Once cheques are written from it, the numbers can only change so that
+    // every cheque written stays inside the book.
+    public void UpdateBook(long bookId, int first, int last, int? startAt)
+    {
+        CheckNumbers(first, last, startAt);
+        var start = startAt is int s && s > first ? s : (int?)null;
+
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+        var old = LoadBookInfo(conn, tx, bookId);
+
+        var used = conn.QuerySingle<UsedRange>(
+            @"SELECT COUNT(*) AS Count, MIN(cheque_number) AS Lowest, MAX(cheque_number) AS Highest
+              FROM cheque WHERE cheque_book_id = @bookId", new { bookId }, tx);
+        if (used.Count > 0 && (first > used.Lowest || last < used.Highest))
+            throw new InvalidOperationException(
+                $"Cheques {used.Lowest:D6} to {used.Highest:D6} are already written from this book, " +
+                "so the book must still include those numbers.");
+
+        CheckOverlap(conn, tx, old.AccountId, first, last, bookId);
+
+        if (old.First == first && old.Last == last && old.Start == start) return;
+
+        conn.Execute(
+            "UPDATE cheque_book SET first_number = @first, last_number = @last, start_number = @start WHERE id = @bookId",
+            new { first, last, start, bookId }, tx);
+
+        new AuditWriter(conn).Write(_user, "CHEQUE_BOOK_EDITED",
+            $"{old.BankName} ****{old.Last4}: {old.First:D6}-{old.Last:D6}{StartText(old.First, old.Start)}" +
+            $" \u2192 {first:D6}-{last:D6}{StartText(first, start)}", tx);
+        tx.Commit();
+    }
+
+    // Removes a cheque book added by mistake. Only possible while no cheque (draft, printed or void) uses it;
+    // after that it can only be deactivated, so the record of its cheques stays complete.
+    public void DeleteBook(long bookId)
+    {
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+        var old = LoadBookInfo(conn, tx, bookId);
+
+        var used = conn.ExecuteScalar<long>("SELECT COUNT(*) FROM cheque WHERE cheque_book_id = @bookId", new { bookId }, tx);
+        if (used > 0)
+            throw new InvalidOperationException(
+                "Cheques have already been written from this book, so it cannot be deleted. Deactivate it instead.");
+
+        conn.Execute("DELETE FROM cheque_book WHERE id = @bookId", new { bookId }, tx);
+        new AuditWriter(conn).Write(_user, "CHEQUE_BOOK_DELETED",
+            $"{old.BankName} ****{old.Last4}: {old.First:D6}-{old.Last:D6}", tx);
+        tx.Commit();
+    }
+
+    private static void CheckNumbers(int first, int last, int? startAt)
+    {
+        if (first < 1 || last < first)
+            throw new InvalidOperationException("The last number must be the same as or higher than the first number.");
+        if (last > 999999)
+            throw new InvalidOperationException("Cheque numbers can have at most 6 digits.");
+        if (last - first + 1 > 1000)
+            throw new InvalidOperationException("A cheque book can have at most 1000 leaves.");
+        if (startAt is int s && (s < first || s > last))
+            throw new InvalidOperationException(
+                $"The first leaf to use must be between {first:D6} and {last:D6}.");
+    }
+
+    private static void CheckOverlap(IDbConnection conn, IDbTransaction tx, long accountId, int first, int last, long? exceptBookId)
+    {
+        var overlaps = conn.ExecuteScalar<long>(
+            @"SELECT COUNT(*) FROM cheque_book
+              WHERE bank_account_id = @accountId AND first_number <= @last AND last_number >= @first
+                AND (@exceptBookId IS NULL OR id <> @exceptBookId)",
+            new { accountId, first, last, exceptBookId }, tx);
+        if (overlaps > 0)
+            throw new InvalidOperationException("These numbers overlap with another cheque book on this account.");
+    }
+
+    private static string StartText(int first, int? start)
+        => start is int s && s > first ? $" (starting at {s:D6}, {first:D6}-{s - 1:D6} used before)" : "";
+
+    private static BookInfo LoadBookInfo(IDbConnection conn, IDbTransaction tx, long bookId)
+        => conn.QuerySingleOrDefault<BookInfo>(
+               @"SELECT b.bank_account_id AS AccountId, b.first_number AS First, b.last_number AS Last,
+                        b.start_number AS Start, a.bank_name AS BankName, a.account_no_last4 AS Last4
+                 FROM cheque_book b JOIN bank_account a ON a.id = b.bank_account_id
+                 WHERE b.id = @bookId", new { bookId }, tx)
+           ?? throw new InvalidOperationException("This cheque book no longer exists.");
 
     public void SetBookActive(long bookId, bool active)
     {
@@ -259,8 +341,17 @@ public class BankAccountService
         public string Enc { get; set; } = "";
     }
 
+    private class UsedRange
+    {
+        public int Count { get; set; }
+        public int? Lowest { get; set; }
+        public int? Highest { get; set; }
+    }
+
     private class BookInfo
     {
+        public long AccountId { get; set; }
+        public int? Start { get; set; }
         public int First { get; set; }
         public int Last { get; set; }
         public string BankName { get; set; } = "";

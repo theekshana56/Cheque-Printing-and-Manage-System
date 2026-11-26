@@ -9,6 +9,15 @@ public class KeySlot
     public string Salt { get; set; } = "";      // empty for the recovery and vendor slots
     public string Wrapped { get; set; } = "";
     public bool MustChange { get; set; }
+    public string? Role { get; set; }           // "admin" or "accountant"; empty in older files (taken from the name)
+    public string? DisplayName { get; set; }    // the person's name as shown, e.g. "Nimal Perera"
+}
+
+// A person who can sign in
+public record UserAccount(string Name, string DisplayName, string Role, bool MustChange)
+{
+    public bool IsAdmin => Role == KeyVault.AdminRole;
+    public string RoleText => IsAdmin ? "Admin" : "Accountant";
 }
 
 public class KeyFile
@@ -19,15 +28,24 @@ public class KeyFile
 
 public static class KeyVault
 {
-    // First run: creates the key file, returns the recovery key to show ONCE
+    public const string AdminRole = "admin";
+    public const string AccountantRole = "accountant";
+
+    // First run: creates the key file with the Admin only (the Admin adds accountants later).
+    // Returns the recovery key to show ONCE.
+    public static string Create(string keyFilePath, string adminPassword)
+        => Create(keyFilePath, adminPassword, null, null);
+
+    // accountantPassword: only for older setups and tests; null = no accountant yet
     public static string Create(string keyFilePath, string adminPassword,
-                                string accountantPassword, byte[]? vendorPublicKey = null)
+                                string? accountantPassword, byte[]? vendorPublicKey = null)
     {
         var master = RandomNumberGenerator.GetBytes(32);
         var file = new KeyFile();
 
-        file.Slots.Add(MakePasswordSlot("admin", adminPassword, master));
-        file.Slots.Add(MakePasswordSlot("accountant", accountantPassword, master));
+        file.Slots.Add(MakePasswordSlot("admin", adminPassword, master, AdminRole, "Admin"));
+        if (accountantPassword != null)
+            file.Slots.Add(MakePasswordSlot("accountant", accountantPassword, master, AccountantRole, "Accountant"));
 
         var recovery = RandomNumberGenerator.GetBytes(32);
         file.Slots.Add(new KeySlot
@@ -107,7 +125,7 @@ public static class KeyVault
         catch (CryptographicException) { return false; }
 
         file.Slots.RemoveAll(s => s.Name == "admin");
-        var newAdmin = MakePasswordSlot("admin", tempPassword, master);
+        var newAdmin = MakePasswordSlot("admin", tempPassword, master, AdminRole, "Admin");
         newAdmin.MustChange = true;                 // the app will force a new password at login
         file.Slots.Add(newAdmin);
 
@@ -125,16 +143,77 @@ public static class KeyVault
     // Replaces a user's password. The caller must already hold the master key
     // (logged in, or unlocked with the recovery key).
     public static void SetPassword(string keyFilePath, string slotName, string newPassword, byte[] master)
+        => ReplacePassword(keyFilePath, slotName, newPassword, master, mustChange: false);
+
+    private static void ReplacePassword(string keyFilePath, string slotName, string newPassword, byte[] master, bool mustChange)
     {
-        if (slotName != "admin" && slotName != "accountant")
-            throw new ArgumentException("Only the admin or accountant password can be set.");
+        var file = Load(keyFilePath);
+        var old = file.Slots.FirstOrDefault(s => s.Name == slotName && IsPersonSlot(s))
+            ?? throw new ArgumentException("There is no user with that name.");
 
-        var file = JsonSerializer.Deserialize<KeyFile>(File.ReadAllText(keyFilePath))!;
-        file.Slots.RemoveAll(s => s.Name == slotName);
-        file.Slots.Add(MakePasswordSlot(slotName, newPassword, master));   // MustChange is false again
+        file.Slots.Remove(old);
+        var slot = MakePasswordSlot(slotName, newPassword, master, RoleOf(old), DisplayOf(old));
+        slot.MustChange = mustChange;
+        file.Slots.Add(slot);
+        Save(keyFilePath, file);
+    }
 
-        File.WriteAllText(keyFilePath,
-            JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true }));
+    // ===== Users (the Admin adds and removes accountants) =====
+
+    public static List<UserAccount> ListUsers(string keyFilePath)
+        => Load(keyFilePath).Slots.Where(IsPersonSlot)
+               .Select(s => new UserAccount(s.Name, DisplayOf(s), RoleOf(s), s.MustChange))
+               .OrderBy(u => u.Role == AdminRole ? 0 : 1).ThenBy(u => u.DisplayName, StringComparer.OrdinalIgnoreCase)
+               .ToList();
+
+    public static UserAccount? FindUser(string keyFilePath, string name)
+        => ListUsers(keyFilePath).FirstOrDefault(u => u.Name == name);
+
+    // A sign-in name: 3 to 24 letters, digits, dots, dashes or underscores, stored in lower case
+    public static string CleanUserName(string? raw)
+    {
+        var name = (raw ?? "").Trim().ToLowerInvariant().Replace(' ', '.');
+        if (name.Length < 3 || name.Length > 24 || !char.IsAsciiLetterOrDigit(name[0]) ||
+            !name.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_'))
+            throw new ArgumentException("The sign-in name must be 3 to 24 letters or digits (dots, dashes and underscores are allowed), for example nimal.");
+        if (name is "admin" or "recovery" || name.StartsWith("vendor"))
+            throw new ArgumentException("That sign-in name is reserved. Please choose another.");
+        return name;
+    }
+
+    // Adds an accountant with a temporary password. They choose their own password at their first sign-in.
+    public static UserAccount AddAccountant(string keyFilePath, string signInName, string displayName,
+                                            string tempPassword, byte[] master)
+    {
+        var name = CleanUserName(signInName);
+        var display = (displayName ?? "").Trim();
+        if (display.Length == 0) display = name;
+        if (display.Length > 60) throw new ArgumentException("The name is too long (60 letters at most).");
+
+        var file = Load(keyFilePath);
+        if (file.Slots.Any(s => s.Name == name))
+            throw new ArgumentException("There is already a user with that sign-in name.");
+
+        var slot = MakePasswordSlot(name, tempPassword, master, AccountantRole, display);
+        slot.MustChange = true;
+        file.Slots.Add(slot);
+        Save(keyFilePath, file);
+        return new UserAccount(name, display, AccountantRole, true);
+    }
+
+    // The Admin gives a user a temporary password (they forgot theirs); they must change it at sign-in
+    public static void ResetPassword(string keyFilePath, string name, string tempPassword, byte[] master)
+        => ReplacePassword(keyFilePath, name, tempPassword, master, mustChange: true);
+
+    // Removes an accountant. Their past actions stay in the activity log under their name.
+    public static void RemoveUser(string keyFilePath, string name)
+    {
+        var file = Load(keyFilePath);
+        var slot = file.Slots.FirstOrDefault(s => s.Name == name && IsPersonSlot(s))
+            ?? throw new ArgumentException("There is no user with that name.");
+        if (RoleOf(slot) == AdminRole) throw new ArgumentException("The Admin cannot be removed.");
+        file.Slots.Remove(slot);
+        Save(keyFilePath, file);
     }
 
     // A person changing their OWN password: the current one must be right. Returns false if it is not.
@@ -149,7 +228,8 @@ public static class KeyVault
 
     // ---------- private helpers ----------
 
-    private static KeySlot MakePasswordSlot(string name, string password, byte[] master)
+    private static KeySlot MakePasswordSlot(string name, string password, byte[] master,
+                                            string? role = null, string? displayName = null)
     {
         var salt = RandomNumberGenerator.GetBytes(16);
         var key = PasswordKdf.DeriveKey(password, salt);
@@ -157,8 +237,32 @@ public static class KeyVault
         {
             Name = name,
             Salt = Convert.ToBase64String(salt),
-            Wrapped = Convert.ToBase64String(KeyWrap.Wrap(master, key))
+            Wrapped = Convert.ToBase64String(KeyWrap.Wrap(master, key)),
+            Role = role ?? (name == "admin" ? AdminRole : AccountantRole),
+            DisplayName = displayName
         };
+    }
+
+    // A person's slot (has a password), as opposed to the recovery and vendor slots
+    private static bool IsPersonSlot(KeySlot s)
+        => s.Salt.Length > 0 && s.Name != "recovery" && !s.Name.StartsWith("vendor");
+
+    private static string RoleOf(KeySlot s) => s.Role ?? (s.Name == "admin" ? AdminRole : AccountantRole);
+
+    private static string DisplayOf(KeySlot s)
+        => !string.IsNullOrWhiteSpace(s.DisplayName) ? s.DisplayName!
+         : s.Name == "admin" ? "Admin"
+         : s.Name == "accountant" ? "Accountant"
+         : s.Name;
+
+    private static KeyFile Load(string path) => JsonSerializer.Deserialize<KeyFile>(File.ReadAllText(path))!;
+
+    private static void Save(string path, KeyFile file)
+    {
+        // Written to a new file first, then swapped in, so a power cut cannot leave a half-written key file
+        var temp = path + ".new";
+        File.WriteAllText(temp, JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true }));
+        File.Move(temp, path, true);
     }
 
     private static KeySlot MakeVendorSlot(byte[] vendorPublicKey, byte[] master)

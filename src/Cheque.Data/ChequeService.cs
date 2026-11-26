@@ -60,9 +60,9 @@ public class ChequeService
     {
         using var conn = _open();
         var rows = conn.Query<BookRow>(
-            @"SELECT b.id AS Id, b.first_number AS First, b.last_number AS Last,
+            @"SELECT b.id AS Id, b.first_number AS First, b.last_number AS Last, b.start_number AS Start,
                      b.is_active AS BookActive, a.is_active AS AccountActive,
-                     a.bank_name AS BankName, a.account_no_last4 AS Last4,
+                     a.bank_name AS BankName, a.account_no_last4 AS Last4, a.id AS AccountId,
                      (SELECT MAX(cheque_number) FROM cheque WHERE cheque_book_id = b.id) AS Highest
               FROM cheque_book b JOIN bank_account a ON a.id = b.bank_account_id
               WHERE b.is_active = 1 AND a.is_active = 1
@@ -71,11 +71,12 @@ public class ChequeService
         var list = new List<BookChoice>();
         foreach (var r in rows)
         {
-            var next = (r.Highest ?? r.First - 1) + 1;
+            var next = Next(r);
             if (next > r.Last) continue;
             list.Add(new BookChoice
             {
                 BookId = r.Id,
+                BankAccountId = r.AccountId,
                 AccountText = $"{r.BankName} \u2022\u2022\u2022\u2022 {r.Last4}",
                 NextNumber = next,
                 Left = r.Last - next + 1
@@ -267,13 +268,69 @@ public class ChequeService
         tx.Commit();
     }
 
+    // A printed cheque sent to the printer again on the same leaf (a paper jam, a blank or faint print).
+    // Recorded as soon as it is sent, because the leaf may now be a good cheque, and highlighted for the Admin.
+    public void LogReprint(long chequeId, string? printerName, long? templateId, PrintOptions? options, string? reason)
+    {
+        reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (reason == null)
+            throw new InvalidOperationException("Please say why this cheque is being printed again.");
+        if (reason.Length > 200)
+            throw new InvalidOperationException("The reason is too long (200 characters at most).");
+
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+
+        var c = conn.QuerySingleOrDefault<ChequeRow>(SelectCheques + " WHERE c.id = @chequeId",
+                                                     new { chequeId }, tx)
+            ?? throw new InvalidOperationException("This cheque no longer exists.");
+        if (c.Status == "DRAFT")
+            throw new InvalidOperationException("This cheque has not been printed yet. Use Print instead of Reprint.");
+        if (c.Status != "PRINTED")
+            throw new InvalidOperationException("A void cheque cannot be printed.");
+
+        var earlier = conn.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM cheque_print WHERE cheque_id = @chequeId AND kind = 'REAL' AND reprint_reason IS NOT NULL",
+            new { chequeId }, tx);
+
+        InsertPrint(conn, tx, chequeId, "REAL", printerName, templateId, options, reason);
+
+        new AuditWriter(conn).Write(_user, "CHEQUE_REPRINTED",
+            $"No. {c.NumberText}{Dot}{c.PayeeName}{Dot}{Money.Currency} {Money.Format(c.AmountCents ?? 0)}" +
+            $"{Dot}{c.BankLabel}{Dot}reason: {reason}{Dot}printer: {printerName ?? "unknown"}" +
+            (earlier > 0 ? $"{Dot}reprint no. {earlier + 1}" : ""), tx);
+
+        tx.Commit();
+    }
+
+    // How the cheque was last printed for real, so a reprint comes out the same. Null when it was not recorded.
+    public PrintOptions? LastPrintOptions(long chequeId)
+    {
+        using var conn = _open();
+        var row = conn.QuerySingleOrDefault<OptionsRow>(
+            @"SELECT crossing AS Crossing, bearer_cancelled AS BearerCancelled, words_language AS WordsLanguage
+              FROM cheque_print
+              WHERE cheque_id = @chequeId AND kind = 'REAL'
+              ORDER BY id DESC LIMIT 1", new { chequeId });
+        if (row?.Crossing == null) return null;
+
+        return new PrintOptions
+        {
+            Crossing = row.Crossing,
+            CancelBearer = row.BearerCancelled == 1,
+            WordsLanguage = row.WordsLanguage ?? WordsLanguages.English
+        };
+    }
+
     private void InsertPrint(IDbConnection conn, IDbTransaction tx, long chequeId, string kind,
-                            string? printer, long? templateId, PrintOptions? options = null)
+                            string? printer, long? templateId, PrintOptions? options = null,
+                            string? reprintReason = null)
     {
         conn.Execute(
             @"INSERT INTO cheque_print (cheque_id, kind, printed_at, printed_by, pc_name, printer_name, template_id,
-                                        crossing, bearer_cancelled, words_language)
-              VALUES (@chequeId, @kind, @now, @user, @pc, @printer, @templateId, @crossing, @bearerCancelled, @wordsLanguage)",
+                                        crossing, bearer_cancelled, words_language, reprint_reason)
+              VALUES (@chequeId, @kind, @now, @user, @pc, @printer, @templateId, @crossing, @bearerCancelled,
+                      @wordsLanguage, @reprintReason)",
             new
             {
                 chequeId,
@@ -285,7 +342,8 @@ public class ChequeService
                 templateId,
                 crossing = options?.Crossing,
                 bearerCancelled = options == null ? (int?)null : (options.CancelBearer ? 1 : 0),
-                wordsLanguage = options?.WordsLanguage
+                wordsLanguage = options?.WordsLanguage,
+                reprintReason
             }, tx);
     }
 
@@ -325,7 +383,7 @@ public class ChequeService
     private static BookRow LoadBook(IDbConnection conn, IDbTransaction tx, long bookId)
     {
         var book = conn.QuerySingleOrDefault<BookRow>(
-            @"SELECT b.id AS Id, b.first_number AS First, b.last_number AS Last,
+            @"SELECT b.id AS Id, b.first_number AS First, b.last_number AS Last, b.start_number AS Start,
                      b.is_active AS BookActive, a.is_active AS AccountActive,
                      a.bank_name AS BankName, a.account_no_last4 AS Last4,
                      (SELECT MAX(cheque_number) FROM cheque WHERE cheque_book_id = b.id) AS Highest
@@ -338,9 +396,13 @@ public class ChequeService
         return book;
     }
 
+    // The leaf after the highest one used, but never before the book's starting leaf
+    // (leaves used before this system came into use are skipped)
+    private static int Next(BookRow book) => Math.Max((book.Highest ?? book.First - 1) + 1, book.Start ?? book.First);
+
     private static int NextNumber(BookRow book)
     {
-        var next = (book.Highest ?? book.First - 1) + 1;
+        var next = Next(book);
         if (next > book.Last)
             throw new InvalidOperationException("This cheque book has no leaves left.");
         return next;
@@ -356,6 +418,15 @@ public class ChequeService
         public string BankName { get; set; } = "";
         public string? Last4 { get; set; }
         public int? Highest { get; set; }
+        public int? Start { get; set; }
+        public long AccountId { get; set; }
+    }
+
+    private class OptionsRow
+    {
+        public string? Crossing { get; set; }
+        public long? BearerCancelled { get; set; }
+        public string? WordsLanguage { get; set; }
     }
 
     private class PayeeRow

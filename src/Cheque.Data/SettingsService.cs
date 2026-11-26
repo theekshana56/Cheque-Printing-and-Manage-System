@@ -103,6 +103,26 @@ public class SettingsService
         tx.Commit();
     }
 
+    // "Excel-style page setup": print on a page of exactly the cheque's size. Off unless the person turns it on.
+    public bool ExcelPageSetup()
+    {
+        using var conn = _open();
+        return conn.ExecuteScalar<string?>("SELECT setting_value FROM app_setting WHERE setting_key = 'excel_page_setup'") == "1";
+    }
+
+    public void SaveExcelPageSetup(bool on)
+    {
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+        conn.Execute(
+            @"INSERT INTO app_setting (setting_key, setting_value) VALUES ('excel_page_setup', @value)
+              ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value",
+            new { value = on ? "1" : "0" }, tx);
+        new AuditWriter(conn).Write(_user, "SETTINGS_CHANGED",
+            on ? "Excel-style page setup turned on for printing" : "Excel-style page setup turned off for printing", tx);
+        tx.Commit();
+    }
+
     public string CompanyName()
     {
         using var conn = _open();
