@@ -24,4 +24,9 @@
     <ProjectReference Include="..\..\src\Cheque.Security\Cheque.Security.csproj" />
   </ItemGroup>
 
+  <!-- Auto-lock was removed: its old test file is left out (it can be deleted) -->
+  <ItemGroup>
+    <Compile Remove="AutoLockTests.cs" />
+  </ItemGroup>
+
 </Project>

@@ -51,8 +51,33 @@ public class BankLibraryTests
     [InlineData("Commercial Bank", "Commercial Bank of Ceylon")]
     [InlineData("PEOPLE'S BANK", "People's Bank")]
     [InlineData("Pan Asia Bank", "Pan Asia Bank")]
+    [InlineData("Pan Asia Bank (First Class)", "Pan Asia Bank (First Class)")]
+    [InlineData("pan asia bank (first class) - Colombo", "Pan Asia Bank (First Class)")]
     public void An_accounts_bank_name_finds_its_bank_in_the_list(string name, string expected)
         => Assert.Equal(expected, BankLibrary.Match(name));
+
+    [Fact]
+    public void The_standard_Sampath_layout_has_the_values_set_from_test_prints()
+    {
+        var fields = TemplateDefaults.Create(1).Layout.Fields.ToDictionary(f => f.Key);
+
+        void Is(string key, double x, double y, double width, double size)
+        {
+            Assert.Equal(x, fields[key].X, 1);
+            Assert.Equal(y, fields[key].Y, 1);
+            Assert.Equal(width, fields[key].Width, 1);
+            Assert.Equal(size, fields[key].FontSize, 1);
+            Assert.True(fields[key].Bold, key + " should be bold");
+        }
+
+        Is(FieldKeys.Date, 120.5, 8.5, 50.4, 14);
+        Is(FieldKeys.Payee, 15, 23, 110, 12);
+        Is(FieldKeys.Words, 18.5, 32.5, 91.8, 12);
+        Is(FieldKeys.Words2, 9, 41.5, 101.1, 12);
+        Is(FieldKeys.Amount, 123.8, 37, 45.2, 14);
+        Is(FieldKeys.Crossing, 0, 0, 31.6, 8.5);
+        Is(FieldKeys.Bearer, 140, 22.5, 13.1, 11);
+    }
 
     [Fact]
     public void An_unknown_bank_name_finds_nothing()

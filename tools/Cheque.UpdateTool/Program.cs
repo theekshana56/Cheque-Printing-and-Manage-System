@@ -63,6 +63,14 @@ switch (args[0].ToLowerInvariant())
         return 0;
     }
 
+    case "pubkey":
+        {
+            using var key = ECDsa.Create();
+            key.ImportPkcs8PrivateKey(Convert.FromBase64String(File.ReadAllText("update-private.key").Trim()), out _);
+            Console.WriteLine(Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()));
+            return 0;
+        }
+
     default:
         Console.WriteLine("Unknown command.");
         return 1;

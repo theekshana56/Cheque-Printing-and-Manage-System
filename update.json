@@ -1,0 +1,8 @@
+{
+  "version": "1.2.1",
+  "url": "https://github.com/theekshana56/Cheque-System-Releases/releases/download/v1.2.1/ChequeSystem-Setup-1.2.1.exe",
+  "sha256": "5965cfbf4898bc38ac53339cd9fe8b84db848834aa8c74341c19cd27df370782",
+  "notes": "Calendar due-date colours\n- Every unpaid payment is coloured by how many days are left: green when it is far away, then blue, yellow, orange, and light red to dark red as the day gets close.\n- Due today shows in strong red. Overdue payments show in dark red with a warning sign and \u201CN days overdue\u201D.\n- Each payment shows the days left, for example \u201C7 days left\u201D, \u201CDue today\u201D or \u201C3 days overdue\u201D.\n- A colour key under the calendar shows what each colour means.\n- The Home screen\u0027s \u201CPayments due soon\u201D list uses the same colours.\n\nPrinted and void cheques in the calendar\n- Printed cheques now show in green, with a count for each day, for example \u201C2 printed\u201D.\n- Void cheques now show too, in grey, with a count for each day, for example \u201C1 void\u201D.\n- Click any day to see everything on it: payments still due, printed cheques, and void cheques with their number, reason and note.\n- The month summary now includes how many cheques were voided.\n\nEasier to read\n- The calendar squares are bigger, so all the text fits.\n- The calendar shows only the weeks the month needs.\n- On a small window, the calendar scrolls instead of squeezing the squares.",
+  "released": "2026-11-26",
+  "signature": "ueSzR0V\u002BdLN9QMh\u002BH\u002BZFnQvUVahPXt\u002BATtcVxv83aKlTQmoQmtXNyATgCg59g0WQ2Piku9O6gGNIp9dNk/Wf/w=="
+}
