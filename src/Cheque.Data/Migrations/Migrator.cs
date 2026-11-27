@@ -5,6 +5,13 @@ namespace Cheque.Data;
 
 public static class Migrator
 {
+    // The newest database change this program knows. The shared server and the PCs must agree on it.
+    public static string LatestScript()
+        => typeof(Migrator).Assembly.GetManifestResourceNames()
+               .Where(n => n.EndsWith(".sql", StringComparison.OrdinalIgnoreCase))
+               .OrderBy(n => n, StringComparer.Ordinal)
+               .Last();
+
     public static void Run(IDbConnection conn)
     {
         conn.Execute(@"CREATE TABLE IF NOT EXISTS schema_version

@@ -13,14 +13,22 @@ public static class FieldCrypto
         => HKDF.DeriveKey(HashAlgorithmName.SHA256, masterKey, 32,
                           info: Encoding.UTF8.GetBytes("cheque-field-v1"));
 
-    public static string Protect(string plain, byte[] masterKey)
+    // The key used for single values only. It cannot open the database, so the shared server can give it to
+    // client PCs while the database key itself never leaves the server.
+    public static byte[] FieldKeyFor(byte[] masterKey) => FieldKey(masterKey);
+
+    public static string Protect(string plain, byte[] masterKey) => ProtectWithFieldKey(plain, FieldKey(masterKey));
+
+    public static string Unprotect(string stored, byte[] masterKey) => UnprotectWithFieldKey(stored, FieldKey(masterKey));
+
+    public static string ProtectWithFieldKey(string plain, byte[] fieldKey)
     {
         var nonce = RandomNumberGenerator.GetBytes(12);
         var data = Encoding.UTF8.GetBytes(plain);
         var cipher = new byte[data.Length];
         var tag = new byte[16];
 
-        using (var aes = new AesGcm(FieldKey(masterKey), 16))
+        using (var aes = new AesGcm(fieldKey, 16))
             aes.Encrypt(nonce, data, cipher, tag);
 
         var all = new byte[12 + cipher.Length + 16];
@@ -31,7 +39,7 @@ public static class FieldCrypto
     }
 
     // Throws CryptographicException if the key is wrong or the value was tampered with
-    public static string Unprotect(string stored, byte[] masterKey)
+    public static string UnprotectWithFieldKey(string stored, byte[] fieldKey)
     {
         if (!stored.StartsWith(Prefix))
             throw new FormatException("Unknown protected value format.");
@@ -42,7 +50,7 @@ public static class FieldCrypto
         var tag = all[^16..];
         var plain = new byte[cipher.Length];
 
-        using (var aes = new AesGcm(FieldKey(masterKey), 16))
+        using (var aes = new AesGcm(fieldKey, 16))
             aes.Decrypt(nonce, cipher, tag, plain);
 
         return Encoding.UTF8.GetString(plain);

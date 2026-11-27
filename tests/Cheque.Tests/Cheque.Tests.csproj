@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\src\Cheque.Core\Cheque.Core.csproj" />
     <ProjectReference Include="..\..\src\Cheque.Data\Cheque.Data.csproj" />
     <ProjectReference Include="..\..\src\Cheque.Security\Cheque.Security.csproj" />
+    <ProjectReference Include="..\..\src\Cheque.Server\Cheque.Server.csproj" />
   </ItemGroup>
 
   <!-- Auto-lock was removed: its old test file is left out (it can be deleted) -->

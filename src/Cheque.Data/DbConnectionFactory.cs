@@ -6,6 +6,14 @@ public class DbConnectionFactory
     private readonly string _path;
     public DbConnectionFactory(string path) => _path = path;
 
+    // Set by the shared server: the person signed in on this connection. The activity log only accepts
+    // entries under this name (see 0017_audit_true_user.sql). Empty on a single PC: no check.
+    public string? SessionUser { get; init; }
+
+    // Set by the shared server for connections that run what client PCs send: commands that could change the
+    // database's structure, its key or its protections are refused (see SqlGuard).
+    public bool Guarded { get; init; }
+
     public SqliteConnection Open(string keyHex)   // 64 hex characters
     {
         SQLitePCL.Batteries_V2.Init();
@@ -24,7 +32,7 @@ public class DbConnectionFactory
         return conn;
     }
 
-    private static void Prepare(SqliteConnection conn, string keyHex)
+    private void Prepare(SqliteConnection conn, string keyHex)
     {
         // The key must be the very first thing sent to an encrypted database
         Run(conn, $"PRAGMA key = \"x'{keyHex}'\";");
@@ -42,6 +50,11 @@ public class DbConnectionFactory
                 wal.ExecuteScalar();
             }
         }
+
+        var user = string.IsNullOrEmpty(SessionUser) ? null : SessionUser;
+        conn.CreateFunction("app_session_user", () => user);
+
+        if (Guarded) Cheque.Data.SqlGuard.Attach(conn);     // always last: the setup above needs commands the guard refuses
     }
 
     // How long SQLite itself waits when the database is busy (milliseconds)
