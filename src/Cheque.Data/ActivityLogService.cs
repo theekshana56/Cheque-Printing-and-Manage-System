@@ -139,6 +139,8 @@ public class ActivityLogService
                 return ("Printed a cheque AGAIN (reprint) " + d, true);
             case "CHEQUE_TEST_PRINTED":
                 return ("Test-printed a draft cheque " + d, false);
+            case "CHEQUE_PRINT_SENT":
+                return ("Sent a cheque to the printer " + d, false);
             case "PLANNED_PAYMENT_ADDED":
                 return ("Planned a payment: " + d, false);
             case "PLANNED_PAYMENT_EDITED":

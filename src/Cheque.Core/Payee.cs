@@ -5,6 +5,7 @@ public class Payee
     public long Id { get; set; }
     public string Name { get; set; } = "";
     public string? Contact { get; set; }
+    public string? Email { get; set; }          // for payment advice emails
     public string? Notes { get; set; }
     public bool IsActive { get; set; } = true;
 

@@ -25,8 +25,8 @@ public class PayeeService
         using var conn = _open();
         var like = "%" + (text ?? "").Trim() + "%";
         return conn.Query<Payee>(
-            @"SELECT id, name, contact, notes, is_active FROM payee
-              WHERE (name LIKE @like OR IFNULL(contact, '') LIKE @like)
+            @"SELECT id, name, contact, email, notes, is_active FROM payee
+              WHERE (name LIKE @like OR IFNULL(contact, '') LIKE @like OR IFNULL(email, '') LIKE @like)
                 AND (@all = 1 OR is_active = 1)
               ORDER BY name",
             new { like, all = includeInactive ? 1 : 0 }).ToList();
@@ -43,10 +43,10 @@ public class PayeeService
         try
         {
             id = conn.ExecuteScalar<long>(
-                @"INSERT INTO payee (name, contact, notes, is_active, created_at, updated_at)
-                  VALUES (@Name, @Contact, @Notes, 1, @now, @now);
+                @"INSERT INTO payee (name, contact, email, notes, is_active, created_at, updated_at)
+                  VALUES (@Name, @Contact, @Email, @Notes, 1, @now, @now);
                   SELECT last_insert_rowid();",
-                new { p.Name, p.Contact, p.Notes, now }, tx);
+                new { p.Name, p.Contact, p.Email, p.Notes, now }, tx);
         }
         catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
         {
@@ -82,9 +82,9 @@ public class PayeeService
             if (exists) { result.AlreadyExisted++; continue; }
 
             conn.Execute(
-                @"INSERT INTO payee (name, contact, notes, is_active, created_at, updated_at)
-                  VALUES (@Name, @Contact, @Notes, 1, @now, @now)",
-                new { p.Name, p.Contact, p.Notes, now }, tx);
+                @"INSERT INTO payee (name, contact, email, notes, is_active, created_at, updated_at)
+                  VALUES (@Name, @Contact, @Email, @Notes, 1, @now, @now)",
+                new { p.Name, p.Contact, p.Email, p.Notes, now }, tx);
             audit.Write(_user, "PAYEE_ADDED", p.Name, tx);
             result.Added++;
         }
@@ -102,16 +102,16 @@ public class PayeeService
         using var tx = conn.BeginTransaction();
 
         var old = conn.QuerySingleOrDefault<Payee>(
-            "SELECT id, name, contact, notes, is_active FROM payee WHERE id = @Id",
+            "SELECT id, name, contact, email, notes, is_active FROM payee WHERE id = @Id",
             new { p.Id }, tx)
             ?? throw new InvalidOperationException("This payee no longer exists.");
 
         try
         {
             conn.Execute(
-                @"UPDATE payee SET name = @Name, contact = @Contact, notes = @Notes, updated_at = @now
+                @"UPDATE payee SET name = @Name, contact = @Contact, email = @Email, notes = @Notes, updated_at = @now
                   WHERE id = @Id",
-                new { p.Name, p.Contact, p.Notes, p.Id, now = DateTime.UtcNow.ToString("o") }, tx);
+                new { p.Name, p.Contact, p.Email, p.Notes, p.Id, now = DateTime.UtcNow.ToString("o") }, tx);
         }
         catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
         {
@@ -119,6 +119,7 @@ public class PayeeService
         }
 
         var details = old.Name == p.Name ? p.Name : $"{old.Name} -> {p.Name}";
+        if (old.Email != p.Email) details += $" (email {old.Email ?? "none"} -> {p.Email ?? "none"})";
         new AuditWriter(conn).Write(_user, "PAYEE_EDITED", details, tx);
         tx.Commit();
     }
@@ -147,5 +148,8 @@ public class PayeeService
             throw new InvalidOperationException("Please enter the payee's name.");
         if (p.Name.Length > 120)
             throw new InvalidOperationException("The name is too long (120 characters at most).");
+        p.Email = string.IsNullOrWhiteSpace(p.Email) ? null : p.Email.Trim().ToLowerInvariant();
+        if (p.Email != null && !EmailRules.IsAddress(p.Email))
+            throw new InvalidOperationException("The email address does not look right. Example: accounts@supplier.lk");
     }
 }

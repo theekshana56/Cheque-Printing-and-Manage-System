@@ -8,6 +8,7 @@ namespace Cheque.Core;
 public static class TableReader
 {
     public const long MaxFileBytes = 5 * 1024 * 1024;
+    public const long MaxUnpackedBytes = 60L * 1024 * 1024;     // a tiny .xlsx cannot unpack into gigabytes
     public const int MaxRows = 5000;
 
     public static List<string[]> Read(string path)
@@ -81,6 +82,41 @@ public static class TableReader
 
     // ----- XLSX (a zip of XML files) -----
 
+    private static Stream Limited(ZipArchiveEntry entry)
+    {
+        if (entry.Length > MaxUnpackedBytes) throw new InvalidOperationException("That workbook is too large to import.");
+        return new CappedStream(entry.Open(), MaxUnpackedBytes);
+    }
+
+    // Stops reading once more than 'max' bytes have come out, whatever the zip claims about its size
+    private sealed class CappedStream : Stream
+    {
+        private readonly Stream _inner;
+        private readonly long _max;
+        private long _read;
+
+        public CappedStream(Stream inner, long max) { _inner = inner; _max = max; }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var n = _inner.Read(buffer, offset, count);
+            _read += n;
+            if (_read > _max) throw new InvalidOperationException("That workbook is too large to import.");
+            return n;
+        }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => _read; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        protected override void Dispose(bool disposing) { if (disposing) _inner.Dispose(); base.Dispose(disposing); }
+    }
+
     private static List<string[]> ReadXlsx(Stream stream)
     {
         ZipArchive zip;
@@ -93,7 +129,7 @@ public static class TableReader
             var sst = zip.GetEntry("xl/sharedStrings.xml");
             if (sst != null)
             {
-                using var s = sst.Open();
+                using var s = Limited(sst);
                 foreach (var si in XDocument.Load(s).Descendants().Where(e => e.Name.LocalName == "si"))
                     strings.Add(string.Concat(si.Descendants().Where(e => e.Name.LocalName == "t").Select(e => e.Value)));
             }
@@ -104,7 +140,7 @@ public static class TableReader
                 ?? throw new InvalidOperationException("That workbook has no sheets.");
 
             var rows = new List<string[]>();
-            using var ss = sheet.Open();
+            using var ss = Limited(sheet);
             foreach (var r in XDocument.Load(ss).Descendants().Where(e => e.Name.LocalName == "row"))
             {
                 var cells = new Dictionary<int, string>();

@@ -17,7 +17,8 @@ public class ChequeService
                c.void_reason AS VoidReason, c.void_note AS VoidNote,
                c.voided_by AS VoidedBy, c.voided_at AS VoidedAt,
                c.created_by AS CreatedBy, c.created_at AS CreatedAt,
-               a.bank_name AS BankName, a.account_no_last4 AS Last4, a.id AS BankAccountId
+               a.bank_name AS BankName, a.account_no_last4 AS Last4, a.id AS BankAccountId,
+               c.print_sent_at AS PrintSentAt
         FROM cheque c
         JOIN cheque_book b ON b.id = c.cheque_book_id
         JOIN bank_account a ON a.id = b.bank_account_id
@@ -135,6 +136,9 @@ public class ChequeService
             ?? throw new InvalidOperationException("This cheque no longer exists.");
         if (old.Status != "DRAFT")
             throw new InvalidOperationException("Only a draft cheque can be edited. Void this cheque and write a new one.");
+        if (old.PrintSentAt != null)
+            throw new InvalidOperationException("This cheque was already sent to the printer, so it can no longer be changed. " +
+                                                "Print it again, or void it and write a new one.");
 
         var payee = conn.QuerySingleOrDefault<PayeeRow>(
             "SELECT name AS Name, is_active AS IsActive FROM payee WHERE id = @payeeId", new { payeeId }, tx)
@@ -244,6 +248,30 @@ public class ChequeService
             $"No. {c.NumberText}{Dot}{c.PayeeName}{Dot}{Money.Currency} {Money.Format(c.AmountCents ?? 0)}" +
             $"{Dot}{c.BankLabel}{Dot}dated {c.ChequeDate}{Dot}printer: {printerName ?? "unknown"}{crossingNote}", tx);
 
+        // Payment advice to the payee, when the Admin turned it on and the payee has an email address
+        try { EmailService.OnPrinted(conn, tx, c); }
+        catch { /* email is extra: the print is recorded either way */ }
+
+        tx.Commit();
+    }
+
+    // A real print of a draft was sent to the printer. Recorded at once, before anyone says whether it came out
+    // right, so a cheque that may be on paper always leaves a trace, even if the program is closed or stops.
+    // From now on the draft cannot be edited: it can only be printed (again) or voided.
+    public void LogPrintSent(long chequeId, string? printerName, long? templateId, PrintOptions? options = null)
+    {
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+
+        var c = conn.QuerySingleOrDefault<ChequeRow>(SelectCheques + " WHERE c.id = @chequeId", new { chequeId }, tx)
+            ?? throw new InvalidOperationException("This cheque no longer exists.");
+        if (c.Status != "DRAFT") throw new InvalidOperationException("Only a draft cheque can be printed.");
+
+        conn.Execute("UPDATE cheque SET print_sent_at = COALESCE(print_sent_at, @now) WHERE id = @chequeId",
+                     new { now = Now(), chequeId }, tx);
+        new AuditWriter(conn).Write(_user, "CHEQUE_PRINT_SENT",
+            $"No. {c.NumberText}{Dot}{c.PayeeName}{Dot}{Money.Currency} {Money.Format(c.AmountCents ?? 0)}" +
+            $"{Dot}{c.BankLabel}{Dot}dated {c.ChequeDate}{Dot}printer: {printerName ?? "unknown"}", tx);
         tx.Commit();
     }
 

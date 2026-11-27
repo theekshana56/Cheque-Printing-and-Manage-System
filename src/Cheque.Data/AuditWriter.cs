@@ -45,6 +45,10 @@ public class AuditWriter
               VALUES (@at, @userName, @pc, @action, @details, @prev, @hash)",
                 new { at, userName, pc, action, details, prev, hash }, tx);
 
+            // A security alert email for risky actions, when the Admin turned them on (never stops the log entry)
+            try { EmailService.OnAudit(_conn, tx, userName, action, details); }
+            catch { /* email is extra */ }
+
             if (ownsTransaction) tx.Commit();
         }
         catch

@@ -18,6 +18,9 @@ public class ChequeRow
     public string CreatedAt { get; set; } = "";
     public string BankName { get; set; } = "";
     public string? Last4 { get; set; }
+    public string? PrintSentAt { get; set; }      // a real print was sent to the printer: the draft is locked
+
+    public bool CanEdit => Status == "DRAFT" && PrintSentAt == null;
 
     // Used by the screens only
     public string NumberText => Number.ToString("D6");
