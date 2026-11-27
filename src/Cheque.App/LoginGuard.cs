@@ -9,7 +9,7 @@ public record FailedAttempt(DateTime AtUtc, string User);
 
 public static class LoginGuard
 {
-    private static string FilePath => Path.Combine(AppPaths.DataDir, "failed_logins.txt");
+    private static string FilePath => AppPaths.NoteFile("failed_logins.txt");      // per company
 
     public static void RecordFailure(string user)
         => File.AppendAllText(FilePath, $"{DateTime.UtcNow:o}|{user}{Environment.NewLine}");

@@ -48,7 +48,7 @@ public partial class ConnectServerWindow : Window
             var link = await Task.Run(() => ServerClient.Pair(host, port, code));
             link.Save(AppPaths.ServerLinkFile);
             Mouse.OverrideCursor = null;
-            MessageBox.Show(this, $"Connected to {link.Machine}. You can sign in now with your user name and password.",
+            MessageBox.Show(this, $"Connected to {link.Machine}. Its companies are now in the list: choose one and sign in.",
                             "Cheque System", MessageBoxButton.OK, MessageBoxImage.Information);
             DialogResult = true;
         }

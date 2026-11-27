@@ -5,7 +5,7 @@ namespace Cheque.App;
 
 public static class RestoreNote
 {
-    private static string NoteFile => Path.Combine(AppPaths.DataDir, "restore_note.txt");
+    private static string NoteFile => AppPaths.NoteFile("restore_note.txt");      // per company
 
     public static void Write(string text) => File.WriteAllText(NoteFile, text);
 

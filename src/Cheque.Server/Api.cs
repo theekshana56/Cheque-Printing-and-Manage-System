@@ -1,6 +1,7 @@
 ﻿using Cheque.Data;
 using Cheque.Data.Remote;
 using Cheque.Security;
+using Dapper;
 using Microsoft.Data.Sqlite;
 
 namespace Cheque.Server;
@@ -29,10 +30,17 @@ public sealed class Api
         app.MapGet("/api/hello", () =>
             Results.Json(new HelloReply("Cheque System Server", RemoteProtocol.Version, Migrator.LatestScript(), Environment.MachineName)));
 
-        // The sign-in screen's list of people (names only, as the sign-in screen on one PC shows them)
-        app.MapGet("/api/users", () => Safe(() =>
-            Results.Json(KeyVault.ListUsers(_paths.KeyFile)
-                .Select(u => new UserInfo(u.Name, u.DisplayName, u.Role, false)).ToList())));
+        // The companies on this PC ("Open a company")
+        app.MapGet("/api/companies", () => Safe(() =>
+            Results.Json(_paths.Companies().Select(c => new CompanyEntry(c.Id, c.Name)).ToList())));
+
+        // The sign-in screen's list of people of one company (names only, as the sign-in screen on one PC shows them)
+        app.MapGet("/api/users", (string? company) => Safe(() =>
+        {
+            var c = _paths.Company(company) ?? throw new KeyNotFoundException("That company is not on the server.");
+            return Results.Json(KeyVault.ListUsers(c.KeyFile)
+                .Select(u => new UserInfo(u.Name, u.DisplayName, u.Role, false)).ToList());
+        }));
 
         app.MapPost("/api/login", (HttpContext ctx, LoginRequest r) => Safe(() => Login(ctx, r)));
 
@@ -50,13 +58,13 @@ public sealed class Api
         // The lock screen: is this still the right person?
         app.MapPost("/api/password/verify", (HttpContext ctx, PasswordRequest r) => Signed(ctx, t =>
         {
-            var locked = _limiter.SecondsLocked(t.User, t.Ip);
+            var locked = _limiter.SecondsLocked(LimitKey(t.Company.Id, t.User), t.Ip);
             if (locked > 0) return Fail(429, $"Too many wrong attempts. Try again in {locked} s.", locked);
 
-            var master = KeyVault.UnlockWithPassword(_paths.KeyFile, t.User, r.Password ?? "");
+            var master = KeyVault.UnlockWithPassword(t.Company.KeyFile, t.User, r.Password ?? "");
             if (master == null)
             {
-                _limiter.RecordFailure(t.User, t.Ip);
+                _limiter.RecordFailure(LimitKey(t.Company.Id, t.User), t.Ip);
                 return Fail(422, "Wrong password.");      // 422, not 401: the person is still signed in
             }
             System.Security.Cryptography.CryptographicOperations.ZeroMemory(master);
@@ -67,52 +75,52 @@ public sealed class Api
         app.MapPost("/api/password/new", (HttpContext ctx, PasswordRequest r) => Signed(ctx, t =>
         {
             CheckNewPassword(r.Password);
-            lock (_keyFileGate) KeyVault.SetPassword(_paths.KeyFile, t.User, r.Password, t.Master);
+            lock (_keyFileGate) KeyVault.SetPassword(t.Company.KeyFile, t.User, r.Password, t.Master);
             t.MustChange = false;
             return Results.Ok();
         }, allowMustChange: true));
 
         app.MapPost("/api/password/change", (HttpContext ctx, ChangePasswordRequest r) => Signed(ctx, t =>
         {
-            var locked = _limiter.SecondsLocked(t.User, t.Ip);
+            var locked = _limiter.SecondsLocked(LimitKey(t.Company.Id, t.User), t.Ip);
             if (locked > 0) return Fail(429, $"Too many wrong attempts. Try again in {locked} s.", locked);
             CheckNewPassword(r.New);
 
             bool ok;
-            lock (_keyFileGate) ok = KeyVault.ChangePassword(_paths.KeyFile, t.User, r.Current ?? "", r.New);
+            lock (_keyFileGate) ok = KeyVault.ChangePassword(t.Company.KeyFile, t.User, r.Current ?? "", r.New);
             if (!ok)
             {
-                _limiter.RecordFailure(t.User, t.Ip);
+                _limiter.RecordFailure(LimitKey(t.Company.Id, t.User), t.Ip);
                 return Fail(422, "Your current password is not right.");
             }
             return Results.Ok();
         }));
 
         // ---------- users (Admin) ----------
-        app.MapPost("/api/users/list", (HttpContext ctx) => Signed(ctx, _ =>
-            Results.Json(KeyVault.ListUsers(_paths.KeyFile)
+        app.MapPost("/api/users/list", (HttpContext ctx) => Signed(ctx, t =>
+            Results.Json(KeyVault.ListUsers(t.Company.KeyFile)
                 .Select(u => new UserInfo(u.Name, u.DisplayName, u.Role, u.MustChange)).ToList()), adminOnly: true));
 
         app.MapPost("/api/users/add", (HttpContext ctx, AddUserRequest r) => Signed(ctx, t =>
         {
             if (string.IsNullOrEmpty(r.TempPassword)) throw new ArgumentException("Please enter a temporary password.");
             UserAccount u;
-            lock (_keyFileGate) u = KeyVault.AddAccountant(_paths.KeyFile, r.SignInName, r.DisplayName, r.TempPassword, t.Master);
+            lock (_keyFileGate) u = KeyVault.AddAccountant(t.Company.KeyFile, r.SignInName, r.DisplayName, r.TempPassword, t.Master);
             return Results.Json(new UserInfo(u.Name, u.DisplayName, u.Role, u.MustChange));
         }, adminOnly: true));
 
         app.MapPost("/api/users/reset", (HttpContext ctx, UserRequest r) => Signed(ctx, t =>
         {
             if (string.IsNullOrEmpty(r.Value)) throw new ArgumentException("Please enter a temporary password.");
-            lock (_keyFileGate) KeyVault.ResetPassword(_paths.KeyFile, r.Name, r.Value, t.Master);
-            SignOutEverywhere(r.Name);
+            lock (_keyFileGate) KeyVault.ResetPassword(t.Company.KeyFile, r.Name, r.Value, t.Master);
+            SignOutEverywhere(t.Company.Id, r.Name);
             return Results.Ok();
         }, adminOnly: true));
 
-        app.MapPost("/api/users/remove", (HttpContext ctx, UserRequest r) => Signed(ctx, _ =>
+        app.MapPost("/api/users/remove", (HttpContext ctx, UserRequest r) => Signed(ctx, t =>
         {
-            lock (_keyFileGate) KeyVault.RemoveUser(_paths.KeyFile, r.Name);
-            SignOutEverywhere(r.Name);
+            lock (_keyFileGate) KeyVault.RemoveUser(t.Company.KeyFile, r.Name);
+            SignOutEverywhere(t.Company.Id, r.Name);
             return Results.Ok();
         }, adminOnly: true));
 
@@ -120,15 +128,15 @@ public sealed class Api
         app.MapPost("/api/users/rename", (HttpContext ctx, UserRequest r) => Signed(ctx, t =>
         {
             if (!t.IsAdmin && r.Name != t.User) return Fail(403, "Only the Admin can change another person's name.");
-            lock (_keyFileGate) KeyVault.SetDisplayName(_paths.KeyFile, r.Name, r.Value ?? "");
-            foreach (var other in _tickets.ForUser(r.Name)) other.DisplayName = (r.Value ?? "").Trim();
+            lock (_keyFileGate) KeyVault.SetDisplayName(t.Company.KeyFile, r.Name, r.Value ?? "");
+            foreach (var other in _tickets.ForUser(t.Company.Id, r.Name)) other.DisplayName = (r.Value ?? "").Trim();
             return Results.Ok();
         }));
 
         app.MapPost("/api/recovery/new", (HttpContext ctx) => Signed(ctx, t =>
         {
             string text;
-            lock (_keyFileGate) text = KeyVault.RegenerateRecoveryKey(_paths.KeyFile, t.Master);
+            lock (_keyFileGate) text = KeyVault.RegenerateRecoveryKey(t.Company.KeyFile, t.Master);
             return Results.Json(new RecoveryReply(text));
         }, adminOnly: true));
 
@@ -170,47 +178,61 @@ public sealed class Api
         var ip = Ip(ctx);
         var user = (r.User ?? "").Trim();
         if (user.Length == 0 || user.Length > 64) return Fail(400, "Choose who you are.");
+        var company = _paths.Company(r.Company);
+        if (company == null) return Fail(400, "That company is not on the server. Choose the company again.");
 
-        var locked = _limiter.SecondsLocked(user, ip);
+        var key = LimitKey(company.Id, user);
+        var locked = _limiter.SecondsLocked(key, ip);
         if (locked > 0) return Fail(429, $"Too many wrong attempts. You can try again in {locked} s.", locked);
 
-        var master = KeyVault.UnlockWithPassword(_paths.KeyFile, user, r.Password ?? "");
+        var master = KeyVault.UnlockWithPassword(company.KeyFile, user, r.Password ?? "");
         if (master == null)
         {
-            _limiter.RecordFailure(user, ip);
-            ServerLog.Write($"Wrong password for {user} from {Pc(ctx)} ({ip})");
+            _limiter.RecordFailure(key, ip);
+            ServerLog.Write($"Wrong password for {user} ({company.Name}) from {Pc(ctx)} ({ip})");
             return Fail(401, "Wrong password.");
         }
 
-        var account = KeyVault.FindUser(_paths.KeyFile, user);
+        var account = KeyVault.FindUser(company.KeyFile, user);
         if (account == null)
         {
             System.Security.Cryptography.CryptographicOperations.ZeroMemory(master);
             return Fail(401, "Wrong password.");
         }
 
-        lock (_keyFileGate) KeyVault.SecureSlot(_paths.KeyFile, user, r.Password!, master);
+        lock (_keyFileGate) KeyVault.SecureSlot(company.KeyFile, user, r.Password!, master);
 
         // Bring the database up to date, then write the earlier wrong attempts and this sign-in into the log
         var keyHex = Convert.ToHexString(master);
-        using (var conn = new DbConnectionFactory(_paths.DbFile).Open(keyHex))
+        using (var conn = new DbConnectionFactory(company.DbFile).Open(keyHex))
         {
             Migrator.Run(conn);
             var audit = new AuditWriter(conn);
-            foreach (var f in _limiter.TakeFailures(user))
-                audit.Write(f.User, "LOGIN_FAILED", "Wrong password at " + f.At + " (UTC)");
+            foreach (var f in _limiter.TakeFailures(key))
+                audit.Write(user, "LOGIN_FAILED", "Wrong password at " + f.At + " (UTC)");
             audit.Write(user, "LOGIN", $"from {Pc(ctx)} ({ip})");
+
+            // The name shown in "Open a company" follows the company name in its settings
+            try
+            {
+                var name = conn.ExecuteScalar<string?>("SELECT name FROM company LIMIT 1");
+                if (!string.IsNullOrWhiteSpace(name) && name != company.Name) CompanyStore.SetName(company.Folder, name);
+            }
+            catch { /* the old name stays */ }
         }
 
-        var ticket = _tickets.Issue(user, account.Role, account.DisplayName, master, ip, Pc(ctx), account.MustChange);
+        var ticket = _tickets.Issue(company, user, account.Role, account.DisplayName, master, ip, Pc(ctx), account.MustChange);
         ServerLog.Write($"Signed in: {user} on {ticket.Pc} ({ip})");
         return Results.Json(new LoginReply(ticket.Id, user, account.Role, account.DisplayName, account.MustChange,
                                            Convert.ToBase64String(FieldCrypto.FieldKeyFor(master))));
     }
 
-    private void SignOutEverywhere(string user)
+    // Wrong attempts are counted per person per company
+    private static string LimitKey(string companyId, string user) => companyId + "/" + user;
+
+    private void SignOutEverywhere(string companyId, string user)
     {
-        foreach (var t in _tickets.ForUser(user))
+        foreach (var t in _tickets.ForUser(companyId, user))
         {
             _sessions.CloseAllFor(t.Id);
             _tickets.End(t.Id);

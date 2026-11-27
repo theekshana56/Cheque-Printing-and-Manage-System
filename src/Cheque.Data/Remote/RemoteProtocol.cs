@@ -18,7 +18,10 @@ public record HelloReply(string Product, int Protocol, string Schema, string Mac
 
 public record UserInfo(string Name, string DisplayName, string Role, bool MustChange);
 
-public record LoginRequest(string User, string Password);
+// A company shared by the server (Id: its folder, Name: what people see)
+public record CompanyEntry(string Id, string Name);
+
+public record LoginRequest(string Company, string User, string Password);
 public record LoginReply(string Ticket, string User, string Role, string DisplayName, bool MustChange, string FieldKey);
 
 public record PasswordRequest(string Password);

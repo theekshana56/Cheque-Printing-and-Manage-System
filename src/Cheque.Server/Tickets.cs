@@ -7,6 +7,7 @@ namespace Cheque.Server;
 public sealed class Ticket
 {
     public required string Id { get; init; }
+    public required Cheque.Data.CompanyInfo Company { get; init; }     // the company this sign-in is for
     public required string User { get; init; }
     public required string Role { get; init; }
     public required string DisplayName { get; set; }
@@ -30,12 +31,13 @@ public sealed class Tickets
 
     public int Count => _all.Count;
 
-    public Ticket Issue(string user, string role, string displayName, byte[] master, string ip, string pc, bool mustChange)
+    public Ticket Issue(Cheque.Data.CompanyInfo company, string user, string role, string displayName, byte[] master,
+                        string ip, string pc, bool mustChange)
     {
         var ticket = new Ticket
         {
             Id = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_'),
-            User = user, Role = role, DisplayName = displayName, Master = master,
+            Company = company, User = user, Role = role, DisplayName = displayName, Master = master,
             Ip = ip, Pc = pc, MustChange = mustChange
         };
         _all[ticket.Id] = ticket;
@@ -70,7 +72,8 @@ public sealed class Tickets
         return gone;
     }
 
-    public IEnumerable<Ticket> ForUser(string user) => _all.Values.Where(t => t.User == user).ToList();
+    public IEnumerable<Ticket> ForUser(string companyId, string user)
+        => _all.Values.Where(t => t.Company.Id == companyId && t.User == user).ToList();
 }
 
 // Wrong passwords, counted on the server for all PCs together: by person and by PC address.

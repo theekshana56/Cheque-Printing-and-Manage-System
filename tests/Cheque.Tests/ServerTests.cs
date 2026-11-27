@@ -14,6 +14,7 @@ using Microsoft.Data.Sqlite;
 public class ServerTests
 {
     private static readonly string Key = new('d', 64);
+    private static readonly CompanyInfo TestCompany = new("test", "Test Company", Path.GetTempPath());
 
     private static string NewDb()
     {
@@ -144,7 +145,7 @@ public class ServerTests
     {
         var tickets = new Tickets();
         var master = RandomNumberGenerator.GetBytes(32);
-        var t = tickets.Issue("accountant", KeyVault.AccountantRole, "Nimal", master, "10.0.0.5", "PC-2", false);
+        var t = tickets.Issue(TestCompany, "accountant", KeyVault.AccountantRole, "Nimal", master, "10.0.0.5", "PC-2", false);
 
         Assert.NotNull(tickets.Find(t.Id, "10.0.0.5"));
         Assert.Null(tickets.Find(t.Id, "10.0.0.6"));
@@ -159,7 +160,7 @@ public class ServerTests
     public void A_quiet_PC_is_signed_out()
     {
         var tickets = new Tickets(TimeSpan.FromMilliseconds(1));
-        var t = tickets.Issue("admin", KeyVault.AdminRole, "Admin", new byte[32], "10.0.0.5", "PC-1", false);
+        var t = tickets.Issue(TestCompany, "admin", KeyVault.AdminRole, "Admin", new byte[32], "10.0.0.5", "PC-1", false);
         Thread.Sleep(30);
         Assert.Single(tickets.Sweep());
         Assert.Null(tickets.Find(t.Id, "10.0.0.5"));

@@ -15,8 +15,11 @@ using Microsoft.Data.Sqlite;
 public sealed class LiveServer : IAsyncLifetime
 {
     public const string AdminPassword = "Admin-Password-1";
+    public const string SecondPassword = "Second-Admin-Pass-2";
+    public CompanyInfo Second = null!;
 
     public ServerPaths Paths = null!;
+    public CompanyInfo Company = null!;
     public X509Certificate2 Certificate = null!;
     public byte[] Master = null!;
     public int Port;
@@ -25,9 +28,16 @@ public sealed class LiveServer : IAsyncLifetime
     public async Task InitializeAsync()
     {
         Paths = new ServerPaths(Directory.CreateTempSubdirectory("cheque-server-").FullName);
-        KeyVault.Create(Paths.KeyFile, AdminPassword);
-        Master = KeyVault.UnlockWithPassword(Paths.KeyFile, "admin", AdminPassword)!;
-        DatabaseSetup.Initialize(Paths.DbFile, Convert.ToHexString(Master), "Test Company");
+        Company = CompanyStore.Create(Paths.DataDir, "Test Company");
+        KeyVault.Create(Company.KeyFile, AdminPassword);
+        Master = KeyVault.UnlockWithPassword(Company.KeyFile, "admin", AdminPassword)!;
+        DatabaseSetup.Initialize(Company.DbFile, Convert.ToHexString(Master), "Test Company");
+
+        // A second company with its own Admin and password (like a second QuickBooks company file)
+        Second = CompanyStore.Create(Paths.DataDir, "Second Company");
+        KeyVault.Create(Second.KeyFile, SecondPassword);
+        var m2 = KeyVault.UnlockWithPassword(Second.KeyFile, "admin", SecondPassword)!;
+        DatabaseSetup.Initialize(Second.DbFile, Convert.ToHexString(m2), "Second Company");
 
         Certificate = ServerCertificate.LoadOrCreate(Paths.CertFile);
         Port = FreePort();
@@ -47,7 +57,7 @@ public sealed class LiveServer : IAsyncLifetime
     public (ServerClient Client, LoginReply Login) SignIn(string user, string password)
     {
         var client = NewClient();
-        return (client, client.Login(user, password));
+        return (client, client.Login(Company.Id, user, password));
     }
 
     // A new accountant who has already chosen their own password
@@ -73,7 +83,7 @@ public sealed class LiveServer : IAsyncLifetime
 
     public Func<IDbConnection> Local()
     {
-        var factory = new DbConnectionFactory(Paths.DbFile);
+        var factory = new DbConnectionFactory(Company.DbFile);
         var hex = Convert.ToHexString(Master);
         return () => factory.Open(hex);
     }
@@ -257,7 +267,7 @@ public class RemoteEndToEndTests : IClassFixture<LiveServer>
     public void A_wrong_password_is_refused()
     {
         var client = _s.NewClient();
-        var ex = Assert.Throws<ServerException>(() => client.Login("admin", "not-the-password"));
+        var ex = Assert.Throws<ServerException>(() => client.Login(_s.Company.Id, "admin", "not-the-password"));
         Assert.Equal(401, ex.Status);
         Assert.Null(client.Ticket);
     }
@@ -275,9 +285,37 @@ public class RemoteEndToEndTests : IClassFixture<LiveServer>
     }
 
     [Fact]
+    public void Each_company_has_its_own_users_passwords_and_data()
+    {
+        var client = _s.NewClient();
+        var companies = client.Companies();
+        Assert.Contains(companies, c => c.Id == _s.Company.Id && c.Name == "Test Company");
+        Assert.Contains(companies, c => c.Id == _s.Second.Id && c.Name == "Second Company");
+
+        // The first company's Admin password does not open the second company
+        Assert.Equal(401, Assert.Throws<ServerException>(() => client.Login(_s.Second.Id, "admin", LiveServer.AdminPassword)).Status);
+
+        // Signed in to the second company: only its own data
+        var second = _s.NewClient();
+        second.Login(_s.Second.Id, "admin", LiveServer.SecondPassword);
+        var name = "Only In Second " + Guid.NewGuid().ToString("N")[..6];
+        new PayeeService(LiveServer.Remote(second), "admin").Add(new Payee { Name = name });
+
+        Assert.Single(new PayeeService(LiveServer.Remote(second), "admin").Search(name, false));
+        Assert.Empty(new PayeeService(_s.Local(), "admin").Search(name, false));      // not in the first company
+    }
+
+    [Fact]
+    public void A_company_that_is_not_on_the_server_is_refused()
+    {
+        var ex = Assert.Throws<ServerException>(() => _s.NewClient().Login("no-such-company", "admin", LiveServer.AdminPassword));
+        Assert.Equal(400, ex.Status);
+    }
+
+    [Fact]
     public void The_sign_in_list_shows_people_but_not_secrets()
     {
-        var users = _s.NewClient().Users();
+        var users = _s.NewClient().Users(_s.Company.Id);
         Assert.Contains(users, u => u.Name == "admin" && u.Role == KeyVault.AdminRole);
         Assert.DoesNotContain(users, u => u.Name == "recovery");
     }

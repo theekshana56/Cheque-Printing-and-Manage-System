@@ -1,0 +1,43 @@
+﻿<Window x:Class="Cheque.App.OpenCompanyWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Cheque System - Open a company" Width="580" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+        Style="{StaticResource AppWindow}">
+    <Border Style="{StaticResource Card}" Margin="24">
+        <StackPanel>
+            <TextBlock Text="Open a company" Style="{StaticResource TitleStyle}"/>
+            <TextBlock Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"
+                       Text="Each company has its own cheques, payees, users and passwords."/>
+
+            <ListBox x:Name="CompanyList" Height="230" BorderBrush="#B0B8C4" BorderThickness="1"
+                     HorizontalContentAlignment="Stretch" MouseDoubleClick="List_DoubleClick"
+                     SelectionChanged="List_SelectionChanged" AutomationProperties.Name="Companies">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="6,8">
+                            <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding Where}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <TextBlock x:Name="EmptyText" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,10,0,0" FontSize="13"
+                       Text="There is no company yet. Create a new company, or connect to the main PC to use a company kept there."/>
+            <TextBlock x:Name="ServerText" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,10,0,0" FontSize="13"
+                       Foreground="#B54708"/>
+
+            <DockPanel Margin="0,20,0,0" LastChildFill="False">
+                <Button DockPanel.Dock="Left" Content="Create a new company" Style="{StaticResource SecondaryButton}"
+                        Click="Create_Click"/>
+                <Button x:Name="OpenButton" DockPanel.Dock="Right" Content="Open" IsDefault="True" IsEnabled="False"
+                        Style="{StaticResource PrimaryButton}" Click="Open_Click"/>
+                <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" Margin="0,0,10,0"
+                        Style="{StaticResource SecondaryButton}"/>
+            </DockPanel>
+            <Button x:Name="ConnectButton" Content="Use a company on the main PC (connect to the company server)…"
+                    Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,14,0,0" Click="Connect_Click"/>
+        </StackPanel>
+    </Border>
+</Window>

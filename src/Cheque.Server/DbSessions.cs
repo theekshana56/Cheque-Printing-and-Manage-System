@@ -49,7 +49,7 @@ public sealed class DbSessions
             throw new InvalidOperationException("Too many open connections from this PC.");
 
         // The connection knows who is signed in (activity log check) and refuses unsafe commands
-        var factory = new DbConnectionFactory(_paths.DbFile) { SessionUser = ticket.User, Guarded = true };
+        var factory = new DbConnectionFactory(ticket.Company.DbFile) { SessionUser = ticket.User, Guarded = true };
         var conn = factory.Open(ticket.KeyHex);
         var cid = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
         _all[cid] = new DbSession(cid, ticket.Id, conn);

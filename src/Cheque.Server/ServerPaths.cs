@@ -10,14 +10,16 @@ public sealed class ServerPaths
     public static ServerPaths Default() => new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ChequeSystem"));
 
-    public string DbFile => Path.Combine(DataDir, "cheque.db");
-    public string KeyFile => Path.Combine(DataDir, "cheque.keys");
     public string CertFile => Path.Combine(DataDir, "server-cert.bin");      // the server's identity (encrypted)
     public string InfoFile => Path.Combine(DataDir, "server-info.json");     // port + pairing code, shown by the app
     public string PortFile => Path.Combine(DataDir, "server-port.txt");      // optional: another port than 48620
     public string LogFile => Path.Combine(DataDir, "logs", "server.log");
 
-    public bool IsSetUp => File.Exists(DbFile) && File.Exists(KeyFile);
+    // Every company kept on this PC is shared (like QuickBooks Database Server Manager's scanned folders)
+    public List<Cheque.Data.CompanyInfo> Companies() => Cheque.Data.CompanyStore.List(DataDir);
+    public Cheque.Data.CompanyInfo? Company(string? id) => Cheque.Data.CompanyStore.Find(DataDir, id);
+
+    public bool IsSetUp => Companies().Count > 0;
 }
 
 public static class ServerLog

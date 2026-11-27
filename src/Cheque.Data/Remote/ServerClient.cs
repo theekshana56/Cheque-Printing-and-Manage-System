@@ -111,11 +111,15 @@ public sealed class ServerClient : IDisposable
 
     public HelloReply Hello() => Send<HelloReply>(HttpMethod.Get, "api/hello", null);
 
-    public List<UserInfo> Users() => Send<List<UserInfo>>(HttpMethod.Get, "api/users", null);
+    public List<CompanyEntry> Companies() => Send<List<CompanyEntry>>(HttpMethod.Get, "api/companies", null);
 
-    public LoginReply Login(string user, string password)
+    // The people of one company (each company has its own users and passwords)
+    public List<UserInfo> Users(string company)
+        => Send<List<UserInfo>>(HttpMethod.Get, "api/users?company=" + Uri.EscapeDataString(company), null);
+
+    public LoginReply Login(string company, string user, string password)
     {
-        var reply = Send<LoginReply>(HttpMethod.Post, "api/login", new LoginRequest(user, password), passwordCheck: true);
+        var reply = Send<LoginReply>(HttpMethod.Post, "api/login", new LoginRequest(company, user, password), passwordCheck: true);
         Ticket = reply.Ticket;
         return reply;
     }

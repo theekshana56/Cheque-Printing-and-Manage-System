@@ -8,9 +8,13 @@ using Cheque.Server;
 var paths = ServerPaths.Default();
 ServerLog.Init(paths);
 
+// Data from versions with one company per PC moves into the Companies folder (once)
+try { Cheque.Data.CompanyStore.MigrateLegacy(paths.DataDir); }
+catch (Exception ex) { ServerLog.Write("Could not move the company data into the Companies folder yet: " + ex.Message); }
+
 if (!paths.IsSetUp)
 {
-    ServerLog.Write("The Cheque System is not set up on this PC yet. Set it up in the program first, then start the server.");
+    ServerLog.Write("There is no company on this PC yet. Create one in the program first, then start the server.");
     return 1;
 }
 

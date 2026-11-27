@@ -15,7 +15,12 @@ public static class ServerConnection
     private static Timer? _keepAlive;
 
     public static ServerClient? Client { get; private set; }
-    public static bool IsOn => Client != null;
+
+    // This PC knows a company server (it may also have companies of its own)
+    public static bool HasServer => Client != null;
+
+    // The open company is on the server: every command goes there
+    public static bool IsOn => Client != null && AppPaths.CompanyOnServer;
     public static string ServerName => Client?.Link.Machine ?? "";
 
     // Also called again after the PC was connected to another server (or the code was typed again)
@@ -66,7 +71,7 @@ public static class ServerConnection
 // The people who can sign in. On one PC they are kept in this PC's key file; on a connected PC the server keeps them.
 public static class Accounts
 {
-    private static ServerClient? Server => ServerConnection.Client;
+    private static ServerClient? Server => ServerConnection.IsOn ? ServerConnection.Client : null;
 
     private static UserAccount From(UserInfo u) => new(u.Name, u.DisplayName, u.Role, u.MustChange);
 
@@ -74,7 +79,7 @@ public static class Accounts
 
     // Names and roles only (the sign-in screen, e-mail reminders)
     public static List<UserAccount> ListForSignIn()
-        => Server == null ? KeyVault.ListUsers(AppPaths.KeyFile) : Server.Users().Select(From).ToList();
+        => Server == null ? KeyVault.ListUsers(AppPaths.KeyFile) : Server.Users(AppPaths.Company!.Id).Select(From).ToList();
 
     // With "must change password" (the Admin's Users page)
     public static List<UserAccount> ListAll()

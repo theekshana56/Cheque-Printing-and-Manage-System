@@ -79,12 +79,12 @@ public partial class SettingsPage : UserControl
     {
         if (ServerConnection.IsOn)
         {
-            ServerText.Text = $"This PC uses the data on the main PC ({ServerConnection.ServerName}). Nothing is kept on this PC.";
+            ServerText.Text = $"This company's data is on the main PC ({ServerConnection.ServerName}). Nothing of it is kept on this PC.";
             ServerButton.Content = "Disconnect this PC";
         }
         else
         {
-            ServerText.Text = "Let the other office PCs work on this PC's data, like QuickBooks multi-user. This PC becomes the main PC.";
+            ServerText.Text = "Let the other office PCs work on the companies kept on this PC, like QuickBooks multi-user. This PC becomes the main PC.";
             ServerButton.Content = "Share this database…";
         }
     }
@@ -99,7 +99,7 @@ public partial class SettingsPage : UserControl
 
         var answer = MessageBox.Show(Window.GetWindow(this),
             $"Disconnect this PC from {ServerConnection.ServerName}?\n\nThe data stays safe on the main PC. " +
-            "The program closes; next time it starts it asks how this PC will be used.",
+            "The program closes. Companies kept on this PC are not affected.",
             "Disconnect", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
 
@@ -158,6 +158,7 @@ public partial class SettingsPage : UserControl
                 var s = new SettingsService(AppDb.Open, Session.UserName);
                 s.SaveFlagOptions(options);
                 s.SaveCompanyName(company);
+                if (!AppPaths.CompanyOnServer) CompanyStore.SetName(AppPaths.CompanyDir, company);   // "Open a company" shows it
             });
             Show("Saved.", false);
         }

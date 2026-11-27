@@ -14,6 +14,7 @@ public static class ServerBackups
         // The ticket's key is wiped as soon as this returns, so the backup works on its own copy
         var master = (byte[])ticket.Master.Clone();
         var user = ticket.User;
+        var company = ticket.Company;
 
         Task.Run(() =>
         {
@@ -21,14 +22,14 @@ public static class ServerBackups
             try
             {
                 var keyHex = Convert.ToHexString(master);
-                var factory = new DbConnectionFactory(paths.DbFile);
-                var service = new AutoBackupService(() => factory.Open(keyHex), user, Path.Combine(paths.DataDir, "backups"));
+                var factory = new DbConnectionFactory(company.DbFile);
+                var service = new AutoBackupService(() => factory.Open(keyHex), user, company.BackupFolder);
                 if (!service.IsDue(DateTime.Now)) return;
 
-                var result = service.Run(new BackupService(paths.DbFile, paths.KeyFile, keyHex, user), DateTime.Now);
+                var result = service.Run(new BackupService(company.DbFile, company.KeyFile, keyHex, user), DateTime.Now);
                 ServerLog.Write(result.Problem == null
-                    ? $"Automatic backup made after {user} signed out."
-                    : $"Automatic backup problem: {result.Problem}");
+                    ? $"Automatic backup of {company.Name} made after {user} signed out."
+                    : $"Automatic backup problem ({company.Name}): {result.Problem}");
             }
             catch (Exception ex) { ServerLog.Write("Automatic backup failed: " + ex.Message); }
             finally

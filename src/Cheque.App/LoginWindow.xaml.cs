@@ -14,7 +14,7 @@ public partial class LoginWindow : Window
     private readonly DispatcherTimer _lockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _busy;
 
-    private static string LastUserFile => Path.Combine(AppPaths.DataDir, "last_user.txt");
+    private static string LastUserFile => AppPaths.NoteFile("last_user.txt");
     private UserPicker? _picker;
     private UserAccount? SelectedUser => _picker?.Selected;
 
@@ -31,7 +31,14 @@ public partial class LoginWindow : Window
         }
         catch (Exception ex) { ShowError("Could not read the list of users: " + ex.Message); }
 
-        if (ServerConnection.IsOn) Title += $"  ·  data on {ServerConnection.ServerName}";
+        // Which company this is (each company has its own users and passwords)
+        Title = $"{AppPaths.CompanyName} - Sign in";
+        CompanyText.Text = $"Sign in to {AppPaths.CompanyName}.";
+        if (ServerConnection.IsOn)
+        {
+            Title += $"  ·  data on {ServerConnection.ServerName}";
+            WhereText.Text = $"Your data is encrypted and kept on the main PC ({ServerConnection.ServerName}).";
+        }
 
         Loaded += (_, _) =>
         {
@@ -43,6 +50,15 @@ public partial class LoginWindow : Window
 
     // True when this window closed so that it opens again (server address changed, or "try again")
     public bool ReopenRequested { get; private set; }
+
+    // True when the person chose "Open another company"
+    public bool ChangeCompanyRequested { get; private set; }
+
+    private void OtherCompany_Click(object sender, RoutedEventArgs e)
+    {
+        ChangeCompanyRequested = true;
+        DialogResult = false;
+    }
 
     private void OfferServerFix()
     {
@@ -192,7 +208,8 @@ public partial class LoginWindow : Window
             if (problem != null) { ShowError(problem); return; }
 
             Cheque.Data.Remote.LoginReply reply;
-            try { reply = await Task.Run(() => client.Login(slot, password)); }
+            var companyId = AppPaths.Company!.Id;
+            try { reply = await Task.Run(() => client.Login(companyId, slot, password)); }
             catch (Cheque.Data.Remote.ServerException ex) when (ex.Status == 401)
             {
                 PasswordInput.Clear();
