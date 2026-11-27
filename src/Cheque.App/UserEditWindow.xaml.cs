@@ -79,26 +79,24 @@ public partial class UserEditWindow : Window
     {
         ErrorBanner.Visibility = Visibility.Collapsed;
         if (!Validate()) return;
-        var master = Session.MasterKey;
-        if (master == null) { ShowError("Please sign in again."); return; }
 
         try
         {
             if (_user == null)
             {
-                var added = KeyVault.AddAccountant(AppPaths.KeyFile, SignInBox.Text, DisplayBox.Text, Pw1.Password, master);
+                var added = Accounts.Add(SignInBox.Text, DisplayBox.Text, Pw1.Password);
                 UsersPage.Audit("USER_ADDED", $"{added.DisplayName} ({added.Name}) as accountant");
                 Result = added.DisplayName;
             }
             else
             {
-                KeyVault.ResetPassword(AppPaths.KeyFile, _user.Name, Pw1.Password, master);
+                Accounts.ResetPassword(_user.Name, Pw1.Password);
                 UsersPage.Audit("USER_PASSWORD_RESET", $"{_user.DisplayName} ({_user.Name})");
                 Result = _user.DisplayName;
             }
             DialogResult = true;
         }
-        catch (ArgumentException ex) { ShowError(ex.Message); }
+        catch (Exception ex) when (ex is ArgumentException or Cheque.Data.Remote.ServerException) { ShowError(ex.Message); }
         catch (Exception ex) { ShowError("Could not save: " + ex.Message); }
     }
 }

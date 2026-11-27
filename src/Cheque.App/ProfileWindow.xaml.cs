@@ -125,7 +125,7 @@ public partial class ProfileWindow : Window
             string? nameChange = null;
             if (name != _user.DisplayName)
             {
-                KeyVault.SetDisplayName(AppPaths.KeyFile, _user.Name, name);
+                Accounts.Rename(_user.Name, name);
                 nameChange = $"{_user.DisplayName} → {name}";
                 if (_isMe) Session.Rename(name);
             }

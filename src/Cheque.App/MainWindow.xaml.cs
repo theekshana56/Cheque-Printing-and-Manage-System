@@ -166,7 +166,7 @@ public partial class MainWindow : Window
 
     private void MyProfile_Click(object sender, RoutedEventArgs e)
     {
-        var me = Cheque.Security.KeyVault.FindUser(AppPaths.KeyFile, Session.UserName);
+        var me = Accounts.Find(Session.UserName);
         if (me == null) return;
         new ProfileWindow(me) { Owner = this }.ShowDialog();
     }
@@ -550,9 +550,15 @@ public partial class MainWindow : Window
 
     private void SignOutNow()
     {
-        try { DatabaseSetup.Audit(AppPaths.DbFile, Session.KeyHex, Session.UserName, "LOGOUT"); }
+        try { AppAudit.Write("LOGOUT"); }
         catch { /* signing out must always work */ }
 
+        EndBecauseSignedOut();
+    }
+
+    // Back to the sign-in screen (also when the server ended the sign-in)
+    public void EndBecauseSignedOut()
+    {
         SignedOut = true;
         foreach (var w in Application.Current.Windows.OfType<Window>().Where(w => w != this && w.Owner != null).ToList())
             w.Close();                       // dialogs left open are closed with it

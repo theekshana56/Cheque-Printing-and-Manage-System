@@ -7,7 +7,10 @@ public static class Session
     public static string UserName { get; private set; } = "";
     public static string Role { get; private set; } = "";
     public static string DisplayName { get; private set; } = "";     // the person's name as shown, e.g. "Nimal Perera"
-    public static byte[]? MasterKey { get; private set; }
+    public static byte[]? MasterKey { get; private set; }     // null on a PC connected to the server: the key stays there
+
+    // Reads and writes protected values (account numbers, the mail password)
+    public static Cheque.Security.FieldCipher? Cipher { get; private set; }
 
     public static string KeyHex =>
         Convert.ToHexString(MasterKey ?? throw new InvalidOperationException("Not logged in"));
@@ -15,6 +18,14 @@ public static class Session
     public static void Start(string user, string role, byte[] master, string? displayName = null)
     {
         UserName = user; Role = role; MasterKey = master;
+        Cipher = Cheque.Security.FieldCipher.FromMaster(master);
+        DisplayName = string.IsNullOrWhiteSpace(displayName) ? (role == "admin" ? "Admin" : user) : displayName;
+    }
+
+    // Signed in on the shared server: only the value key comes to this PC
+    public static void StartConnected(string user, string role, string displayName, Cheque.Security.FieldCipher cipher)
+    {
+        UserName = user; Role = role; MasterKey = null; Cipher = cipher;
         DisplayName = string.IsNullOrWhiteSpace(displayName) ? (role == "admin" ? "Admin" : user) : displayName;
     }
 
@@ -27,6 +38,8 @@ public static class Session
     public static void Clear()
     {
         if (MasterKey != null) CryptographicOperations.ZeroMemory(MasterKey);
-        MasterKey = null; UserName = ""; Role = ""; DisplayName = "";
+        Cipher?.Wipe();
+        if (ServerConnection.Client?.Ticket != null) ServerConnection.Client.Logout();
+        MasterKey = null; Cipher = null; UserName = ""; Role = ""; DisplayName = "";
     }
 }

@@ -5,14 +5,18 @@ namespace Cheque.App;
 
 public static class AppDb
 {
+    // On a PC connected to the server every command goes there; otherwise this PC's own database is used
     public static IDbConnection Open()
-        => new DbConnectionFactory(AppPaths.DbFile).Open(Session.KeyHex);
+        => ServerConnection.IsOn ? ServerConnection.Open() : new DbConnectionFactory(AppPaths.DbFile).Open(Session.KeyHex);
+
+    private static Cheque.Security.FieldCipher Cipher
+        => Session.Cipher ?? throw new InvalidOperationException("Please sign in again.");
 
     public static PayeeService Payees() => new(Open, Session.UserName);
     public static ActivityLogService ActivityLog() => new(Open);
 
     public static BankAccountService BankAccounts()
-    => new(Open, Session.UserName, Convert.FromHexString(Session.KeyHex));
+    => new(Open, Session.UserName, Cipher);
 
     public static ChequeService Cheques() => new(Open, Session.UserName);
 
@@ -24,5 +28,5 @@ public static class AppDb
 
     public static ProfileService Profiles() => new(Open, Session.UserName);
 
-    public static EmailService Email() => new(Open, Session.UserName, Session.MasterKey);
+    public static EmailService Email() => new(Open, Session.UserName, Session.Cipher);
 }

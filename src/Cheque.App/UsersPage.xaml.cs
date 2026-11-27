@@ -53,7 +53,7 @@ public partial class UsersPage : UserControl
     {
         try
         {
-            var users = KeyVault.ListUsers(AppPaths.KeyFile);
+            var users = Accounts.ListAll();
             Dictionary<string, UserProfile> profiles;
             try { profiles = AppDb.Profiles().All(); }
             catch { profiles = new(); }        // the list still shows, without photos
@@ -101,7 +101,7 @@ public partial class UsersPage : UserControl
         var win = new ProfileWindow(user) { Owner = Window.GetWindow(this) };
         if (win.ShowDialog() != true) return;
         Reload();
-        Say($"The details of {KeyVault.FindUser(AppPaths.KeyFile, user.Name)?.DisplayName ?? user.DisplayName} were saved.", false);
+        Say($"The details of {Accounts.Find(user.Name)?.DisplayName ?? user.DisplayName} were saved.", false);
     }
 
     private void Reset_Click(object sender, RoutedEventArgs e)
@@ -125,7 +125,7 @@ public partial class UsersPage : UserControl
 
         try
         {
-            KeyVault.RemoveUser(AppPaths.KeyFile, user.Name);
+            Accounts.Remove(user.Name);
             Audit("USER_REMOVED", $"{user.DisplayName} ({user.Name})");
             try { AppDb.Profiles().Delete(user.Name); } catch { /* the profile is only extra details */ }
             Reload();

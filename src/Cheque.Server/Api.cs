@@ -57,7 +57,7 @@ public sealed class Api
             if (master == null)
             {
                 _limiter.RecordFailure(t.User, t.Ip);
-                return Fail(401, "Wrong password.");
+                return Fail(422, "Wrong password.");      // 422, not 401: the person is still signed in
             }
             System.Security.Cryptography.CryptographicOperations.ZeroMemory(master);
             return Results.Ok();
@@ -83,7 +83,7 @@ public sealed class Api
             if (!ok)
             {
                 _limiter.RecordFailure(t.User, t.Ip);
-                return Fail(401, "Your current password is not right.");
+                return Fail(422, "Your current password is not right.");
             }
             return Results.Ok();
         }));

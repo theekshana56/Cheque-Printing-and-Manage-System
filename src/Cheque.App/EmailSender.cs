@@ -233,7 +233,7 @@ public static class EmailPeople
     {
         var people = new List<EmailPerson>();
         var profiles = AppDb.Profiles().All();
-        foreach (var u in KeyVault.ListUsers(AppPaths.KeyFile))
+        foreach (var u in Accounts.ListForSignIn())
             if (profiles.TryGetValue(u.Name, out var p) && EmailRules.IsAddress(p.Email))
                 people.Add(new EmailPerson(u.DisplayName, p.Email!));
         foreach (var a in s.Recipients)
@@ -248,7 +248,7 @@ public static class EmailPeople
         var profiles = AppDb.Profiles().All();
         var with = new List<string>();
         var without = new List<string>();
-        foreach (var u in KeyVault.ListUsers(AppPaths.KeyFile))
+        foreach (var u in Accounts.ListForSignIn())
         {
             if (profiles.TryGetValue(u.Name, out var p) && EmailRules.IsAddress(p.Email)) with.Add($"{u.DisplayName} ({p.Email})");
             else without.Add(u.DisplayName);

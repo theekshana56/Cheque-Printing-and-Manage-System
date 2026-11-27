@@ -25,7 +25,7 @@ internal sealed class UserPicker
         _namePanel = namePanel;
         _names = names;
 
-        var users = KeyVault.ListUsers(AppPaths.KeyFile);
+        var users = Accounts.ListForSignIn();
         _adminUser = users.FirstOrDefault(u => u.IsAdmin);
         _accountants = users.Where(u => !u.IsAdmin).ToList();
         _names.ItemsSource = _accountants;

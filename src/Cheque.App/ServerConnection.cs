@@ -1,0 +1,140 @@
+﻿using System;
+using System.Data;
+using System.Linq;
+using System.Threading;
+using Cheque.Data;
+using Cheque.Data.Remote;
+using Cheque.Security;
+
+namespace Cheque.App;
+
+// This PC's link to the shared Cheque System Server, when it is connected to one (like QuickBooks' .ND file).
+// Not connected: the program works on this PC's own data, exactly as before.
+public static class ServerConnection
+{
+    private static Timer? _keepAlive;
+
+    public static ServerClient? Client { get; private set; }
+    public static bool IsOn => Client != null;
+    public static string ServerName => Client?.Link.Machine ?? "";
+
+    public static void Init()
+    {
+        var link = ServerLink.Load(AppPaths.ServerLinkFile);
+        if (link == null) return;
+        Client = new ServerClient(link);
+
+        // Tells the server every minute that this PC is still here, so a signed-in person is not signed out
+        _keepAlive = new Timer(_ =>
+        {
+            var c = Client;
+            if (c?.Ticket == null) return;
+            try { c.Ping(); } catch { /* the next real request shows the problem */ }
+        }, null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+    }
+
+    // Before signing in: this PC and the server must run the same version (the same database changes)
+    public static string? VersionProblem()
+    {
+        var hello = Client!.Hello();
+        if (hello.Protocol != RemoteProtocol.Version)
+            return $"The main PC ({hello.Machine}) runs a different version of the Cheque System. Please update both PCs to the same version.";
+
+        var mine = Migrator.LatestScript();
+        var cmp = string.CompareOrdinal(mine, hello.Schema);
+        if (cmp > 0)
+            return $"This PC has a newer version of the Cheque System than the main PC ({hello.Machine}). Please update the main PC first.";
+        if (cmp < 0)
+            return $"The main PC ({hello.Machine}) has a newer version of the Cheque System. Please update this PC first.";
+        return null;
+    }
+
+    public static IDbConnection Open()
+    {
+        var conn = new RemoteDbConnection(Client!);
+        conn.Open();
+        return conn;
+    }
+}
+
+// The people who can sign in. On one PC they are kept in this PC's key file; on a connected PC the server keeps them.
+public static class Accounts
+{
+    private static ServerClient? Server => ServerConnection.Client;
+
+    private static UserAccount From(UserInfo u) => new(u.Name, u.DisplayName, u.Role, u.MustChange);
+
+    private static byte[] Master() => Session.MasterKey ?? throw new InvalidOperationException("Please sign in again.");
+
+    // Names and roles only (the sign-in screen, e-mail reminders)
+    public static List<UserAccount> ListForSignIn()
+        => Server == null ? KeyVault.ListUsers(AppPaths.KeyFile) : Server.Users().Select(From).ToList();
+
+    // With "must change password" (the Admin's Users page)
+    public static List<UserAccount> ListAll()
+        => Server == null ? KeyVault.ListUsers(AppPaths.KeyFile) : Server.AllUsers().Select(From).ToList();
+
+    public static UserAccount? Find(string name) => ListForSignIn().FirstOrDefault(u => u.Name == name);
+
+    public static UserAccount Add(string signInName, string displayName, string tempPassword)
+        => Server == null
+            ? KeyVault.AddAccountant(AppPaths.KeyFile, signInName, displayName, tempPassword, Master())
+            : From(Server.AddUser(signInName, displayName, tempPassword));
+
+    public static void ResetPassword(string name, string tempPassword)
+    {
+        if (Server == null) KeyVault.ResetPassword(AppPaths.KeyFile, name, tempPassword, Master());
+        else Server.ResetPassword(name, tempPassword);
+    }
+
+    public static void Remove(string name)
+    {
+        if (Server == null) KeyVault.RemoveUser(AppPaths.KeyFile, name);
+        else Server.RemoveUser(name);
+    }
+
+    public static void Rename(string name, string displayName)
+    {
+        if (Server == null) KeyVault.SetDisplayName(AppPaths.KeyFile, name, displayName);
+        else Server.RenameUser(name, displayName);
+    }
+
+    // False when the current password is wrong
+    public static bool ChangeOwnPassword(string current, string next)
+    {
+        if (Server == null) return KeyVault.ChangePassword(AppPaths.KeyFile, Session.UserName, current, next);
+        try
+        {
+            Server.ChangePassword(current, next);
+            return true;
+        }
+        catch (ServerException ex) when (ex.Status == 422)
+        {
+            return false;
+        }
+    }
+
+    // The lock screen on a connected PC. False when the password is wrong; too many attempts throw with the wait.
+    public static bool CheckOwnPasswordOnServer(string password)
+    {
+        try
+        {
+            Server!.VerifyPassword(password);
+            return true;
+        }
+        catch (ServerException ex) when (ex.Status == 422)
+        {
+            return false;
+        }
+    }
+}
+
+// One line in the activity log under the person signed in (on this PC's data or on the server)
+public static class AppAudit
+{
+    public static void Write(string action, string? details = null)
+    {
+        using var conn = AppDb.Open();
+        new AuditWriter(conn).Write(Session.UserName, action, details);
+    }
+}

@@ -18,6 +18,20 @@ public partial class BackupPage : UserControl
 
     private async void Page_Loaded(object sender, RoutedEventArgs e)
     {
+        // The data is on the main PC: backups are made there
+        if (ServerConnection.IsOn)
+        {
+            Content = new TextBlock
+            {
+                Text = "This PC uses the data on the main PC (" + ServerConnection.ServerName + ").\n\n" +
+                       "Backups are made and restored on the main PC. Sign in there to make a backup or change the automatic backups.",
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 14,
+                Margin = new Thickness(32)
+            };
+            return;
+        }
+
         var isAdmin = Session.Role == "admin";
         RestoreCard.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
         AutoSettings.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;   // the Accountant sees the status only

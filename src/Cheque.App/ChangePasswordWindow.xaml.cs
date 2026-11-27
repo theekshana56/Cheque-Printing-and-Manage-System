@@ -59,8 +59,8 @@ public partial class ChangePasswordWindow : Window
         {
             var ok = await Task.Run(() =>
             {
-                if (!KeyVault.ChangePassword(AppPaths.KeyFile, user, current, next)) return false;
-                DatabaseSetup.Audit(AppPaths.DbFile, Session.KeyHex, user, "PASSWORD_CHANGED");
+                if (!Accounts.ChangeOwnPassword(current, next)) return false;
+                AppAudit.Write("PASSWORD_CHANGED");
                 return true;
             });
 

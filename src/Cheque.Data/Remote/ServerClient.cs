@@ -131,13 +131,15 @@ public sealed class ServerClient : IDisposable
 
     public void Ping() => Send<object>(HttpMethod.Post, "api/ping", null);
 
+    // A wrong password: ServerException with Status 422
     public void VerifyPassword(string password)
-        => Send<object>(HttpMethod.Post, "api/password/verify", new PasswordRequest(password), passwordCheck: true);
+        => Send<object>(HttpMethod.Post, "api/password/verify", new PasswordRequest(password));
 
     public void NewPassword(string password) => Send<object>(HttpMethod.Post, "api/password/new", new PasswordRequest(password));
 
+    // A wrong current password: ServerException with Status 422
     public void ChangePassword(string current, string newPassword)
-        => Send<object>(HttpMethod.Post, "api/password/change", new ChangePasswordRequest(current, newPassword), passwordCheck: true);
+        => Send<object>(HttpMethod.Post, "api/password/change", new ChangePasswordRequest(current, newPassword));
 
     public List<UserInfo> AllUsers() => Send<List<UserInfo>>(HttpMethod.Post, "api/users/list", null);
 

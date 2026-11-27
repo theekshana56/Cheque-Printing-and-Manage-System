@@ -91,6 +91,12 @@ public partial class LoginWindow : Window
             return;
         }
 
+        if (ServerConnection.IsOn)
+        {
+            await LoginConnected(slot, password);
+            return;
+        }
+
         SetBusy(true);
         try
         {
@@ -147,8 +153,73 @@ public partial class LoginWindow : Window
         }
     }
 
+    // On a PC connected to the server: the password is checked by the server, which also counts wrong attempts
+    private async Task LoginConnected(string slot, string password)
+    {
+        var client = ServerConnection.Client!;
+        SetBusy(true);
+        try
+        {
+            var problem = await Task.Run(() => ServerConnection.VersionProblem());
+            if (problem != null) { ShowError(problem); return; }
+
+            Cheque.Data.Remote.LoginReply reply;
+            try { reply = await Task.Run(() => client.Login(slot, password)); }
+            catch (Cheque.Data.Remote.ServerException ex) when (ex.Status == 401)
+            {
+                PasswordInput.Clear();
+                ShowError("Wrong password.");
+                return;
+            }
+
+            Session.StartConnected(slot, reply.Role, reply.DisplayName,
+                                   FieldCipher.FromFieldKey(Convert.FromBase64String(reply.FieldKey)));
+
+            if (reply.MustChange)
+            {
+                Mouse.OverrideCursor = null;
+                var nw = new NewPasswordWindow { Owner = this };
+                if (nw.ShowDialog() != true)
+                {
+                    Session.Clear();
+                    ShowError("You need to choose a new password to continue.");
+                    return;
+                }
+                Mouse.OverrideCursor = Cursors.Wait;
+                var newPassword = nw.NewPassword;
+                await Task.Run(() => client.NewPassword(newPassword));
+            }
+
+            File.WriteAllText(LastUserFile, slot);
+            DialogResult = true;
+        }
+        catch (Exception ex)
+        {
+            Session.Clear();
+            ShowError(ex is Cheque.Data.Remote.ServerException or Cheque.Data.Remote.ServerUnavailableException
+                ? ex.Message : "Could not sign in: " + ex.Message);
+        }
+        finally
+        {
+            SetBusy(false);
+            UpdateLock();
+            PasswordInput.FocusInput();
+        }
+    }
+
     private void Forgot_Click(object sender, RoutedEventArgs e)
-        => new ForgotPasswordWindow { Owner = this }.ShowDialog();
+    {
+        if (ServerConnection.IsOn)
+        {
+            MessageBox.Show(this,
+                "This PC uses the data on the main PC (" + ServerConnection.ServerName + ").\n\n" +
+                "Accountants: ask the Admin for a temporary password (Users page).\n" +
+                "Admin: reset your password with the recovery key on the main PC.",
+                "Forgot password", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        new ForgotPasswordWindow { Owner = this }.ShowDialog();
+    }
 
     private void Licences_Click(object sender, RoutedEventArgs e)
     {

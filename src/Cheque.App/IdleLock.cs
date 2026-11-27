@@ -69,7 +69,7 @@ public static class IdleLock
         _locked = true;
         try
         {
-            try { DatabaseSetup.Audit(AppPaths.DbFile, Session.KeyHex, Session.UserName, "SCREEN_LOCKED", $"after {_minutes} minutes without use"); }
+            try { AppAudit.Write("SCREEN_LOCKED", $"after {_minutes} minutes without use"); }
             catch { /* locking must always work */ }
 
             Notifier.CloseAll();             // no payment details left on the screen while it is locked

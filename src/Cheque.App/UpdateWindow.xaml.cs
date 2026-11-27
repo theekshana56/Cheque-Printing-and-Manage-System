@@ -103,12 +103,16 @@ public partial class UpdateWindow : Window
         PercentText.Visibility = Visibility.Visible;
         try
         {
-            // 1. backup first
-            Say("Making a backup of your data\u2026");
-            var backupDir = Path.Combine(AppPaths.DataDir, "backups");
-            Directory.CreateDirectory(backupDir);
-            var backup = Path.Combine(backupDir, $"before-update-{offer.Version}-{DateTime.Now:yyyyMMdd-HHmmss}.cqb");
-            await Task.Run(() => new BackupService(AppPaths.DbFile, AppPaths.KeyFile, Session.KeyHex, Session.UserName).CreateBackup(backup));
+            // 1. backup first (only where the data is: a PC connected to the server has no data of its own)
+            var backup = "";
+            if (Session.MasterKey != null)
+            {
+                Say("Making a backup of your data\u2026");
+                var backupDir = Path.Combine(AppPaths.DataDir, "backups");
+                Directory.CreateDirectory(backupDir);
+                backup = Path.Combine(backupDir, $"before-update-{offer.Version}-{DateTime.Now:yyyyMMdd-HHmmss}.cqb");
+                await Task.Run(() => new BackupService(AppPaths.DbFile, AppPaths.KeyFile, Session.KeyHex, Session.UserName).CreateBackup(backup));
+            }
 
             // 2. download and check
             Say("Downloading the update\u2026");
@@ -120,7 +124,7 @@ public partial class UpdateWindow : Window
             Say("Starting the installer\u2026");
             using (var c = AppDb.Open())
                 new AuditWriter(c).Write(Session.UserName, "UPDATE_STARTED",
-                    $"from {UpdateService.CurrentVersion} to {offer.Version}; backup {Path.GetFileName(backup)}");
+                    $"from {UpdateService.CurrentVersion} to {offer.Version}; backup {(backup.Length == 0 ? "on the main PC" : Path.GetFileName(backup))}");
 
             Process.Start(new ProcessStartInfo(installer, "/SILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = true });
             _busy = false;

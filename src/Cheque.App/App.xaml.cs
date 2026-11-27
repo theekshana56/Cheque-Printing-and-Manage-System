@@ -25,10 +25,29 @@ public partial class App : Application
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         Directory.CreateDirectory(AppPaths.DataDir);
+        ServerConnection.Init();            // a PC connected to the shared server works on the server's data
 
         // A mistake in one screen must not close the whole program and lose what the person was doing
         DispatcherUnhandledException += (_, args) =>
         {
+            // The server ended this sign-in (quiet too long, password reset by the Admin, server restarted)
+            if (args.Exception is Cheque.Data.Remote.ServerSignedOutException)
+            {
+                args.Handled = true;
+                MessageBox.Show("Your sign-in on the Cheque System Server has ended. Please sign in again.",
+                                "Cheque System", MessageBoxButton.OK, MessageBoxImage.Information);
+                (Current.MainWindow as Cheque.App.MainWindow)?.EndBecauseSignedOut();
+                return;
+            }
+            // The server could not be reached: say so plainly, nothing was half-saved
+            if (args.Exception is Cheque.Data.Remote.ServerUnavailableException lost)
+            {
+                args.Handled = true;
+                MessageBox.Show(lost.Message + "\n\nNothing was half-saved. Try again when the connection is back.",
+                                "Cheque System", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             LogError("screen", args.Exception);
             MessageBox.Show("Something went wrong: " + args.Exception.Message +
                             "\n\nYour data is safe. Please try again. If it keeps happening, send this file to C-Range:\n" + ErrorLog,

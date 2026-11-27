@@ -72,6 +72,28 @@ public partial class LockWindow : Window
         Mouse.OverrideCursor = Cursors.Wait;
         try
         {
+            if (ServerConnection.IsOn)
+            {
+                // The server checks the password and counts wrong attempts for all PCs
+                bool right;
+                try { right = await Task.Run(() => Accounts.CheckOwnPasswordOnServer(password)); }
+                catch (Cheque.Data.Remote.ServerException ex) when (ex is not Cheque.Data.Remote.ServerSignedOutException)
+                {
+                    PasswordInput.Clear();
+                    ShowError(ex.Message);
+                    return;
+                }
+                if (!right)
+                {
+                    PasswordInput.Clear();
+                    ShowError("Wrong password.");
+                    return;
+                }
+                await Task.Run(() => AppAudit.Write("SCREEN_UNLOCKED"));
+                Finish(true);
+                return;
+            }
+
             var master = await Task.Run(() => KeyVault.UnlockWithPassword(AppPaths.KeyFile, user, password));
             if (master == null)
             {
