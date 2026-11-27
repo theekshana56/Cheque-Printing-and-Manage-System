@@ -15,7 +15,7 @@ public static class AutoBackupRunner
 
     public static void AfterSession()
     {
-        if (string.IsNullOrEmpty(Session.KeyHex)) return;      // nobody was signed in
+        if (Session.MasterKey == null) return;      // nobody was signed in
 
         try
         {
@@ -43,6 +43,8 @@ public static class AutoBackupRunner
                                       "Automatic backup problem", problem + " Make a backup by hand from the Backup page.");
         }
         catch { /* the window already said it */ }
+        try { AppDb.Email().QueueBackupWarning("The automatic backup did not work: " + problem, null); }   // sent at the next sign-in
+        catch { }
         try
         {
             var log = Path.Combine(AppPaths.DataDir, "logs", "errors.log");

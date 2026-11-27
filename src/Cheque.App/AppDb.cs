@@ -21,4 +21,8 @@ public static class AppDb
     public static CalendarService Calendar() => new(Open, Session.UserName);
 
     public static NotificationService Notifications() => new(Open, Session.UserName);
+
+    public static ProfileService Profiles() => new(Open, Session.UserName);
+
+    public static EmailService Email() => new(Open, Session.UserName, Session.MasterKey);
 }

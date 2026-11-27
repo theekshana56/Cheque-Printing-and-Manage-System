@@ -16,6 +16,11 @@
             <TextBlock Text="Contact (optional)" Style="{StaticResource LabelStyle}"/>
             <TextBox x:Name="ContactBox" MaxLength="120" AutomationProperties.Name="Contact"/>
 
+            <TextBlock Text="Email (optional)" Style="{StaticResource LabelStyle}"/>
+            <TextBox x:Name="EmailBox" MaxLength="200" AutomationProperties.Name="Email"/>
+            <TextBlock Text="Used for the payment advice email when their cheque is printed (if turned on in Settings → Email)."
+                 Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>
+
             <TextBlock Text="Notes (optional)" Style="{StaticResource LabelStyle}"/>
             <TextBox x:Name="NotesBox" Height="Auto" MinHeight="84" Padding="12,10" MaxLength="500"
                AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"

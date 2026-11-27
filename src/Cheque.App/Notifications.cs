@@ -68,13 +68,18 @@ public static class Reminders
 
     // How often to look. A new version is noticed within this time of being published.
     public static readonly TimeSpan PaymentEvery = TimeSpan.FromMinutes(30);
-    public static readonly TimeSpan UpdateEvery = TimeSpan.FromMinutes(10);
+    // A new release on GitHub shows up within about two minutes (and at once when someone comes back to the program)
+    public static readonly TimeSpan UpdateEvery = TimeSpan.FromMinutes(2);
+
+    // The newest version found, for the update bar and the update window
+    public static UpdateManifest? LatestOffer { get; private set; }
+    private static DateTime _lastUpdateCheck = DateTime.MinValue;
 
     private static DispatcherTimer? _timer;
     private static MainWindow? _main;
     private static bool _firstPaymentCheck;
     private static string? _shownVersion;
-    private static DateTime _nextPayments, _nextUpdate;
+    private static DateTime _nextPayments, _nextUpdate, _nextEmail, _nextDaily;
     private static bool _busyPayments, _busyUpdate;
 
     public static void Start(MainWindow main)
@@ -84,7 +89,9 @@ public static class Reminders
         _firstPaymentCheck = true;                         // remind once after every sign-in
         _shownVersion = null;
         _nextPayments = DateTime.Now.AddSeconds(4);
-        _nextUpdate = DateTime.Now.AddSeconds(20);
+        _nextUpdate = DateTime.Now.AddSeconds(3);             // right after sign-in
+        _nextEmail = DateTime.Now.AddSeconds(30);         // emails waiting from before (e.g. queued at sign-out)
+        _nextDaily = DateTime.Now.AddSeconds(60);
 
         // Finished items from long ago are cleared away, and notices about an installed version are marked done
         _ = Task.Run(() =>
@@ -112,8 +119,17 @@ public static class Reminders
         Notifier.CloseAll();
     }
 
+    // When the program comes back to the front: look for a new version if the last look was over a minute ago
+    public static void CheckUpdateIfStale()
+    {
+        if (_main != null && DateTime.Now - _lastUpdateCheck > TimeSpan.FromMinutes(1)) _nextUpdate = DateTime.Now;
+    }
+
     // Look again soon, for example after a planned payment was added
     public static void CheckSoon() => _nextPayments = DateTime.Now.AddSeconds(2);
+
+    // Send waiting emails soon, for example after a cheque was printed
+    public static void SendEmailSoon() => _nextEmail = DateTime.Now.AddSeconds(3);
 
     private static void Tick()
     {
@@ -130,6 +146,16 @@ public static class Reminders
             _nextUpdate = now + UpdateEvery;
             _ = CheckUpdateAsync();
         }
+        if (now >= _nextEmail)
+        {
+            _nextEmail = now.AddMinutes(1);
+            _ = EmailSender.SendDueAsync();
+        }
+        if (now >= _nextDaily)
+        {
+            _nextDaily = now.AddMinutes(5);
+            _ = EmailJobs.CheckDailyAsync();
+        }
     }
 
     private static async Task CheckPaymentsAsync()
@@ -142,15 +168,19 @@ public static class Reminders
                 var items = AppDb.Calendar().DueSoon(DateTime.Today);
                 var svc = AppDb.Notifications();
                 var keys = new List<string>();
-                var fresh = 0;
+                var freshItems = new List<CalendarItem>();
                 foreach (var i in items)
                 {
                     var (key, title, body) = NotificationItem.ForPayment(i);
                     keys.Add(key);
-                    if (svc.Add(NotificationKinds.Payment, key, title, body)) fresh++;
+                    if (svc.Add(NotificationKinds.Payment, key, title, body)) freshItems.Add(i);
                 }
                 svc.ResolvePayments(keys);                 // the ones no longer due become "Done"
-                return (items, fresh);
+
+                // Payment reminders by email to each Admin and accountant, a few days before the due date
+                try { if (EmailPeople.QueueDueReminders() > 0) SendEmailSoon(); }
+                catch { /* email is extra */ }
+                return (items, freshItems.Count);
             });
             if (_main == null) return;
             _main.RefreshNotifications();
@@ -178,10 +208,12 @@ public static class Reminders
     {
         if (UpdateService.PublicKey() == null) return;
         _busyUpdate = true;
+        _lastUpdateCheck = DateTime.Now;
         try
         {
             var offer = await UpdateService.CheckAsync(UpdateService.UpdateAddress, CancellationToken.None);
             if (_main == null || !UpdateRules.IsNewer(offer.Version, UpdateService.CurrentVersion)) return;
+            LatestOffer = offer;
 
             var isAdmin = Session.Role == "admin";
             var note = (offer.Notes ?? "").Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0);
@@ -193,23 +225,24 @@ public static class Reminders
             var added = await Task.Run(() => AppDb.Notifications().Add(
                 NotificationKinds.Update, "update|" + offer.Version, title, listBody));
 
-            _main.ShowUpdateAvailable(offer.Version);
+            _main.ShowUpdateAvailable(offer);
             _main.RefreshNotifications();
             if (!added && _shownVersion == offer.Version) return;      // a pop-up once per sign-in, and at once when it is new
             _shownVersion = offer.Version;
+            _main.FlashTaskbar();
 
             var body = $"Version {offer.Version} is ready to install. You have {UpdateService.CurrentVersion}." +
                        (note == null ? "" : "\n" + note) +
                        (isAdmin ? "" : "\nAsk the Admin to install it.");
 
             Notifier.Show(UpdateIcon, "A new version is available", body,
-                isAdmin ? "Update now" : null,
-                isAdmin ? () => _main?.OpenUpdate() : null,
+                isAdmin ? "See what's new and update" : "See what's new",
+                () => _main?.OpenUpdate(),
                 key: "update", seconds: 30);
         }
         catch
         {
-            _nextUpdate = DateTime.Now.AddMinutes(5);       // no internet just now: try again a bit later
+            _nextUpdate = DateTime.Now.AddMinutes(3);       // no internet just now: try again a bit later
         }
         finally { _busyUpdate = false; }
     }

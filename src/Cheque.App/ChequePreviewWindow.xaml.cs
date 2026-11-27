@@ -47,6 +47,7 @@ public partial class ChequePreviewWindow : Window
                            $"{Money.Currency} {cheque.AmountText}  ·  {cheque.DateText}  ·  {cheque.BankText}";
         StatusText.Text = cheque.StatusText;
         LeafHint.Text = $"Put leaf No. {cheque.NumberText} in the printer.";
+        if (cheque.PrintSentAt != null) EditButton.Visibility = Visibility.Collapsed;   // already sent: locked
 
         // The choices, starting from the layout's usual ones
         var fields = _template.Layout.Fields;
@@ -366,6 +367,18 @@ public partial class ChequePreviewWindow : Window
             _lastPrinter = Recorded(printer);
             _printedOptions = options;
             _awaitingAnswer = true;                                   // the leaf may already be printed
+
+            // Recorded now, whatever the answer will be: the leaf may already be a good cheque
+            if (!_reprint)
+            {
+                try
+                {
+                    AppDb.Cheques().LogPrintSent(_cheque.Id, _lastPrinter, TemplateId(), options);
+                    _cheque.PrintSentAt ??= DateTime.UtcNow.ToString("o");
+                    EditButton.Visibility = Visibility.Collapsed;
+                }
+                catch (Exception ex) { ShowError("The cheque was sent but could not be recorded: " + ex.Message); }
+            }
             SentText.Text = Sent().Trim();
             ShowAsk(PanelAsk);
             KeepBookShift();
@@ -424,6 +437,7 @@ public partial class ChequePreviewWindow : Window
 
     private void Edit_Click(object sender, RoutedEventArgs e)
     {
+        if (_cheque.PrintSentAt != null) return;     // sent to the printer: it can only be printed again or voided
         WantsEdit = true;
         DialogResult = true;
     }

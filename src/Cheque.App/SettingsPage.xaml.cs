@@ -42,6 +42,29 @@ public partial class SettingsPage : UserControl
         {
             Show("Could not load the settings: " + ex.Message, true);
         }
+        await ShowEmailStatusAsync();
+    }
+
+    private async Task ShowEmailStatusAsync()
+    {
+        try
+        {
+            var s = await Task.Run(() => AppDb.Email().Load());
+            var on = EmailKinds.Choosable.Count(s.IsOn);
+            EmailStatus.Text = !s.Connected ? "Not set up yet."
+                             : on == 0 ? $"Connected ({s.SenderText}). No emails are turned on."
+                             : $"Connected ({s.SenderText}). {on} of {EmailKinds.Choosable.Length} kinds of email are on.";
+            EmailStatus.Foreground = s.Connected && on > 0
+                ? new SolidColorBrush(Color.FromRgb(0x06, 0x76, 0x47))
+                : (Brush)FindResource("TextSecondaryBrush");
+        }
+        catch { EmailStatus.Text = ""; }
+    }
+
+    private async void Email_Click(object sender, RoutedEventArgs e)
+    {
+        new EmailSettingsWindow { Owner = Window.GetWindow(this) }.ShowDialog();
+        await ShowEmailStatusAsync();
     }
 
     private void ChangePassword_Click(object sender, RoutedEventArgs e)

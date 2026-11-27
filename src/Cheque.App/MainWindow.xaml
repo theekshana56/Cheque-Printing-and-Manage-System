@@ -50,6 +50,34 @@
                         </StackPanel>
                     </Button>
                     <Border BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="0,1,0,0" Margin="0,0,0,10"/>
+
+                    <!-- Who is signed in: click to open "My profile" -->
+                    <Button x:Name="MeButton" Click="MyProfile_Click" Cursor="Hand" Margin="0,0,0,8"
+                            ToolTip="My profile: name, photo and contact details" AutomationProperties.Name="My profile">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="8,7">
+                                    <ContentPresenter/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#F2F4F7"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <DockPanel>
+                            <Border x:Name="MyAvatarHost" DockPanel.Dock="Left" Width="36" Height="36" VerticalAlignment="Center"/>
+                            <TextBlock DockPanel.Dock="Right" Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                       Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                            <StackPanel Margin="10,0,6,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="MyNameText" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                           Foreground="{StaticResource TextBrush}"/>
+                                <TextBlock x:Name="MyRoleText" FontSize="12" TextTrimming="CharacterEllipsis"
+                                           Foreground="{StaticResource TextMutedBrush}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
                     <Button Click="Tour_Click" Style="{StaticResource LinkButton}" HorizontalAlignment="Left"
                             AutomationProperties.Name="Take the tour"
                             ToolTip="Shortcuts: Ctrl+N write a cheque, Ctrl+F search, F5 refresh">
@@ -74,7 +102,7 @@
                     </Button>
                     <DockPanel Margin="8,10,0,0">
                         <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Style="{StaticResource HintStyle}" Margin="0"/>
-                        <TextBlock x:Name="UserText" Style="{StaticResource HintStyle}" Margin="0"/>
+                        <TextBlock x:Name="UserText" Style="{StaticResource HintStyle}" Margin="0" Visibility="Collapsed"/>
                     </DockPanel>
                 </StackPanel>
 
@@ -174,8 +202,41 @@
             </DockPanel>
         </Border>
 
-        <!-- Page area -->
-        <ContentControl x:Name="PageHost" Grid.Column="1" Margin="32"/>
+        <!-- Page area, with the "new version" bar above it -->
+        <DockPanel Grid.Column="1">
+            <!-- Shown on every page as soon as a new version is published, until it is installed (or put off with Later) -->
+            <Border x:Name="UpdateBar" DockPanel.Dock="Top" Visibility="Collapsed" Margin="32,24,32,0" Padding="16,12"
+                    CornerRadius="10" Background="#EAF2FB" BorderBrush="#B2CCE6" BorderThickness="1">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                        <Button Content="Later" Style="{StaticResource LinkButton}" Click="UpdateLater_Click" Margin="0,0,6,0"
+                                ToolTip="Hide this until the next sign-in"/>
+                        <Button Content="What's new" Style="{StaticResource SecondaryButton}" Height="38" MinWidth="0" Padding="16,0"
+                                Margin="0,0,8,0" Click="UpdateNotes_Click"/>
+                        <Button x:Name="UpdateNowButton" Style="{StaticResource PrimaryButton}" Height="38" MinWidth="0" Padding="18,0"
+                                Click="UpdateNow_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock Text="Update now" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="19" Background="White"
+                            VerticalAlignment="Center" Margin="0,0,14,0">
+                        <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource AccentBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="UpdateBarTitle" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="UpdateBarText" FontSize="13" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                   Foreground="{StaticResource TextSecondaryBrush}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <ContentControl x:Name="PageHost" Margin="32"/>
+        </DockPanel>
 
         <!-- Guided tour: dims the window, lights up one part and explains it -->
         <Grid x:Name="TourLayer" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="100"

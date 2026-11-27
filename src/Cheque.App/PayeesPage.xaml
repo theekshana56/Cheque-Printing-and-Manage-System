@@ -49,6 +49,7 @@
             <DataGrid.Columns>
                 <DataGridTextColumn Header="NAME" Binding="{Binding Name}" Width="2*"/>
                 <DataGridTextColumn Header="CONTACT" Binding="{Binding Contact}" Width="1.5*"/>
+                <DataGridTextColumn Header="EMAIL" Binding="{Binding Email}" Width="1.6*"/>
                 <DataGridTextColumn Header="NOTES" Binding="{Binding Notes}" Width="2*"/>
                 <DataGridTemplateColumn Header="STATUS" Width="110" SortMemberPath="Status">
                     <DataGridTemplateColumn.CellTemplate>

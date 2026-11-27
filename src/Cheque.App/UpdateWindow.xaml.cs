@@ -16,16 +16,18 @@ public partial class UpdateWindow : Window
     private readonly CancellationTokenSource _cts = new();
     private bool _busy;
 
-    // checkNow: start checking (and installing) straight away, as from the "new version" notice
-    public UpdateWindow(bool checkNow = false)
+    // offer: the new version already found (from the bar, a notice or the badge): its notes show at once.
+    // Without one, the window checks when it opens. Nothing is installed until Install is clicked.
+    public UpdateWindow(UpdateManifest? offer = null, bool checkNow = true)
     {
         InitializeComponent();
         VersionText.Text = $"You are using version {UpdateService.CurrentVersion}.";
         Loaded += (_, _) =>
         {
-            
             if (UpdateService.PublicKey() == null)
                 Say("This copy of the program has no update key, so it cannot check for updates.", true);
+            else if (offer != null && UpdateRules.IsNewer(offer.Version, UpdateService.CurrentVersion))
+                ShowOffer(offer);
             else if (checkNow)
                 Check_Click(this, new RoutedEventArgs());
         };
@@ -63,35 +65,36 @@ public partial class UpdateWindow : Window
                 return;
             }
 
-            _offer = manifest;
-            Say($"Version {manifest.Version} is available" + (manifest.Released.Length > 0 ? $" (released {manifest.Released})." : "."));
-            if (!string.IsNullOrWhiteSpace(manifest.Notes))
-            {
-                NotesBox.Text = manifest.Notes;
-                NotesBox.Visibility = Visibility.Visible;
-            }
-            InstallButton.Visibility = Visibility.Visible;
-            await RunInstall();   // goes straight on to backup, download and install
+            ShowOffer(manifest);
         }
         catch (Exception ex) { Say(ex.Message, true); }
         finally { SetBusy(false); }
+    }
+
+    // The new version and its release notes. The Admin reads them, then clicks Install.
+    private void ShowOffer(UpdateManifest manifest)
+    {
+        _offer = manifest;
+        var isAdmin = Session.Role == "admin";
+        Say($"Version {manifest.Version} is available" + (manifest.Released.Length > 0 ? $" (released {manifest.Released})" : "") +
+            $". You have {UpdateService.CurrentVersion}." + (isAdmin ? "" : " Only the Admin can install it."));
+        NotesBox.Text = string.IsNullOrWhiteSpace(manifest.Notes) ? "No notes were given for this version." : manifest.Notes;
+        NotesBox.Visibility = Visibility.Visible;
+        NotesBox.ScrollToHome();
+        CheckButton.Visibility = Visibility.Collapsed;
+        InstallButton.Content = $"Install version {manifest.Version}";
+        InstallButton.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
+        InstallHint.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
+        if (isAdmin) InstallButton.Focus();
     }
 
     private async void Install_Click(object sender, RoutedEventArgs e) => await RunInstall();
 
     private async Task RunInstall()
     {
-        if (_offer == null) return;
+        if (_offer == null || Session.Role != "admin") return;
         var offer = _offer;
-
-        var ask = MessageBox.Show(this,
-            $"Install version {offer.Version} now?\n\n" +
-            "1. A backup of your data is made first.\n" +
-            "2. The update is downloaded and checked.\n" +
-            "3. The program closes, installs the update and opens again.\n\n" +
-            "Make sure nobody else is in the middle of printing.",
-            "Program updates", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (ask != MessageBoxResult.Yes) return;
+        InstallHint.Visibility = Visibility.Collapsed;      // the Install button was the confirmation (what it does is shown above it)
 
         SetBusy(true);
         Bar.Value = 0;

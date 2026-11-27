@@ -18,6 +18,12 @@ public static class Session
         DisplayName = string.IsNullOrWhiteSpace(displayName) ? (role == "admin" ? "Admin" : user) : displayName;
     }
 
+    // After the person changes their own name in "My profile"
+    public static void Rename(string displayName)
+    {
+        if (!string.IsNullOrWhiteSpace(displayName)) DisplayName = displayName.Trim();
+    }
+
     public static void Clear()
     {
         if (MasterKey != null) CryptographicOperations.ZeroMemory(MasterKey);

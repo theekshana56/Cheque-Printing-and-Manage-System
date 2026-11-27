@@ -66,6 +66,17 @@
 
             <Border Style="{StaticResource Card}" Margin="0,20,0,0">
                 <StackPanel>
+                    <TextBlock Text="Email" Style="{StaticResource LabelStyle}"/>
+                    <TextBlock Text="Send payment advice to payees, and reminders, security alerts, a daily summary and backup warnings to the office. Works with Microsoft 365 / Outlook and other mail servers."
+                               Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="EmailStatus" Margin="0,8,0,0" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <Button Content="Email settings" Style="{StaticResource SecondaryButton}"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" Click="Email_Click"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,20,0,0">
+                <StackPanel>
                     <TextBlock Text="Program updates" Style="{StaticResource LabelStyle}"/>
                     <TextBlock Text="Check whether a newer version is available and install it. A backup of your data is made first."
                                Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>

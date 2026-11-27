@@ -44,6 +44,9 @@ public partial class App : Application
 
         while (true)
         {
+            // The data is here but its key file is missing: help put it back, never start a new setup over it
+            if (AppPaths.KeyFileMissing && !KeyFileRescue.Run()) break;
+
             Window gate = AppPaths.IsFirstRun ? new FirstRunWindow() : new LoginWindow();
             if (gate.ShowDialog() != true) break;
 

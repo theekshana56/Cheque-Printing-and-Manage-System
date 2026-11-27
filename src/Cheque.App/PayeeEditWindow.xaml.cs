@@ -24,6 +24,7 @@ public partial class PayeeEditWindow : Window
                 Id = existing.Id,
                 Name = existing.Name,
                 Contact = existing.Contact,
+                Email = existing.Email,
                 Notes = existing.Notes,
                 IsActive = existing.IsActive
             };
@@ -31,6 +32,7 @@ public partial class PayeeEditWindow : Window
         HeadingText.Text = _isNew ? "Add payee" : "Edit payee";
         NameBox.Text = _payee.Name;
         ContactBox.Text = _payee.Contact ?? "";
+        EmailBox.Text = _payee.Email ?? "";
         NotesBox.Text = _payee.Notes ?? "";
 
         Loaded += (_, _) => { NameBox.Focus(); NameBox.SelectAll(); };
@@ -54,6 +56,7 @@ public partial class PayeeEditWindow : Window
 
         _payee.Name = NameBox.Text.Trim();
         _payee.Contact = Clean(ContactBox.Text);
+        _payee.Email = Clean(EmailBox.Text);
         _payee.Notes = Clean(NotesBox.Text);
 
         try

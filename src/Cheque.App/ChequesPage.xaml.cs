@@ -61,7 +61,7 @@ public partial class ChequesPage : UserControl
 
         switch (request.Action)
         {
-            case "edit" when r.Status == "DRAFT":
+            case "edit" when r.CanEdit:
                 OpenEditor(r);
                 break;
             case "void" when r.Status != "VOID":
@@ -71,7 +71,7 @@ public partial class ChequesPage : UserControl
                 ShowPreview(r, true);
                 break;
             default:
-                if (r.Status == "DRAFT" && request.Action == "open") OpenEditor(r);
+                if (r.CanEdit && request.Action == "open") OpenEditor(r);
                 else ShowPreview(r);
                 break;
         }
@@ -132,7 +132,7 @@ public partial class ChequesPage : UserControl
 
     private void Edit_Click(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is ChequeRow r && r.Status == "DRAFT") OpenEditor(r);
+        if (((FrameworkElement)sender).DataContext is ChequeRow r && r.CanEdit) OpenEditor(r);
     }
 
     // Double-click: a draft opens for editing, a printed or void cheque opens in the preview
@@ -140,7 +140,7 @@ public partial class ChequesPage : UserControl
     {
         if (ChequeGrid.SelectedItem is not ChequeRow r ||
             e.OriginalSource is System.Windows.Controls.Primitives.ButtonBase) return;
-        if (r.Status == "DRAFT") OpenEditor(r);
+        if (r.CanEdit) OpenEditor(r);
         else ShowPreview(r);
     }
 
@@ -157,7 +157,7 @@ public partial class ChequesPage : UserControl
         Reload();
 
         if (win.WantsVoid) StartVoid(r, "MISPRINT");                // the leaf was spoiled while printing
-        else if (win.WantsEdit && AppDb.Cheques().Get(r.Id) is { Status: "DRAFT" } draft) OpenEditor(draft);
+        else if (win.WantsEdit && AppDb.Cheques().Get(r.Id) is { CanEdit: true } draft) OpenEditor(draft);
     }
 
     private void Void_Click(object sender, RoutedEventArgs e)

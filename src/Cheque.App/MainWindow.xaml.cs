@@ -8,6 +8,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using Cheque.Core;
 using Cheque.Data;
 
@@ -27,7 +29,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         var isAdmin = Session.Role == "admin";
-        UserText.Text = "Signed in as " + Session.DisplayName + (isAdmin && Session.DisplayName != "Admin" ? " (Admin)" : "");
+        ShowMe();
         VersionText.Text = "Version " + UpdateService.CurrentVersion;
 
         // Pages only the Admin can use are not shown to the Accountant at all
@@ -47,6 +49,8 @@ public partial class MainWindow : Window
             if (!TourDone()) Dispatcher.BeginInvoke(new Action(StartTour), DispatcherPriority.ApplicationIdle);
         };
         Loaded += (_, _) => _ = FindIndex.RefreshAsync();   // Find is ready the moment it is opened
+        Loaded += (_, _) => RefreshMe();                     // the photo and job title, from the database
+        Activated += (_, _) => Reminders.CheckUpdateIfStale(); // coming back to the program: look for a new version
         Closed += (_, _) => Reminders.Stop();
         Closed += (_, _) => FindIndex.Clear();
     }
@@ -130,6 +134,41 @@ public partial class MainWindow : Window
             "backup" => new BackupPage(),
             _ => new PlaceholderPage("Welcome", "Choose something from the menu on the left.")
         };
+    }
+
+    // ===== Me (bottom of the menu) =====
+
+    private ImageSource? _myPhoto;
+    private string? _myTitle;
+
+    private void ShowMe()
+    {
+        var role = Session.Role == "admin" ? "Admin" : "Accountant";
+        MyNameText.Text = Session.DisplayName;
+        MyRoleText.Text = string.IsNullOrWhiteSpace(_myTitle) ? role : $"{role}  \u00B7  {_myTitle}";
+        MyAvatarHost.Child = Avatar.Make(36, Session.DisplayName, Session.UserName, _myPhoto);
+        UserText.Text = "Signed in as " + Session.DisplayName;
+    }
+
+    // Loads the photo and job title again (after "My profile" is saved)
+    public async void RefreshMe()
+    {
+        var user = Session.UserName;
+        try
+        {
+            var p = await System.Threading.Tasks.Task.Run(() => AppDb.Profiles().Get(user));
+            _myPhoto = PhotoHelper.ToImage(p.Photo);
+            _myTitle = p.JobTitle;
+        }
+        catch { /* the initials are shown instead */ }
+        ShowMe();
+    }
+
+    private void MyProfile_Click(object sender, RoutedEventArgs e)
+    {
+        var me = Cheque.Security.KeyVault.FindUser(AppPaths.KeyFile, Session.UserName);
+        if (me == null) return;
+        new ProfileWindow(me) { Owner = this }.ShowDialog();
     }
 
     // ===== Find =====
@@ -424,33 +463,83 @@ public partial class MainWindow : Window
         catch { /* the number is only a help */ }
     }
 
-    public void ShowUpdateAvailable(string version)
+    // ===== A new version =====
+
+    private UpdateManifest? _offer;
+    private string? _laterVersion;          // "Later" was clicked for this version (until the next sign-in)
+
+    // Called as soon as the update check finds a newer version: the bar at the top and the badge in the menu
+    public void ShowUpdateAvailable(UpdateManifest offer)
     {
-        UpdateBadgeText.Text = $"Version {version}" + (Session.Role == "admin" ? "  ·  click to install" : "  ·  ask the Admin");
+        _offer = offer;
+        var isAdmin = Session.Role == "admin";
+
+        UpdateBadgeText.Text = $"Version {offer.Version}" + (isAdmin ? "  ·  click to install" : "  ·  ask the Admin");
         UpdateBadge.Visibility = Visibility.Visible;
+
+        var first = (offer.Notes ?? "").Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0);
+        UpdateBarTitle.Text = $"Version {offer.Version} is available  ·  you have {UpdateService.CurrentVersion}";
+        UpdateBarText.Text = (isAdmin ? "" : "Ask the Admin to install it.  ") +
+                             (first == null ? "Click “What's new” to see what changed." : "New: " + first.TrimStart('-', '•', ' '));
+        UpdateNowButton.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBar.Visibility = _laterVersion == offer.Version ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    // "Update now" on a notice, or the badge in the menu
+    private void UpdateLater_Click(object sender, RoutedEventArgs e)
+    {
+        _laterVersion = _offer?.Version;
+        UpdateBar.Visibility = Visibility.Collapsed;      // the badge in the menu stays
+    }
+
+    private void UpdateNotes_Click(object sender, RoutedEventArgs e) => OpenUpdate();
+    private void UpdateNow_Click(object sender, RoutedEventArgs e) => OpenUpdate();
+
+    // The bar, a notice or the badge in the menu: the update window with the release notes first.
+    // Nothing is installed until the Admin reads them and clicks Install.
     public void OpenUpdate()
     {
         BringToFront();
-        if (Session.Role != "admin")
-        {
-            MessageBox.Show(this, "A new version of the program is available. Only the Admin can install it: " +
-                            "ask them to open Settings → Program updates.", "Program updates",
-                            MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
         if (DialogOpen())
         {
-            MessageBox.Show(this, "Finish what you are doing first, then click “New version available” at the bottom of the menu.",
+            MessageBox.Show(this, "Finish what you are doing first, then click “Update now” at the top of the page.",
                             "Program updates", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        new UpdateWindow(checkNow: true) { Owner = this }.ShowDialog();
+        new UpdateWindow(_offer ?? Reminders.LatestOffer) { Owner = this }.ShowDialog();
     }
 
     private void UpdateBadge_Click(object sender, RoutedEventArgs e) => OpenUpdate();
+
+    // Makes the program's button on the taskbar blink, when the program is not in front
+    public void FlashTaskbar()
+    {
+        if (IsActive) return;
+        try
+        {
+            var info = new FlashInfo
+            {
+                Size = (uint)Marshal.SizeOf<FlashInfo>(),
+                Window = new WindowInteropHelper(this).Handle,
+                Flags = 3 | 12,          // the caption and the taskbar button, until the window comes to the front
+                Count = 5
+            };
+            FlashWindowEx(ref info);
+        }
+        catch { /* blinking is only a help */ }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FlashInfo
+    {
+        public uint Size;
+        public IntPtr Window;
+        public uint Flags;
+        public uint Count;
+        public uint Timeout;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool FlashWindowEx(ref FlashInfo info);
 
     private void ChangePassword_Click(object sender, RoutedEventArgs e)
     {

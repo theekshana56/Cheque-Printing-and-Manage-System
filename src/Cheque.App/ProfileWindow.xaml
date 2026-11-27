@@ -1,0 +1,94 @@
+﻿<Window x:Class="Cheque.App.ProfileWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="My profile" Width="560" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Style="{StaticResource AppWindow}">
+    <Border Style="{StaticResource Card}" Margin="24">
+        <StackPanel>
+            <TextBlock x:Name="HeadingText" Text="My profile" Style="{StaticResource TitleStyle}"/>
+            <TextBlock x:Name="SubText" Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"
+                       Text="How you appear in the program and in the activity log."/>
+
+            <!-- Photo -->
+            <Grid Margin="0,20,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="PhotoHost" Width="88" Height="88"/>
+                <StackPanel Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="ChooseButton" Style="{StaticResource SecondaryButton}" Height="36" Click="Choose_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE722;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock x:Name="ChooseText" Text="Choose photo" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="RemovePhotoButton" Content="Remove photo" Style="{StaticResource LinkButton}"
+                                Margin="8,0,0,0" VerticalAlignment="Center" Click="RemovePhoto_Click"/>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource HintStyle}" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Text="A JPG or PNG picture. It is cut to a square and made small (about 20 KB), so it never slows the program down."/>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Text="Full name" Style="{StaticResource LabelStyle}"/>
+            <TextBox x:Name="NameBox" MaxLength="60" TextChanged="Field_Changed" AutomationProperties.Name="Full name"/>
+
+            <Grid Margin="0,0,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Sign-in name" Style="{StaticResource LabelStyle}"/>
+                    <Border Height="42" CornerRadius="6" Background="#F2F4F7" Padding="12,0">
+                        <TextBlock x:Name="SignInText" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    </Border>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Role" Style="{StaticResource LabelStyle}"/>
+                    <Border Height="42" CornerRadius="6" Background="#F2F4F7" Padding="12,0">
+                        <TextBlock x:Name="RoleText" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    </Border>
+                </StackPanel>
+            </Grid>
+            <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap"
+                       Text="The sign-in name and role stay the same, so the activity log always points to the same person."/>
+
+            <TextBlock Text="Job title (optional)" Style="{StaticResource LabelStyle}"/>
+            <TextBox x:Name="TitleBox" MaxLength="60" TextChanged="Field_Changed" AutomationProperties.Name="Job title"/>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Email (optional)" Style="{StaticResource LabelStyle}"/>
+                    <TextBox x:Name="EmailBox" MaxLength="100" TextChanged="Field_Changed" AutomationProperties.Name="Email"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Phone (optional)" Style="{StaticResource LabelStyle}"/>
+                    <TextBox x:Name="PhoneBox" MaxLength="20" TextChanged="Field_Changed" AutomationProperties.Name="Phone"/>
+                </StackPanel>
+            </Grid>
+
+            <Border x:Name="ErrorBanner" Style="{StaticResource ErrorBanner}" Margin="0,16,0,0">
+                <TextBlock x:Name="ErrorMessage" Style="{StaticResource ErrorStyle}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Assertive"/>
+            </Border>
+
+            <DockPanel Margin="0,24,0,0" LastChildFill="False">
+                <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Save" Style="{StaticResource PrimaryButton}"
+                        IsDefault="True" Click="Save_Click"/>
+                <Button DockPanel.Dock="Right" Content="Cancel" Style="{StaticResource SecondaryButton}"
+                        IsCancel="True" Margin="0,0,10,0"/>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</Window>

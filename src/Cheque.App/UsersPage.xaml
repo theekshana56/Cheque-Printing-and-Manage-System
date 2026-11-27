@@ -2,6 +2,9 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Loaded="Page_Loaded">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </UserControl.Resources>
     <DockPanel>
         <StackPanel DockPanel.Dock="Top">
             <DockPanel LastChildFill="False">
@@ -25,11 +28,45 @@
                        Text="A new accountant gets a temporary password from you. The first time they sign in, they must choose their own, so nobody else knows it. If someone forgets their password, give them a new temporary one here."/>
         </Border>
 
-        <DataGrid x:Name="UserGrid" Margin="0,20,0,0" IsReadOnly="True">
+        <DataGrid x:Name="UserGrid" Margin="0,20,0,0" IsReadOnly="True" RowHeight="60" MouseDoubleClick="Grid_DoubleClick">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="NAME" Binding="{Binding DisplayName}" Width="2*"/>
+                <DataGridTemplateColumn Header="NAME" Width="2.4*">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="12,0,8,0" VerticalAlignment="Center">
+                                <!-- Photo, or initials on a soft colour -->
+                                <Grid Width="36" Height="36">
+                                    <Ellipse Fill="{Binding AvatarBack}"/>
+                                    <TextBlock Text="{Binding Initials}" FontSize="13" FontWeight="SemiBold" Foreground="{Binding AvatarFore}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Ellipse Visibility="{Binding HasPhoto, Converter={StaticResource BoolToVis}}"
+                                             Stroke="#EAECF0" StrokeThickness="1">
+                                        <Ellipse.Fill>
+                                            <ImageBrush ImageSource="{Binding Photo}" Stretch="UniformToFill"/>
+                                        </Ellipse.Fill>
+                                    </Ellipse>
+                                </Grid>
+                                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding JobTitle}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
+                                               Visibility="{Binding HasJobTitle, Converter={StaticResource BoolToVis}}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="SIGN-IN NAME" Binding="{Binding Name}" Width="1.4*"/>
                 <DataGridTextColumn Header="ROLE" Binding="{Binding RoleText}" Width="120"/>
+                <DataGridTemplateColumn Header="CONTACT" Width="1.8*">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="14,0,8,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding EmailText}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Phone}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTemplateColumn Header="STATUS" Width="1.6*">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
@@ -44,14 +81,18 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Width="Auto" MinWidth="230">
+                <DataGridTemplateColumn Width="Auto" MinWidth="290">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <StackPanel x:Name="Actions" Orientation="Horizontal">
-                                <Button Content="Temporary password" Style="{StaticResource LinkButton}" Click="Reset_Click"
-                                        ToolTip="Give a new temporary password (for a forgotten password)"/>
-                                <Button Content="Remove" Style="{StaticResource LinkButton}" Click="Remove_Click"
-                                        Foreground="{StaticResource DangerBrush}"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="Edit" Style="{StaticResource LinkButton}" Click="Edit_Click"
+                                        ToolTip="Name, photo, job title and contact details"/>
+                                <StackPanel x:Name="Actions" Orientation="Horizontal">
+                                    <Button Content="Temporary password" Style="{StaticResource LinkButton}" Click="Reset_Click"
+                                            ToolTip="Give a new temporary password (for a forgotten password)"/>
+                                    <Button Content="Remove" Style="{StaticResource LinkButton}" Click="Remove_Click"
+                                            Foreground="{StaticResource DangerBrush}"/>
+                                </StackPanel>
                             </StackPanel>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsAdmin}" Value="True">

@@ -106,6 +106,9 @@ public partial class LoginWindow : Window
                 return;
             }
 
+            // Older key files: seal this person's name and role into the encryption now (once)
+            await Task.Run(() => KeyVault.SecureSlot(AppPaths.KeyFile, slot, password, master));
+
             Session.Start(slot, user.Role, master, user.DisplayName);
 
             if (KeyVault.MustChangePassword(AppPaths.KeyFile, slot))

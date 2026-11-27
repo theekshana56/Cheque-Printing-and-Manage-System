@@ -25,6 +25,10 @@ public partial class FirstRunWindow : Window
         Loaded += (_, _) => CompanyBox.Focus();
     }
 
+    // Files that were already here when setup opened are never deleted by setup
+    private readonly bool _keyWasThere = File.Exists(AppPaths.KeyFile);
+    private readonly bool _dbWasThere = File.Exists(AppPaths.DbFile);
+
     // If the window is closed before setup finishes, leave nothing half-made behind
     protected override void OnClosed(EventArgs e)
     {
@@ -32,9 +36,12 @@ public partial class FirstRunWindow : Window
         base.OnClosed(e);
     }
 
-    private static void DeleteSetupFiles()
+    private void DeleteSetupFiles()
     {
-        foreach (var f in new[] { AppPaths.KeyFile, AppPaths.DbFile })
+        var made = new List<string>();
+        if (!_keyWasThere) made.Add(AppPaths.KeyFile);
+        if (!_dbWasThere) made.Add(AppPaths.DbFile);
+        foreach (var f in made)
         {
             try { if (File.Exists(f)) File.Delete(f); } catch { }
         }

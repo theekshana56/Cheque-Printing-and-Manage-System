@@ -403,6 +403,14 @@ public static class ChequeRenderer
                 dc.PushTransform(new TranslateTransform(t.OffsetXMm * MmToDip, t.OffsetYMm * MmToDip));
                 dc.DrawRectangle(null, new Pen(Brushes.Gray, 0.75), new Rect(0, 0, w, h));
 
+                // Across the middle of the cheque itself, so even a real leaf put in by mistake is clearly not valid
+                var stamp = new FormattedText("TEST  \u2013  NOT A VALID CHEQUE", CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight, new Typeface(new FontFamily("Arial"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
+                    Math.Max(14, h / 7), new SolidColorBrush(Color.FromArgb(110, 120, 120, 120)), 1.0);
+                dc.PushTransform(new RotateTransform(-12, w / 2, h / 2));
+                dc.DrawText(stamp, new Point((w - stamp.Width) / 2, (h - stamp.Height) / 2));
+                dc.Pop();
+
                 var note = new FormattedText(
                     $"TEST PRINT - NOT A CHEQUE. The box is the cheque outline ({t.WidthMm:0.#} x {t.HeightMm:0.#} mm).",
                     CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
@@ -410,10 +418,20 @@ public static class ChequeRenderer
                 dc.DrawText(note, new Point(0, h + 6 * MmToDip));
                 dc.Pop();
             }
-            DrawText(dc, t, cheque, Resolve(t.Layout, options));
+            // A test page never carries the real payee and amount: the same positions, with sample text
+            DrawText(dc, t, testPage ? Sample(cheque) : cheque, Resolve(t.Layout, options));
         }
         return visual;
     }
+
+    private static ChequeRow Sample(ChequeRow c) => new()
+    {
+        Id = c.Id, BookId = c.BookId, Number = c.Number, PayeeId = c.PayeeId,
+        PayeeName = "SAMPLE PAYEE \u2013 TEST ONLY",
+        AmountCents = 123_456_789,
+        ChequeDate = c.ChequeDate, Status = c.Status,
+        BankName = c.BankName, Last4 = c.Last4, BankAccountId = c.BankAccountId
+    };
 
     // A ruler page for finding the alignment. It moves with the printer shift, like a real cheque does, so:
     //  - printed on a spoiled leaf (or paper cut to the cheque's size) fed like a cheque, the outline and the

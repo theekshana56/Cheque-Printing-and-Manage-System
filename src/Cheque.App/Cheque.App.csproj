@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <PackageReference Include="PDFsharp-MigraDoc-WPF" Version="6.2.4" />
+    <!-- Microsoft sign-in for sending email through Microsoft 365 / Outlook -->
+    <PackageReference Include="Microsoft.Identity.Client" Version="4.87.0" />
   </ItemGroup>
 
  <!-- <ItemGroup>
@@ -24,7 +26,7 @@
     <UseWPF>true</UseWPF>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
-	  <Version>1.2.1</Version>
+	  <Version>1.2.4</Version>
 	  <Product>Cheque System</Product>
 	  <Company>C-Range (PVT) LTD</Company>
 	  <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
