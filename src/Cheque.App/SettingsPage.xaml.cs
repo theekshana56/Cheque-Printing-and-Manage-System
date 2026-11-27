@@ -23,6 +23,7 @@ public partial class SettingsPage : UserControl
 
     private async void Page_Loaded(object sender, RoutedEventArgs e)
     {
+        ShowServerCard();
         try
         {
             var (o, company) = await Task.Run(() =>
@@ -71,6 +72,41 @@ public partial class SettingsPage : UserControl
     {
         var w = new ChangePasswordWindow { Owner = Window.GetWindow(this) };
         if (w.ShowDialog() == true) Show("Password changed.", false);
+    }
+
+    // Main PC: share the data with the other PCs. Connected PC: shows the main PC and can disconnect.
+    private void ShowServerCard()
+    {
+        if (ServerConnection.IsOn)
+        {
+            ServerText.Text = $"This PC uses the data on the main PC ({ServerConnection.ServerName}). Nothing is kept on this PC.";
+            ServerButton.Content = "Disconnect this PC";
+        }
+        else
+        {
+            ServerText.Text = "Let the other office PCs work on this PC's data, like QuickBooks multi-user. This PC becomes the main PC.";
+            ServerButton.Content = "Share this database…";
+        }
+    }
+
+    private void Server_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ServerConnection.IsOn)
+        {
+            new ShareDatabaseWindow { Owner = Window.GetWindow(this) }.ShowDialog();
+            return;
+        }
+
+        var answer = MessageBox.Show(Window.GetWindow(this),
+            $"Disconnect this PC from {ServerConnection.ServerName}?\n\nThe data stays safe on the main PC. " +
+            "The program closes; next time it starts it asks how this PC will be used.",
+            "Disconnect", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+
+        try { AppAudit.Write("PC_DISCONNECTED", Environment.MachineName); } catch { }
+        try { System.IO.File.Delete(AppPaths.ServerLinkFile); }
+        catch (Exception ex) { Show("Could not disconnect: " + ex.Message, true); return; }
+        Application.Current.Shutdown();
     }
 
     private void Updates_Click(object sender, RoutedEventArgs e)

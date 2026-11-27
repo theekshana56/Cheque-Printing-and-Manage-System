@@ -18,8 +18,14 @@ public static class ServerConnection
     public static bool IsOn => Client != null;
     public static string ServerName => Client?.Link.Machine ?? "";
 
+    // Also called again after the PC was connected to another server (or the code was typed again)
     public static void Init()
     {
+        _keepAlive?.Dispose();
+        _keepAlive = null;
+        Client?.Dispose();
+        Client = null;
+
         var link = ServerLink.Load(AppPaths.ServerLinkFile);
         if (link == null) return;
         Client = new ServerClient(link);

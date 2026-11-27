@@ -10,4 +10,5 @@ vendor-private.key
 update-private.key
 publish/
 installer-output/
+*.csproj.user
 Sampath-cheque-scan.png 

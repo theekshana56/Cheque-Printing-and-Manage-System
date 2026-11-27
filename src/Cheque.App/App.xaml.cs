@@ -66,8 +66,24 @@ public partial class App : Application
             // The data is here but its key file is missing: help put it back, never start a new setup over it
             if (AppPaths.KeyFileMissing && !KeyFileRescue.Run()) break;
 
+            // The very first start: keep the data on this PC, or connect to the main PC's server
+            if (AppPaths.IsFirstRun)
+            {
+                var choice = new StartChoiceWindow();
+                if (choice.ShowDialog() != true) break;
+                if (choice.Connect)
+                {
+                    if (new ConnectServerWindow().ShowDialog() == true) ServerConnection.Init();
+                    continue;                // back to the choice, or on to the sign-in screen
+                }
+            }
+
             Window gate = AppPaths.IsFirstRun ? new FirstRunWindow() : new LoginWindow();
-            if (gate.ShowDialog() != true) break;
+            if (gate.ShowDialog() != true)
+            {
+                if (gate is LoginWindow { ReopenRequested: true }) continue;     // server address changed or "try again"
+                break;
+            }
 
             var main = new MainWindow();
             MainWindow = main;

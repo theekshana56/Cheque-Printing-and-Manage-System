@@ -37,6 +37,25 @@ Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
+; If this PC shares its data (main PC), start the server again after the update. Harmless on other PCs.
+Filename: "{sys}\sc.exe"; Parameters: "start ChequeSystemServer"; Flags: runhidden
 Filename: "{app}\{#AppExe}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
 ; After an update started from inside the program (silent), open the program again
 Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: WizardSilent
+
+[UninstallRun]
+; Removing the program also stops sharing. The data in C:\ProgramData\ChequeSystem is never touched.
+Filename: "{sys}\sc.exe"; Parameters: "stop ChequeSystemServer"; Flags: runhidden; RunOnceId: "StopServer"
+Filename: "{sys}\sc.exe"; Parameters: "delete ChequeSystemServer"; Flags: runhidden; RunOnceId: "DeleteServer"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Cheque System Server"""; Flags: runhidden; RunOnceId: "DeleteFirewallRule"
+
+[Code]
+// Before files are replaced: stop the server so its files are not in use (only on a main PC that shares)
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\sc.exe'), 'stop ChequeSystemServer', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if ResultCode = 0 then Sleep(3000);
+  Result := '';
+end;

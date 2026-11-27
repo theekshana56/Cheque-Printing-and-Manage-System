@@ -49,6 +49,10 @@ if (Test-Path "$root\publish") { Remove-Item "$root\publish" -Recurse -Force }
 dotnet publish "$root\src\Cheque.App\Cheque.App.csproj" -c Release -r win-x64 --self-contained true -o "$root\publish"
 if ($LASTEXITCODE -ne 0) { throw "Publish failed." }
 
+# The server part (used only on the main PC, when the Admin turns on "Share this database")
+dotnet publish "$root\src\Cheque.Server\Cheque.Server.csproj" -c Release -r win-x64 --self-contained true -o "$root\publish\server"
+if ($LASTEXITCODE -ne 0) { throw "Publish of the server failed." }
+
 Write-Host "3/3 Building the installer..."
 & $iscc "$root\installer\ChequeSystem.iss"
 if ($LASTEXITCODE -ne 0) { throw "Installer build failed." }

@@ -31,7 +31,35 @@ public partial class LoginWindow : Window
         }
         catch (Exception ex) { ShowError("Could not read the list of users: " + ex.Message); }
 
-        Loaded += (_, _) => { PasswordInput.FocusInput(); UpdateLock(); };
+        if (ServerConnection.IsOn) Title += $"  ·  data on {ServerConnection.ServerName}";
+
+        Loaded += (_, _) =>
+        {
+            PasswordInput.FocusInput();
+            UpdateLock();
+            if (ServerConnection.IsOn && _picker == null) OfferServerFix();     // the server could not be reached
+        };
+    }
+
+    // True when this window closed so that it opens again (server address changed, or "try again")
+    public bool ReopenRequested { get; private set; }
+
+    private void OfferServerFix()
+    {
+        var answer = MessageBox.Show(this,
+            $"Could not reach the Cheque System Server on {ServerConnection.ServerName}.\n\n" +
+            "Check that the main PC is switched on and on the same network.\n\n" +
+            "Yes: change the server address or pairing code\nNo: try again\nCancel: stay here",
+            "Cheque System", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+        if (answer == MessageBoxResult.Cancel) return;
+
+        if (answer == MessageBoxResult.Yes)
+        {
+            if (new ConnectServerWindow { Owner = this }.ShowDialog() != true) return;
+            ServerConnection.Init();
+        }
+        ReopenRequested = true;
+        DialogResult = false;
     }
 
     private void ShowError(string message)
@@ -198,6 +226,7 @@ public partial class LoginWindow : Window
             Session.Clear();
             ShowError(ex is Cheque.Data.Remote.ServerException or Cheque.Data.Remote.ServerUnavailableException
                 ? ex.Message : "Could not sign in: " + ex.Message);
+            if (ex is Cheque.Data.Remote.ServerUnavailableException) OfferServerFix();
         }
         finally
         {

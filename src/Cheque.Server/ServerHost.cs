@@ -25,7 +25,7 @@ public static class ServerHost
 
         var app = builder.Build();
 
-        var tickets = new Tickets();
+        var tickets = new Tickets { Ending = t => ServerBackups.AfterSession(paths, t) };
         var sessions = new DbSessions(paths);
         new Api(paths, tickets, new LoginLimiter(), sessions).Map(app);
 

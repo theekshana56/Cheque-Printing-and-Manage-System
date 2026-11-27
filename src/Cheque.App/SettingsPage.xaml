@@ -77,6 +77,15 @@
 
             <Border Style="{StaticResource Card}" Margin="0,20,0,0">
                 <StackPanel>
+                    <TextBlock Text="Other PCs in the office" Style="{StaticResource LabelStyle}"/>
+                    <TextBlock x:Name="ServerText" Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>
+                    <Button x:Name="ServerButton" Style="{StaticResource SecondaryButton}"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" Click="Server_Click"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,20,0,0">
+                <StackPanel>
                     <TextBlock Text="Program updates" Style="{StaticResource LabelStyle}"/>
                     <TextBlock Text="Check whether a newer version is available and install it. A backup of your data is made first."
                                Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>

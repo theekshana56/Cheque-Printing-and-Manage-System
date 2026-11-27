@@ -52,9 +52,14 @@ public sealed class Tickets
         return t;
     }
 
+    // Called just before a sign-in ends (signed out, quiet too long, password reset), while its key is still there
+    public Action<Ticket>? Ending { get; set; }
+
     public void End(string id)
     {
-        if (_all.TryRemove(id, out var t)) CryptographicOperations.ZeroMemory(t.Master);
+        if (!_all.TryRemove(id, out var t)) return;
+        try { Ending?.Invoke(t); } catch { /* ending must always work */ }
+        CryptographicOperations.ZeroMemory(t.Master);
     }
 
     // Signs out PCs that went quiet. Returns them so their open database connections can be closed too.

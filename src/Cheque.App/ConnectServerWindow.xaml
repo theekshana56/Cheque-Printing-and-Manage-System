@@ -1,0 +1,31 @@
+﻿<Window x:Class="Cheque.App.ConnectServerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Connect to the company server" Width="500" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+        Style="{StaticResource AppWindow}">
+    <Border Style="{StaticResource Card}" Margin="24">
+        <StackPanel>
+            <TextBlock Text="Connect to the company server" Style="{StaticResource TitleStyle}"/>
+            <TextBlock Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"
+                       Text="This PC will use the data on the main PC. On the main PC, the Admin opens Settings › Share this database to see the address and the pairing code."/>
+
+            <TextBlock Text="Server address" Style="{StaticResource LabelStyle}"/>
+            <TextBox x:Name="AddressBox" MaxLength="100" TextChanged="Field_Changed"/>
+            <TextBlock Text="For example 192.168.1.25 or OFFICE-PC" Style="{StaticResource HintStyle}"/>
+
+            <TextBlock Text="Pairing code" Style="{StaticResource LabelStyle}" Margin="0,14,0,0"/>
+            <TextBox x:Name="CodeBox" MaxLength="20" FontFamily="Consolas" FontSize="16" CharacterCasing="Upper" TextChanged="Field_Changed"/>
+            <TextBlock Text="12 letters and numbers, for example AB3D-7KXQ-M2PT" Style="{StaticResource HintStyle}"/>
+
+            <TextBlock x:Name="ErrorText" Visibility="Collapsed" Foreground="#B42318" TextWrapping="Wrap" Margin="0,14,0,0"/>
+
+            <DockPanel Margin="0,24,0,0" LastChildFill="False">
+                <Button x:Name="ConnectButton" DockPanel.Dock="Right" Content="Connect" IsDefault="True" IsEnabled="False"
+                        Style="{StaticResource PrimaryButton}" Click="Connect_Click"/>
+                <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Cancel" IsCancel="True" Margin="0,0,10,0"
+                        Style="{StaticResource SecondaryButton}"/>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</Window>

@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        if (ServerConnection.IsOn) Title += $"  ·  data on {ServerConnection.ServerName}";
 
         var isAdmin = Session.Role == "admin";
         ShowMe();
