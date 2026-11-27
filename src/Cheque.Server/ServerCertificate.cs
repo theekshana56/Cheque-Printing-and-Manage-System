@@ -59,7 +59,7 @@ public static class ServerCertificate
         return request.CreateSelfSigned(now.AddDays(-1), now.AddYears(20));
     }
 
-    private static IEnumerable<IPAddress> LocalAddresses()
+    public static IEnumerable<IPAddress> LocalAddresses()
     {
         try
         {

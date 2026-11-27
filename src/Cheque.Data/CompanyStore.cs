@@ -1,118 +1,82 @@
-﻿using System.Text.Json;
-using System.Text.RegularExpressions;
+﻿using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 namespace Cheque.Data;
 
-// One company: its own folder with its own database, its own users and passwords, and its own backups.
-// Like a QuickBooks company file. Id = the folder name (never changes); Name = what people see.
-public record CompanyInfo(string Id, string Name, string Folder)
+// One company = one company file, like a QuickBooks .QBW file. "C-Range.chq" is the (encrypted) database.
+// Next to it, like QuickBooks' .TLG and .ND files:
+//   C-Range.chq.keys     the company's users and passwords
+//   C-Range.chq.nd       written by the main PC when the company is shared: where its server is
+//   C-Range backups\     the company's backups
+public record CompanyInfo(string Id, string Name, string File)
 {
-    public string DbFile => Path.Combine(Folder, "cheque.db");
-    public string KeyFile => Path.Combine(Folder, "cheque.keys");
-    public string BackupFolder => Path.Combine(Folder, "backups");
+    public string DbFile => File;
+    public string KeyFile => File + ".keys";
+    public string NdFile => File + ".nd";
+    public string Folder => Path.GetDirectoryName(File) ?? "";
+    public string BackupFolder => Path.Combine(Folder, Path.GetFileNameWithoutExtension(File) + " backups");
 }
 
-// The companies kept on this PC, in C:\ProgramData\ChequeSystem\Companies\<id>\
-public static class CompanyStore
+public static class CompanyFiles
 {
-    public const string RootName = "Companies";
-    private const string InfoName = "company.json";
-    private static readonly Regex IdRule = new("^[a-z0-9][a-z0-9-]{0,40}$");
+    public const string Extension = ".chq";
 
-    public static string Root(string dataDir) => Path.Combine(dataDir, RootName);
+    // Where new company files go unless the person chooses another place: C:\Cheque System\Company Files.
+    // Not under Documents: Windows Security's "Controlled folder access" can block programs from writing there.
+    public static string DefaultFolder => Path.Combine(
+        Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\", "Cheque System", "Company Files");
 
-    public static bool IsValidId(string? id) => id != null && IdRule.IsMatch(id);
-
-    public static List<CompanyInfo> List(string dataDir)
+    public static CompanyInfo FromFile(string path, string? id = null)
     {
-        var root = Root(dataDir);
-        if (!Directory.Exists(root)) return new List<CompanyInfo>();
-        return Directory.GetDirectories(root)
-            .Select(d => Load(dataDir, Path.GetFileName(d)))
-            .Where(c => c != null && (File.Exists(c.KeyFile) || File.Exists(c.DbFile)))
-            .Select(c => c!)
-            .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var full = Path.GetFullPath(WithExtension(path));
+        return new CompanyInfo(id ?? LocalId(full), Path.GetFileNameWithoutExtension(full), full);
     }
 
-    public static CompanyInfo? Find(string dataDir, string? id) => IsValidId(id) ? Load(dataDir, id!) : null;
+    // A stable id for a company file on this PC (from its location)
+    public static string LocalId(string fullPath)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fullPath.ToUpperInvariant())))[..16].ToLowerInvariant();
 
-    private static CompanyInfo? Load(string dataDir, string id)
+    public static bool Exists(CompanyInfo c) => File.Exists(c.DbFile) || File.Exists(c.KeyFile);
+
+    public static string WithExtension(string path)
+        => path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) ? path : path + Extension;
+
+    // On another PC (\\SERVER\share\... or a mapped network drive)
+    public static bool IsNetworkPath(string path)
     {
-        if (!IsValidId(id)) return null;
-        var folder = Path.Combine(Root(dataDir), id);
-        if (!Directory.Exists(folder)) return null;
-        return new CompanyInfo(id, ReadName(folder) ?? id, folder);
-    }
-
-    // A new, empty company folder. The setup then creates its database and its Admin.
-    public static CompanyInfo Create(string dataDir, string name)
-    {
-        var baseId = Slug(name);
-        var id = baseId;
-        for (var n = 2; Directory.Exists(Path.Combine(Root(dataDir), id)); n++) id = $"{baseId}-{n}";
-
-        var folder = Path.Combine(Root(dataDir), id);
-        Directory.CreateDirectory(folder);
-        SetName(folder, name);
-        return new CompanyInfo(id, name.Trim(), folder);
-    }
-
-    // Removes a company folder that never got its data (setup cancelled). Never removes one with data.
-    public static void DeleteIfEmpty(CompanyInfo c)
-    {
+        if (path.StartsWith(@"\\")) return true;
         try
         {
-            if (File.Exists(c.DbFile) || File.Exists(c.KeyFile)) return;
-            if (Directory.GetFiles(c.Folder).All(f => Path.GetFileName(f) == InfoName) && Directory.GetDirectories(c.Folder).Length == 0)
-                Directory.Delete(c.Folder, true);
+            var root = Path.GetPathRoot(Path.GetFullPath(path));
+            return !string.IsNullOrEmpty(root) && new DriveInfo(root).DriveType == DriveType.Network;
         }
-        catch { /* an empty folder left behind does no harm */ }
+        catch { return false; }
     }
 
-    // The name people see. Kept in a small file so it can be shown before anyone signs in.
-    public static void SetName(string folder, string name)
+    // Small notes this PC keeps about a company (who signed in last ...)
+    public static string NotesFolder(string dataDir, string companyId) => Path.Combine(dataDir, "company-notes", companyId);
+
+    public static string SafeFileName(string name)
     {
-        var clean = (name ?? "").Trim();
-        if (clean.Length == 0) return;
-        if (clean.Length > 80) clean = clean[..80];
-        try { File.WriteAllText(Path.Combine(folder, InfoName), JsonSerializer.Serialize(new { name = clean })); }
-        catch { /* the folder name is shown instead */ }
+        var bad = Path.GetInvalidFileNameChars();
+        var s = new string((name ?? "").Trim().Select(ch => bad.Contains(ch) ? '-' : ch).ToArray()).Trim(' ', '.');
+        if (s.Length > 60) s = s[..60].Trim();
+        return s.Length == 0 ? "Company" : s;
     }
 
-    private static string? ReadName(string folder)
+    // ---------- from older versions ----------
+
+    // Older versions kept one company directly in C:\ProgramData\ChequeSystem, and a preview kept companies in
+    // ...\Companies\<id>\. Both become company files in the default folder. Safe to call every start.
+    // Both the program and the server call it, so they take turns. Returns the company files made.
+    // problems: one line per company that could not be moved (it stays where it was and is tried again next time)
+    public static List<string> MigrateOldLayouts(string dataDir, List<string>? problems = null)
     {
-        try
-        {
-            var file = Path.Combine(folder, InfoName);
-            if (!File.Exists(file)) return null;
-            using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            return doc.RootElement.TryGetProperty("name", out var n) ? n.GetString() : null;
-        }
-        catch { return null; }
-    }
-
-    private static string Slug(string name)
-    {
-        var s = Regex.Replace((name ?? "").Trim().ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
-        if (s.Length > 30) s = s[..30].Trim('-');
-        return s.Length == 0 ? "company" : s;
-    }
-
-    // ---------- from one company per PC (versions before 1.4) ----------
-
-    // The files of the old layout, directly in the data folder. They move into Companies\main\.
-    private static readonly string[] LegacyFiles =
-        { "cheque.db", "cheque.db-wal", "cheque.db-shm", "cheque.keys", "failed_logins.txt", "restore_note.txt", "last_user.txt" };
-
-    public static bool HasLegacyData(string dataDir)
-        => File.Exists(Path.Combine(dataDir, "cheque.db")) || File.Exists(Path.Combine(dataDir, "cheque.keys"));
-
-    // Moves the one company of an older version into the Companies folder. Safe to call every start:
-    // it does something only once. Both the program and the server call it, so they take turns.
-    public static string? MigrateLegacy(string dataDir)
-    {
-        if (!HasLegacyData(dataDir)) return null;
+        var made = new List<string>();
+        var root = Path.Combine(dataDir, "Companies");
+        var legacy = File.Exists(Path.Combine(dataDir, "cheque.db")) || File.Exists(Path.Combine(dataDir, "cheque.keys"));
+        if (!legacy && !Directory.Exists(root)) return made;
 
         Mutex? gate = null;
         var mine = false;
@@ -124,52 +88,181 @@ public static class CompanyStore
                 mine = gate.WaitOne(TimeSpan.FromSeconds(30));
             }
             catch (AbandonedMutexException) { mine = true; }
-            catch { /* made by the server under another account: carry on, the checks below still hold */ }
+            catch { /* made by the server under another account: the checks below still hold */ }
 
-            if (!HasLegacyData(dataDir)) return null;       // the other one already did it
-
-            var id = "main";
-            for (var n = 2; Directory.Exists(Path.Combine(Root(dataDir), id)); n++) id = $"main-{n}";
-            var folder = Path.Combine(Root(dataDir), id);
-            Directory.CreateDirectory(folder);
-
-            // All or nothing: if a file is in use, everything moved so far goes back and the old layout stays
-            var moved = new List<(string From, string To)>();
-            try
+            if (File.Exists(Path.Combine(dataDir, "cheque.db")) || File.Exists(Path.Combine(dataDir, "cheque.keys")))
             {
-                var names = LegacyFiles
-                    .Concat(Directory.GetFiles(dataDir, "cheque.db.*").Select(Path.GetFileName))
-                    .Concat(Directory.GetFiles(dataDir, "cheque.keys.*").Select(Path.GetFileName))
-                    .Distinct()
-                    .ToList();
-                foreach (var name in names)
+                try { made.Add(MoveCompany(dataDir, "My company", dataDir)); }
+                catch (Exception ex) { problems?.Add("My company: " + ex.Message); }
+            }
+
+            if (Directory.Exists(root))
+            {
+                foreach (var dir in Directory.GetDirectories(root))
                 {
-                    var from = Path.Combine(dataDir, name!);
-                    if (!File.Exists(from)) continue;
-                    var to = Path.Combine(folder, name!);
-                    File.Move(from, to);
-                    moved.Add((from, to));
+                    if (!File.Exists(Path.Combine(dir, "cheque.db")) && !File.Exists(Path.Combine(dir, "cheque.keys"))) continue;
+                    var name = ReadOldName(dir) ?? Path.GetFileName(dir);
+                    try
+                    {
+                        made.Add(MoveCompany(dir, name, dataDir));
+                        try { Directory.Delete(dir, true); } catch { }       // only company.json was left
+                    }
+                    catch (Exception ex) { problems?.Add(name + ": " + ex.Message); }
                 }
+                try { if (!Directory.EnumerateFileSystemEntries(root).Any()) Directory.Delete(root); } catch { }
             }
-            catch
-            {
-                foreach (var (from, to) in Enumerable.Reverse(moved))
-                    try { File.Move(to, from); } catch { }
-                try { Directory.Delete(folder, true); } catch { }
-                throw;
-            }
-
-            var backups = Path.Combine(dataDir, "backups");
-            if (Directory.Exists(backups))
-                try { Directory.Move(backups, Path.Combine(folder, "backups")); } catch { /* old backups stay where they are */ }
-
-            SetName(folder, "My company");      // the real name is written at the next sign-in
-            return id;
+            return made;
         }
         finally
         {
             if (mine) try { gate!.ReleaseMutex(); } catch { }
             gate?.Dispose();
         }
+    }
+
+    private static string MoveCompany(string fromDir, string name, string dataDir)
+    {
+        // The shared Documents folder; if Windows does not allow it, the program's own data folder
+        var target = DefaultFolder;
+        try { Directory.CreateDirectory(target); }
+        catch (Exception)
+        {
+            target = Path.Combine(dataDir, "Company Files");
+            Directory.CreateDirectory(target);
+        }
+        var safe = SafeFileName(name);
+        var file = Path.Combine(target, safe + Extension);
+        for (var n = 2; File.Exists(file) || File.Exists(file + ".keys"); n++)
+            file = Path.Combine(target, $"{safe} ({n}){Extension}");
+        var c = FromFile(file);
+
+        var plan = new List<(string From, string To)>
+        {
+            (Path.Combine(fromDir, "cheque.db"), c.DbFile),
+            (Path.Combine(fromDir, "cheque.db-wal"), c.DbFile + "-wal"),
+            (Path.Combine(fromDir, "cheque.db-shm"), c.DbFile + "-shm"),
+            (Path.Combine(fromDir, "cheque.keys"), c.KeyFile)
+        };
+        // Older copies kept by restores and the key rescue (cheque.db.before-restore-..., cheque.keys.recovered ...)
+        plan.AddRange(Directory.GetFiles(fromDir, "cheque.db.*").Select(f => (f, c.DbFile + Path.GetFileName(f)["cheque.db".Length..])));
+        plan.AddRange(Directory.GetFiles(fromDir, "cheque.keys.*").Select(f => (f, c.KeyFile + Path.GetFileName(f)["cheque.keys".Length..])));
+
+        // All or nothing: if a file is in use, everything moved so far goes back
+        var moved = new List<(string From, string To)>();
+        try
+        {
+            foreach (var (from, to) in plan)
+            {
+                if (!File.Exists(from)) continue;
+                try { File.Move(from, to); }
+                catch (Exception ex) { throw new IOException($"{ex.Message} (moving {from} to {to})", ex); }
+                moved.Add((from, to));
+            }
+        }
+        catch
+        {
+            foreach (var (from, to) in Enumerable.Reverse(moved))
+                try { File.Move(to, from); } catch { }
+            throw;
+        }
+
+        var notes = NotesFolder(dataDir, c.Id);
+        foreach (var note in new[] { "last_user.txt", "failed_logins.txt", "restore_note.txt" })
+        {
+            var from = Path.Combine(fromDir, note);
+            if (!File.Exists(from)) continue;
+            try { Directory.CreateDirectory(notes); File.Move(from, Path.Combine(notes, note), true); } catch { }
+        }
+
+        var backups = Path.Combine(fromDir, "backups");
+        if (Directory.Exists(backups))
+            try { Directory.Move(backups, c.BackupFolder); } catch { /* the old backups stay where they are */ }
+
+        return c.File;
+    }
+
+    private static string? ReadOldName(string dir)
+    {
+        try
+        {
+            var file = Path.Combine(dir, "company.json");
+            if (!File.Exists(file)) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            return doc.RootElement.TryGetProperty("name", out var n) ? n.GetString() : null;
+        }
+        catch { return null; }
+    }
+}
+
+// The companies the main PC shares with the office (like QuickBooks Database Server Manager's scanned folders).
+// Kept in C:\ProgramData\ChequeSystem\shared-companies.json. Each gets an id that never changes.
+public static class SharedCompanies
+{
+    private record Entry(string Id, string File);
+
+    private static string ListFile(string dataDir) => Path.Combine(dataDir, "shared-companies.json");
+
+    public static List<CompanyInfo> List(string dataDir)
+        => Load(dataDir)
+            .Select(e => CompanyFiles.FromFile(e.File, e.Id))
+            .Where(CompanyFiles.Exists)
+            .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    public static CompanyInfo? Find(string dataDir, string? id)
+        => string.IsNullOrEmpty(id) ? null : List(dataDir).FirstOrDefault(c => c.Id == id);
+
+    public static bool IsShared(string dataDir, string file)
+    {
+        var full = Path.GetFullPath(file);
+        return Load(dataDir).Any(e => string.Equals(e.File, full, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // Adds a company file to the shared list (or returns it if it is already there)
+    public static CompanyInfo Register(string dataDir, string file)
+    {
+        var full = Path.GetFullPath(CompanyFiles.WithExtension(file));
+        var entries = Load(dataDir);
+        var known = entries.FirstOrDefault(e => string.Equals(e.File, full, StringComparison.OrdinalIgnoreCase));
+        if (known != null) return CompanyFiles.FromFile(full, known.Id);
+
+        var id = Guid.NewGuid().ToString("N")[..16];
+        entries.Add(new Entry(id, full));
+        Directory.CreateDirectory(dataDir);
+        File.WriteAllText(ListFile(dataDir), JsonSerializer.Serialize(entries));
+        return CompanyFiles.FromFile(full, id);
+    }
+
+    private static List<Entry> Load(string dataDir)
+    {
+        try
+        {
+            var f = ListFile(dataDir);
+            return File.Exists(f) ? JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(f)) ?? new() : new();
+        }
+        catch { return new(); }
+    }
+}
+
+// The small file next to a shared company file that tells other PCs where its server is (like QuickBooks' .ND file)
+public record NdInfo(string Machine, List<string> Addresses, int Port, string Pin, string Company);
+
+public static class NdFile
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+
+    public static void Write(CompanyInfo c, NdInfo info)
+    {
+        try { File.WriteAllText(c.NdFile, JsonSerializer.Serialize(info, Json)); }
+        catch { /* written again the next time the server starts */ }
+    }
+
+    public static NdInfo? Read(string ndFile)
+    {
+        try
+        {
+            return File.Exists(ndFile) ? JsonSerializer.Deserialize<NdInfo>(File.ReadAllText(ndFile), Json) : null;
+        }
+        catch { return null; }
     }
 }

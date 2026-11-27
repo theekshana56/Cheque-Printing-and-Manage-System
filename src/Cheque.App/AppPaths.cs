@@ -4,14 +4,15 @@ using Cheque.Data;
 
 public static class AppPaths
 {
+    // The program's own folder: logs, settings of this PC, the list of recent companies
     public static readonly string DataDir = Path.Combine(
       Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ChequeSystem");
 
-    // ---------- the open company (like an open QuickBooks company file) ----------
+    // ---------- the open company file (like an open QuickBooks company file) ----------
 
     public static CompanyInfo? Company { get; private set; }
 
-    // True when the open company's data is on the main PC (the Cheque System Server), not on this PC
+    // True when the company file is on the main PC: everything goes through its Cheque System Server
     public static bool CompanyOnServer { get; private set; }
 
     public static string CompanyName => Company?.Name ?? "";
@@ -22,9 +23,10 @@ public static class AppPaths
         CompanyOnServer = false;
     }
 
-    public static void OpenOnServer(string id, string name)
+    // id: the company's id on the server (from the .nd file); file: where the person opened it, e.g. \\MAINPC\...\C-Range.chq
+    public static void OpenOnServer(string id, string name, string file)
     {
-        Company = new CompanyInfo(id, name, "");
+        Company = new CompanyInfo(id, name, file);
         CompanyOnServer = true;
     }
 
@@ -34,21 +36,18 @@ public static class AppPaths
         CompanyOnServer = false;
     }
 
-    // The open company's own folder on this PC: its database, users, backups
-    public static string CompanyDir => Company is { Folder.Length: > 0 } c && !CompanyOnServer
-        ? c.Folder
+    private static CompanyInfo LocalCompany => Company is { } c && !CompanyOnServer
+        ? c
         : throw new InvalidOperationException("The data of this company is not on this PC.");
 
-    public static string DbFile => Path.Combine(CompanyDir, "cheque.db");
-    public static string KeyFile => Path.Combine(CompanyDir, "cheque.keys");
+    public static string DbFile => LocalCompany.DbFile;
+    public static string KeyFile => LocalCompany.KeyFile;
+    public static string BackupFolder => LocalCompany.BackupFolder;
 
-    // Small notes this PC keeps about the open company (who signed in last ...). For a company on the
-    // server they are kept on this PC, never sent to the server.
+    // Small notes this PC keeps about the open company (who signed in last ...). Never sent to the server.
     public static string NoteFile(string name)
     {
-        var dir = CompanyOnServer
-            ? Path.Combine(DataDir, "server-companies", Company!.Id)
-            : CompanyDir;
+        var dir = CompanyFiles.NotesFolder(DataDir, Company!.Id);
         Directory.CreateDirectory(dir);
         return Path.Combine(dir, name);
     }
@@ -56,8 +55,6 @@ public static class AppPaths
     // The data is here but its key file is not: the program must never start a new setup over it (KeyFileRescue)
     public static bool KeyFileMissing => Company != null && !CompanyOnServer && !File.Exists(KeyFile) && File.Exists(DbFile);
 
-    // ---------- the company server ----------
-
-    // Where the main PC's server is, on a PC that uses companies kept there
+    // Not used any more (the .nd file next to a shared company file says where the server is); kept for older screens
     public static string ServerLinkFile => Path.Combine(DataDir, "server-link.json");
 }

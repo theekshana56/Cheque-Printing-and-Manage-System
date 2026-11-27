@@ -249,7 +249,6 @@ public partial class FirstRunWindow : Window
                              ?? throw new InvalidOperationException("Could not unlock the new key file.");
                 Session.Start("admin", KeyVault.AdminRole, master, "Admin");
                 DatabaseSetup.Initialize(AppPaths.DbFile, Session.KeyHex, company);
-                CompanyStore.SetName(AppPaths.CompanyDir, company);       // the name shown in "Open a company"
             });
 
             _completed = true;
@@ -313,12 +312,12 @@ public partial class FirstRunWindow : Window
                 "Restore a backup", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return;
 
-            BackupService.Restore(dialog.FileName, AppPaths.CompanyDir);
+            BackupService.Restore(dialog.FileName, AppPaths.DbFile, AppPaths.KeyFile);
             RestoreNote.Write($"Restored \"{Path.GetFileName(dialog.FileName)}\" made {info.CreatedText} " +
                               $"({info.LogEntries} log entries) on a new setup.");
 
             _completed = true;          // keep the restored files; do not clean up
-            MessageBox.Show(this, "The backup was restored. Choose the company in the list (it is called \"New company\" until you sign in) and sign in.",
+            MessageBox.Show(this, "The backup was restored into this company file. Open it from the list and sign in.",
                             "Cheque System", MessageBoxButton.OK, MessageBoxImage.Information);
             DialogResult = false;
         }

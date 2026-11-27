@@ -1,17 +1,21 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Net.NetworkInformation;
-using System.Net.Sockets;
+using System.Text;
 using System.Text.Json;
+using Cheque.Data;
 using Cheque.Data.Remote;
 
 namespace Cheque.App;
 
-// On the main PC: turns the Cheque System Server (a Windows service) on and off.
-// Installing a service and opening the firewall need Administrator rights, so Windows asks for permission.
+// On the main PC: shares company files with the office, like QuickBooks multi-user:
+//  - the Cheque System Server (a Windows service, like QuickBooks Database Server Manager)
+//  - the company file's folder shared on the network, read-only, so other PCs can browse to the file
+//  - a .nd file next to each shared company file, which tells the other PCs where the server is
+// Installing a service, sharing a folder and opening the firewall need Administrator rights: Windows asks once.
 public static class ServerSharing
 {
     public const string ServiceName = "ChequeSystemServer";
@@ -34,7 +38,7 @@ public static class ServerSharing
         return State.Stopped;
     }
 
-    public record Info(int Port, string PairingCode, string Machine, DateTime WrittenUtc);
+    public record Info(int Port, string Machine, string Pin, List<string> Addresses, DateTime WrittenUtc);
 
     // Written by the server each time it starts
     public static Info? ReadInfo()
@@ -44,56 +48,91 @@ public static class ServerSharing
             if (!File.Exists(InfoFile)) return null;
             using var doc = JsonDocument.Parse(File.ReadAllText(InfoFile));
             var r = doc.RootElement;
-            return new Info(r.GetProperty("port").GetInt32(), r.GetProperty("pairingCode").GetString() ?? "",
-                            r.GetProperty("machine").GetString() ?? "", File.GetLastWriteTimeUtc(InfoFile));
+            var addresses = r.TryGetProperty("addresses", out var a) && a.ValueKind == JsonValueKind.Array
+                ? a.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToList()
+                : new List<string>();
+            return new Info(r.GetProperty("port").GetInt32(), r.GetProperty("machine").GetString() ?? Environment.MachineName,
+                            r.TryGetProperty("pin", out var p) ? p.GetString() ?? "" : "", addresses,
+                            File.GetLastWriteTimeUtc(InfoFile));
         }
         catch { return null; }
     }
 
-    // This PC's addresses on the office network (what the other PCs type)
-    public static string[] Addresses()
+    // The network name of the folder that holds company files, e.g. "Cheque Company Files"
+    public static string ShareName(string folder)
     {
-        try
-        {
-            return NetworkInterface.GetAllNetworkInterfaces()
-                .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-                .SelectMany(n => n.GetIPProperties().UnicastAddresses)
-                .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
-                .Select(a => a.Address.ToString())
-                .Where(a => !a.StartsWith("169.254."))
-                .Distinct()
-                .ToArray();
-        }
-        catch { return Array.Empty<string>(); }
+        var leaf = Path.GetFileName(folder.TrimEnd('\\'));
+        var clean = new string((leaf.Length == 0 ? "Data" : leaf).Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_').ToArray()).Trim();
+        var name = "Cheque " + (clean.Length == 0 ? "Data" : clean);
+        return name.Length > 70 ? name[..70] : name;
     }
 
-    // Installs the service (starts with Windows, restarts by itself if it stops), opens the port
-    // for this office network only, and starts it. False if the person did not allow it.
-    public static bool Start(int port = RemoteProtocol.DefaultPort) => RunAsAdmin($"""
-        @echo off
-        sc.exe stop {ServiceName} >nul 2>&1
-        sc.exe delete {ServiceName} >nul 2>&1
-        timeout /t 2 /nobreak >nul
-        sc.exe create {ServiceName} binPath= "\"{ExePath}\"" start= delayed-auto DisplayName= "Cheque System Server"
-        sc.exe description {ServiceName} "Shares the Cheque System data with the other office PCs."
-        sc.exe failure {ServiceName} reset= 86400 actions= restart/10000/restart/10000/restart/60000
-        netsh advfirewall firewall delete rule name="{FirewallRule}" >nul 2>&1
-        netsh advfirewall firewall add rule name="{FirewallRule}" dir=in action=allow protocol=TCP localport={port} remoteip=localsubnet profile=any
-        sc.exe start {ServiceName}
-        """);
+    // What the other PCs open: \\MAINPC\Cheque Company Files\C-Range.chq
+    public static string NetworkPath(CompanyInfo c) => $@"\\{Environment.MachineName}\{ShareName(c.Folder)}\{Path.GetFileName(c.File)}";
 
-    public static bool Stop() => RunAsAdmin($"""
-        @echo off
-        sc.exe stop {ServiceName} >nul 2>&1
-        timeout /t 2 /nobreak >nul
-        sc.exe delete {ServiceName} >nul 2>&1
-        netsh advfirewall firewall delete rule name="{FirewallRule}" >nul 2>&1
-        """);
+    private static IEnumerable<string> SharedFolders()
+        => SharedCompanies.List(AppPaths.DataDir).Select(c => c.Folder).Distinct(StringComparer.OrdinalIgnoreCase);
+
+    // The .nd file next to each shared company file (also written by the server every time it starts)
+    public static void WriteNdFiles()
+    {
+        var info = ReadInfo();
+        if (info == null || info.Pin.Length == 0) return;
+        foreach (var c in SharedCompanies.List(AppPaths.DataDir))
+            NdFile.Write(c, new NdInfo(info.Machine, info.Addresses, info.Port, info.Pin, c.Id));
+    }
+
+    // Installs and starts the server (it starts with Windows and restarts by itself if it stops), opens its port for
+    // this office network only, and shares the company folders. False if the person did not allow it.
+    public static bool Start(int port = RemoteProtocol.DefaultPort)
+    {
+        var script = new StringBuilder($"""
+            @echo off
+            sc.exe stop {ServiceName} >nul 2>&1
+            sc.exe delete {ServiceName} >nul 2>&1
+            timeout /t 2 /nobreak >nul
+            sc.exe create {ServiceName} binPath= "\"{ExePath}\"" start= delayed-auto DisplayName= "Cheque System Server"
+            sc.exe description {ServiceName} "Shares the Cheque System company files with the other office PCs."
+            sc.exe failure {ServiceName} reset= 86400 actions= restart/10000/restart/10000/restart/60000
+            netsh advfirewall firewall delete rule name="{FirewallRule}" >nul 2>&1
+            netsh advfirewall firewall add rule name="{FirewallRule}" dir=in action=allow protocol=TCP localport={port} remoteip=localsubnet profile=any
+            netsh advfirewall firewall set rule group="@FirewallAPI.dll,-28502" new enable=Yes >nul 2>&1
+
+            """);
+        foreach (var folder in SharedFolders()) script.Append(ShareCommands(folder));
+        script.AppendLine($"sc.exe start {ServiceName}");
+        return RunAsAdmin(script.ToString());
+    }
+
+    // Sharing is already on: share one more company's folder (the server picks the company up by itself)
+    public static bool ShareFolder(string folder) => RunAsAdmin("@echo off\r\n" + ShareCommands(folder));
+
+    public static bool Stop()
+    {
+        var script = new StringBuilder($"""
+            @echo off
+            sc.exe stop {ServiceName} >nul 2>&1
+            timeout /t 2 /nobreak >nul
+            sc.exe delete {ServiceName} >nul 2>&1
+            netsh advfirewall firewall delete rule name="{FirewallRule}" >nul 2>&1
+
+            """);
+        foreach (var folder in SharedFolders()) script.AppendLine($"net share \"{ShareName(folder)}\" /delete /y >nul 2>&1");
+        return RunAsAdmin(script.ToString());
+    }
+
+    // Read-only on the network: other PCs can find the file and its .nd file; they never write to the folder
+    private static string ShareCommands(string folder) => $"""
+        net share "{ShareName(folder)}" /delete /y >nul 2>&1
+        net share "{ShareName(folder)}"="{folder.TrimEnd('\\')}" /GRANT:Everyone,READ /REMARK:"Cheque System company files"
+        icacls "{folder.TrimEnd('\\')}" /grant *S-1-1-0:(OI)(CI)RX >nul 2>&1
+
+        """;
 
     private static bool RunAsAdmin(string script)
     {
         var file = Path.Combine(Path.GetTempPath(), $"cheque-server-{Guid.NewGuid():N}.cmd");
-        File.WriteAllText(file, script);
+        File.WriteAllText(file, script.Replace("\r\n", "\n").Replace("\n", "\r\n"));
         try
         {
             using var p = Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{file}\"")

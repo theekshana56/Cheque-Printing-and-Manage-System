@@ -108,7 +108,7 @@ public partial class UpdateWindow : Window
             if (Session.MasterKey != null)
             {
                 Say("Making a backup of your data\u2026");
-                var backupDir = Path.Combine(AppPaths.CompanyDir, "backups");
+                var backupDir = AppPaths.BackupFolder;
                 Directory.CreateDirectory(backupDir);
                 backup = Path.Combine(backupDir, $"before-update-{offer.Version}-{DateTime.Now:yyyyMMdd-HHmmss}.cqb");
                 await Task.Run(() => new BackupService(AppPaths.DbFile, AppPaths.KeyFile, Session.KeyHex, Session.UserName).CreateBackup(backup));

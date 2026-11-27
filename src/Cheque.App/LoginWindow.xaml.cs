@@ -63,17 +63,12 @@ public partial class LoginWindow : Window
     private void OfferServerFix()
     {
         var answer = MessageBox.Show(this,
-            $"Could not reach the Cheque System Server on {ServerConnection.ServerName}.\n\n" +
-            "Check that the main PC is switched on and on the same network.\n\n" +
-            "Yes: change the server address or pairing code\nNo: try again\nCancel: stay here",
-            "Cheque System", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
-        if (answer == MessageBoxResult.Cancel) return;
+            $"Could not reach the main PC ({ServerConnection.ServerName}).\n\n" +
+            "Check that it is switched on and on the same network.\n\nTry again?",
+            "Cheque System", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.OK) return;
 
-        if (answer == MessageBoxResult.Yes)
-        {
-            if (new ConnectServerWindow { Owner = this }.ShowDialog() != true) return;
-            ServerConnection.Init();
-        }
+        try { CompanyOpener.Open(AppPaths.Company!.File); } catch { /* the sign-in screen says so again */ }
         ReopenRequested = true;
         DialogResult = false;
     }

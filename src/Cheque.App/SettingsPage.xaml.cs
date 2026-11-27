@@ -79,12 +79,12 @@ public partial class SettingsPage : UserControl
     {
         if (ServerConnection.IsOn)
         {
-            ServerText.Text = $"This company's data is on the main PC ({ServerConnection.ServerName}). Nothing of it is kept on this PC.";
-            ServerButton.Content = "Disconnect this PC";
+            ServerText.Text = $"This company file is on the main PC ({ServerConnection.ServerName}). Nothing of it is kept on this PC.";
+            ServerButton.Visibility = Visibility.Collapsed;
         }
         else
         {
-            ServerText.Text = "Let the other office PCs work on the companies kept on this PC, like QuickBooks multi-user. This PC becomes the main PC.";
+            ServerText.Text = "Let the other office PCs open this company file over the network, like QuickBooks multi-user. This PC becomes the main PC.";
             ServerButton.Content = "Share this database…";
         }
     }
@@ -158,7 +158,6 @@ public partial class SettingsPage : UserControl
                 var s = new SettingsService(AppDb.Open, Session.UserName);
                 s.SaveFlagOptions(options);
                 s.SaveCompanyName(company);
-                if (!AppPaths.CompanyOnServer) CompanyStore.SetName(AppPaths.CompanyDir, company);   // "Open a company" shows it
             });
             Show("Saved.", false);
         }

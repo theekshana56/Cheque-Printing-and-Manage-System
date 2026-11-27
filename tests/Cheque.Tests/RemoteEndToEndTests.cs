@@ -28,13 +28,14 @@ public sealed class LiveServer : IAsyncLifetime
     public async Task InitializeAsync()
     {
         Paths = new ServerPaths(Directory.CreateTempSubdirectory("cheque-server-").FullName);
-        Company = CompanyStore.Create(Paths.DataDir, "Test Company");
+        var files = Directory.CreateTempSubdirectory("cheque-company-files-").FullName;
+        Company = SharedCompanies.Register(Paths.DataDir, Path.Combine(files, "Test Company.chq"));
         KeyVault.Create(Company.KeyFile, AdminPassword);
         Master = KeyVault.UnlockWithPassword(Company.KeyFile, "admin", AdminPassword)!;
         DatabaseSetup.Initialize(Company.DbFile, Convert.ToHexString(Master), "Test Company");
 
         // A second company with its own Admin and password (like a second QuickBooks company file)
-        Second = CompanyStore.Create(Paths.DataDir, "Second Company");
+        Second = SharedCompanies.Register(Paths.DataDir, Path.Combine(files, "Second Company.chq"));
         KeyVault.Create(Second.KeyFile, SecondPassword);
         var m2 = KeyVault.UnlockWithPassword(Second.KeyFile, "admin", SecondPassword)!;
         DatabaseSetup.Initialize(Second.DbFile, Convert.ToHexString(m2), "Second Company");

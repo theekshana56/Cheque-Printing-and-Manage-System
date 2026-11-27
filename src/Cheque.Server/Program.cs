@@ -8,15 +8,12 @@ using Cheque.Server;
 var paths = ServerPaths.Default();
 ServerLog.Init(paths);
 
-// Data from versions with one company per PC moves into the Companies folder (once)
-try { Cheque.Data.CompanyStore.MigrateLegacy(paths.DataDir); }
-catch (Exception ex) { ServerLog.Write("Could not move the company data into the Companies folder yet: " + ex.Message); }
+// Data from older versions becomes company files (once)
+try { Cheque.Data.CompanyFiles.MigrateOldLayouts(paths.DataDir); }
+catch (Exception ex) { ServerLog.Write("Could not turn the older data into company files yet: " + ex.Message); }
 
 if (!paths.IsSetUp)
-{
-    ServerLog.Write("There is no company on this PC yet. Create one in the program first, then start the server.");
-    return 1;
-}
+    ServerLog.Write("No company is shared yet. In the program, open a company and use Settings > Share this database.");
 
 var port = RemoteProtocol.DefaultPort;
 if (File.Exists(paths.PortFile) && int.TryParse(File.ReadAllText(paths.PortFile).Trim(), out var p) && p is > 1024 and < 65536)
@@ -28,7 +25,13 @@ var code = PairingCode.From(certificate.RawData);
 var app = ServerHost.Build(paths, port, certificate, args: args, asWindowsService: true);
 
 // The program on this PC shows these to the Admin (Settings > Share this database)
-File.WriteAllText(paths.InfoFile, JsonSerializer.Serialize(new { port, pairingCode = code, machine = Environment.MachineName }));
+var pin = ServerLink.PinOf(certificate.RawData);
+var addresses = ServerCertificate.LocalAddresses().Select(a => a.ToString()).ToList();
+File.WriteAllText(paths.InfoFile, JsonSerializer.Serialize(new { port, pairingCode = code, machine = Environment.MachineName, pin, addresses }));
+
+// Next to each shared company file: the .nd file that tells other PCs where this server is (like QuickBooks)
+foreach (var company in paths.Companies())
+    Cheque.Data.NdFile.Write(company, new Cheque.Data.NdInfo(Environment.MachineName, addresses, port, pin, company.Id));
 
 ServerLog.Write($"Cheque System Server started on {Environment.MachineName}, port {port}. Pairing code: {code}");
 app.Run();

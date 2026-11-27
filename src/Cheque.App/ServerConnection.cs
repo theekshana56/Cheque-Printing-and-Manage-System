@@ -8,8 +8,8 @@ using Cheque.Security;
 
 namespace Cheque.App;
 
-// This PC's link to the shared Cheque System Server, when it is connected to one (like QuickBooks' .ND file).
-// Not connected: the program works on this PC's own data, exactly as before.
+// The link to the main PC's Cheque System Server, while a company file kept there is open.
+// It is found from the .nd file next to the company file (like QuickBooks). A company on this PC needs none.
 public static class ServerConnection
 {
     private static Timer? _keepAlive;
@@ -23,17 +23,31 @@ public static class ServerConnection
     public static bool IsOn => Client != null && AppPaths.CompanyOnServer;
     public static string ServerName => Client?.Link.Machine ?? "";
 
-    // Also called again after the PC was connected to another server (or the code was typed again)
-    public static void Init()
+    // Connects to the server named in a company's .nd file: by the PC's name first, then by its addresses.
+    // Only the server whose certificate matches the .nd file is accepted.
+    public static void Connect(NdInfo nd)
     {
-        _keepAlive?.Dispose();
-        _keepAlive = null;
-        Client?.Dispose();
-        Client = null;
-
-        var link = ServerLink.Load(AppPaths.ServerLinkFile);
-        if (link == null) return;
-        Client = new ServerClient(link);
+        Disconnect();
+        Exception? last = null;
+        foreach (var host in new[] { nd.Machine }.Concat(nd.Addresses ?? new()).Where(h => !string.IsNullOrWhiteSpace(h)).Distinct())
+        {
+            var client = new ServerClient(new ServerLink(host, nd.Port, nd.Pin, nd.Machine));
+            try
+            {
+                client.Hello();
+                Client = client;
+                break;
+            }
+            catch (Exception ex)
+            {
+                last = ex;
+                client.Dispose();
+            }
+        }
+        if (Client == null)
+            throw new ServerUnavailableException(
+                $"Could not reach the main PC ({nd.Machine}). Check that it is switched on, on the same network, " +
+                "and that the company is still shared there.", last);
 
         // Tells the server every minute that this PC is still here, so a signed-in person is not signed out
         _keepAlive = new Timer(_ =>
@@ -42,6 +56,15 @@ public static class ServerConnection
             if (c?.Ticket == null) return;
             try { c.Ping(); } catch { /* the next real request shows the problem */ }
         }, null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+    }
+
+    public static void Disconnect()
+    {
+        _keepAlive?.Dispose();
+        _keepAlive = null;
+        try { Client?.Logout(); } catch { }
+        Client?.Dispose();
+        Client = null;
     }
 
     // Before signing in: this PC and the server must run the same version (the same database changes)

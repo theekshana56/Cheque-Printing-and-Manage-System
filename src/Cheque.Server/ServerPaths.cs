@@ -15,9 +15,9 @@ public sealed class ServerPaths
     public string PortFile => Path.Combine(DataDir, "server-port.txt");      // optional: another port than 48620
     public string LogFile => Path.Combine(DataDir, "logs", "server.log");
 
-    // Every company kept on this PC is shared (like QuickBooks Database Server Manager's scanned folders)
-    public List<Cheque.Data.CompanyInfo> Companies() => Cheque.Data.CompanyStore.List(DataDir);
-    public Cheque.Data.CompanyInfo? Company(string? id) => Cheque.Data.CompanyStore.Find(DataDir, id);
+    // The company files the Admin shared from this PC (like QuickBooks Database Server Manager's scanned folders)
+    public List<Cheque.Data.CompanyInfo> Companies() => Cheque.Data.SharedCompanies.List(DataDir);
+    public Cheque.Data.CompanyInfo? Company(string? id) => Cheque.Data.SharedCompanies.Find(DataDir, id);
 
     public bool IsSetUp => Companies().Count > 0;
 }

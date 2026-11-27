@@ -42,25 +42,25 @@ public static class KeyFileRescue
         var answer = MessageBox.Show(
             "The key file (cheque.keys) is missing, so your data cannot be opened.\n\n" +
             "Your data has NOT been deleted.\n\n" +
-            "• If the file was moved or renamed, put it back in:\n   " + AppPaths.CompanyDir + "\n" +
+            "• If the file was moved or renamed, put it back next to the company file:\n   " + AppPaths.KeyFile + "\n" +
             "• Otherwise restore your latest backup (it contains the key file).\n\n" +
             "Choose a backup file now?",
             Title, MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return false;
 
-        var backups = Path.Combine(AppPaths.CompanyDir, "backups");
+        var backups = AppPaths.BackupFolder;
         var dialog = new OpenFileDialog
         {
             Title = "Choose a Cheque System backup",
             Filter = "Cheque System backup (*.cqb)|*.cqb",
-            InitialDirectory = Directory.Exists(backups) ? backups : AppPaths.CompanyDir
+            InitialDirectory = Directory.Exists(backups) ? backups : AppPaths.Company!.Folder
         };
         if (dialog.ShowDialog() != true) return false;
 
         try
         {
             var info = BackupService.Inspect(dialog.FileName);
-            var aside = BackupService.Restore(dialog.FileName, AppPaths.CompanyDir);   // the current files are kept, renamed
+            var aside = BackupService.Restore(dialog.FileName, AppPaths.DbFile, AppPaths.KeyFile);   // the current files are kept, renamed
             RestoreNote.Write($"Restored \"{Path.GetFileName(dialog.FileName)}\" made {info.CreatedText} ({info.LogEntries} log entries) " +
                               $"because the key file was missing. Earlier files kept as: {string.Join(", ", aside.Select(Path.GetFileName))}.");
             MessageBox.Show($"The backup made {info.CreatedText} was restored.\n\n" +

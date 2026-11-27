@@ -8,135 +8,192 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Cheque.Data;
+using Microsoft.Win32;
 
 namespace Cheque.App;
 
-// One line in "Open a company"
-public sealed class CompanyChoice
-{
-    public required string Id { get; init; }
-    public required string Name { get; init; }
-    public required bool OnServer { get; init; }
-    public string Where { get; init; } = "";
-    public DateTime LastOpened { get; init; }
-}
-
-// The companies opened on this PC, newest first (so the last one opens by itself, like QuickBooks)
+// The company files opened on this PC, newest first (the last one opens by itself, like QuickBooks)
 public static class RecentCompanies
 {
-    public record Entry(string Id, string Name, bool OnServer, DateTime At);
+    public record Entry(string File, string Name, DateTime At);
 
-    private static string File_ => Path.Combine(AppPaths.DataDir, "recent-companies.json");
+    private static string ListFile => Path.Combine(AppPaths.DataDir, "recent-company-files.json");
 
     public static List<Entry> Load()
     {
         try
         {
-            return File.Exists(File_)
-                ? JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(File_)) ?? new List<Entry>()
+            return File.Exists(ListFile)
+                ? (JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(ListFile)) ?? new()).OrderByDescending(e => e.At).ToList()
                 : new List<Entry>();
         }
         catch { return new List<Entry>(); }
     }
 
-    public static Entry? Last() => Load().OrderByDescending(e => e.At).FirstOrDefault();
+    public static Entry? Last() => Load().FirstOrDefault();
 
-    public static void Touch(string id, string name, bool onServer)
+    public static void Touch(string file)
     {
         try
         {
-            var list = Load().Where(e => !(e.Id == id && e.OnServer == onServer)).ToList();
-            list.Add(new Entry(id, name, onServer, DateTime.UtcNow));
-            File.WriteAllText(File_, JsonSerializer.Serialize(list.OrderByDescending(e => e.At).Take(20).ToList()));
+            var list = Load().Where(e => !string.Equals(e.File, file, StringComparison.OrdinalIgnoreCase)).ToList();
+            list.Insert(0, new Entry(file, Path.GetFileNameWithoutExtension(file), DateTime.UtcNow));
+            Save(list);
         }
         catch { /* only a convenience */ }
     }
+
+    public static void Forget(string file)
+        => Save(Load().Where(e => !string.Equals(e.File, file, StringComparison.OrdinalIgnoreCase)).ToList());
+
+    private static void Save(List<Entry> list)
+    {
+        try { File.WriteAllText(ListFile, JsonSerializer.Serialize(list.Take(12).ToList())); } catch { }
+    }
 }
 
-// Like QuickBooks' "No Company Open": choose a company on this PC or on the main PC, or create a new one
+// Opens a company file: on this PC, or on the main PC through the .nd file next to it (like QuickBooks)
+public static class CompanyOpener
+{
+    public static void Open(string path)
+    {
+        var full = Path.GetFullPath(CompanyFiles.WithExtension(path.Trim().Trim('"')));
+
+        if (CompanyFiles.IsNetworkPath(full))
+        {
+            // On another PC: never opened directly over the network, always through that PC's server
+            var nd = NdFile.Read(full + ".nd")
+                ?? throw new InvalidOperationException(
+                    "This company file is on another PC but is not shared there. On that PC, sign in to the company as Admin " +
+                    "and use Settings › Share this database.");
+            ServerConnection.Connect(nd);
+            AppPaths.OpenOnServer(nd.Company, Path.GetFileNameWithoutExtension(full), full);
+        }
+        else
+        {
+            var company = CompanyFiles.FromFile(full);
+            if (!CompanyFiles.Exists(company))
+                throw new FileNotFoundException("The company file was not found:\n" + full);
+            ServerConnection.Disconnect();
+            AppPaths.OpenLocal(company);
+        }
+        RecentCompanies.Touch(full);
+    }
+}
+
+// Like QuickBooks' "No Company Open": open a company file, create a new one, or pick a recent one
 public partial class OpenCompanyWindow : Window
 {
-    public CompanyChoice? Chosen { get; private set; }
-    public bool CreateNew { get; private set; }
+    // Set when "Create a new company" chose where to save it; the setup runs next
+    public string? NewCompanyFile { get; private set; }
 
-    public OpenCompanyWindow()
+    public OpenCompanyWindow(string? problem = null)
     {
         InitializeComponent();
-        Loaded += async (_, _) => await ReloadAsync();
+        if (problem != null) ShowError(problem);
+        LoadRecent();
     }
 
-    private async Task ReloadAsync()
+    private void LoadRecent()
     {
-        ServerText.Visibility = Visibility.Collapsed;
         var recent = RecentCompanies.Load();
-        DateTime Opened(string id, bool onServer)
-            => recent.FirstOrDefault(r => r.Id == id && r.OnServer == onServer)?.At ?? DateTime.MinValue;
+        RecentList.ItemsSource = recent;
+        RecentList.SelectedItem = recent.FirstOrDefault();
+        RecentPanel.Visibility = recent.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
 
-        var choices = CompanyStore.List(AppPaths.DataDir)
-            .Select(c => new CompanyChoice { Id = c.Id, Name = c.Name, OnServer = false, Where = "On this PC", LastOpened = Opened(c.Id, false) })
-            .ToList();
+    private void ShowError(string text)
+    {
+        ErrorText.Text = "⚠  " + text;
+        ErrorText.Visibility = Visibility.Visible;
+    }
 
-        if (ServerConnection.HasServer)
+    private async Task<bool> TryOpenAsync(string file)
+    {
+        ErrorText.Visibility = Visibility.Collapsed;
+        Mouse.OverrideCursor = Cursors.Wait;
+        IsEnabled = false;
+        try
         {
-            Mouse.OverrideCursor = Cursors.Wait;
-            try
-            {
-                var onServer = await Task.Run(() => ServerConnection.Client!.Companies());
-                choices.AddRange(onServer.Select(c => new CompanyChoice
-                {
-                    Id = c.Id, Name = c.Name, OnServer = true,
-                    Where = $"On the main PC ({ServerConnection.ServerName})", LastOpened = Opened(c.Id, true)
-                }));
-            }
-            catch (Exception)
-            {
-                ServerText.Text = $"⚠  Could not reach the main PC ({ServerConnection.ServerName}), so its companies are not listed. " +
-                                  "Check that it is switched on, then click the link below to try again or change the server.";
-                ServerText.Visibility = Visibility.Visible;
-            }
-            finally { Mouse.OverrideCursor = null; }
-            ConnectButton.Content = $"Change or check the company server ({ServerConnection.ServerName})…";
+            await Task.Run(() => CompanyOpener.Open(file));
+            DialogResult = true;
+            return true;
         }
-
-        var ordered = choices.OrderByDescending(c => c.LastOpened).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        CompanyList.ItemsSource = ordered;
-        CompanyList.SelectedItem = ordered.FirstOrDefault();
-        EmptyText.Visibility = ordered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        CompanyList.Focus();
+        catch (Exception ex)
+        {
+            ShowError(ex.Message);
+            return false;
+        }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+            IsEnabled = true;
+        }
     }
 
-    private void List_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        => OpenButton.IsEnabled = CompanyList.SelectedItem is CompanyChoice;
-
-    private void List_DoubleClick(object sender, MouseButtonEventArgs e)
+    private async void Browse_Click(object sender, RoutedEventArgs e)
     {
-        if (CompanyList.SelectedItem is CompanyChoice) Open_Click(sender, e);
-    }
-
-    private void Open_Click(object sender, RoutedEventArgs e)
-    {
-        if (CompanyList.SelectedItem is not CompanyChoice c) return;
-        Chosen = c;
-        DialogResult = true;
+        var last = RecentCompanies.Last()?.File;
+        var dialog = new OpenFileDialog
+        {
+            Title = "Open a company",
+            Filter = "Cheque System company (*.chq)|*.chq",
+            InitialDirectory = last != null && Directory.Exists(Path.GetDirectoryName(last)) ? Path.GetDirectoryName(last)
+                             : Directory.Exists(CompanyFiles.DefaultFolder) ? CompanyFiles.DefaultFolder : null
+        };
+        if (dialog.ShowDialog(this) == true) await TryOpenAsync(dialog.FileName);
     }
 
     private void Create_Click(object sender, RoutedEventArgs e)
     {
-        if (ServerConnection.HasServer && CompanyStore.List(AppPaths.DataDir).Count == 0)
+        ErrorText.Visibility = Visibility.Collapsed;
+        try { Directory.CreateDirectory(CompanyFiles.DefaultFolder); } catch { }
+        var dialog = new SaveFileDialog
         {
-            var answer = MessageBox.Show(this,
-                "This PC uses the companies on the main PC. A new company made here is kept on this PC only.\n\n" +
-                "To share a new company with the office, create it on the main PC instead.\n\nCreate it on this PC anyway?",
-                "Create a new company", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (answer != MessageBoxResult.Yes) return;
+            Title = "Where should the new company be kept?",
+            Filter = "Cheque System company (*.chq)|*.chq",
+            FileName = "New company",
+            InitialDirectory = CompanyFiles.DefaultFolder,
+            OverwritePrompt = false,
+            CheckFileExists = false,       // a new company: the file does not exist yet
+            CreatePrompt = false,
+            AddExtension = true,
+            DefaultExt = CompanyFiles.Extension
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        var file = CompanyFiles.WithExtension(dialog.FileName);
+        if (CompanyFiles.IsNetworkPath(file))
+        {
+            ShowError("Create the company on this PC (not on a network folder). To let other PCs use it, share it afterwards from Settings › Share this database.");
+            return;
         }
-        CreateNew = true;
+        if (CompanyFiles.Exists(CompanyFiles.FromFile(file)))
+        {
+            ShowError("A company file with that name is already there. Choose another name, or open it with “Open company…”.");
+            return;
+        }
+        NewCompanyFile = file;
         DialogResult = true;
     }
 
-    private async void Connect_Click(object sender, RoutedEventArgs e)
+    private void Recent_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        => OpenButton.IsEnabled = RemoveButton.IsEnabled = RecentList.SelectedItem is RecentCompanies.Entry;
+
+    private async void Recent_DoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (new ConnectServerWindow { Owner = this }.ShowDialog() == true) ServerConnection.Init();
-        await ReloadAsync();
+        if (RecentList.SelectedItem is RecentCompanies.Entry entry) await TryOpenAsync(entry.File);
+    }
+
+    private async void Open_Click(object sender, RoutedEventArgs e)
+    {
+        if (RecentList.SelectedItem is RecentCompanies.Entry entry) await TryOpenAsync(entry.File);
+    }
+
+    private void Remove_Click(object sender, RoutedEventArgs e)
+    {
+        if (RecentList.SelectedItem is not RecentCompanies.Entry entry) return;
+        RecentCompanies.Forget(entry.File);       // only the list: the company file itself is not touched
+        LoadRecent();
     }
 }

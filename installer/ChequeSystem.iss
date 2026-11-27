@@ -21,6 +21,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayIcon={app}\{#AppExe}
 SetupIconFile=..\src\Cheque.App\Assets\app.ico
+; Company files (.chq) open the program when double-clicked
+ChangesAssociations=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"
@@ -31,6 +33,13 @@ Name: "{commonappdata}\ChequeSystem"; Permissions: users-modify
 
 [Files]
 Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Registry]
+; Double-clicking a company file (C-Range.chq) opens it in the Cheque System, like a QuickBooks .QBW file
+Root: HKA; Subkey: "Software\Classes\.chq"; ValueType: string; ValueName: ""; ValueData: "ChequeSystem.Company"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\ChequeSystem.Company"; ValueType: string; ValueName: ""; ValueData: "Cheque System company"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\ChequeSystem.Company\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExe},0"
+Root: HKA; Subkey: "Software\Classes\ChequeSystem.Company\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"

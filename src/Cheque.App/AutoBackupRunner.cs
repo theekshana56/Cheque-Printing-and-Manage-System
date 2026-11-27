@@ -9,7 +9,7 @@ namespace Cheque.App;
 public static class AutoBackupRunner
 {
     // Where automatic backups go unless the Admin chooses another folder
-    public static string DefaultFolder => Path.Combine(AppPaths.CompanyDir, "backups");     // each company its own
+    public static string DefaultFolder => AppPaths.BackupFolder;     // next to the company file ("C-Range backups")
 
     public static AutoBackupService Service() => new(AppDb.Open, Session.UserName, DefaultFolder);
 

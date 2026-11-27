@@ -215,8 +215,8 @@ public partial class BackupPage : UserControl
         try
         {
             var path = dialog.FileName;
-            var companyDir = AppPaths.CompanyDir;
-            var aside = await Task.Run(() => BackupService.Restore(path, companyDir));
+            var (dbFile, keyFile) = (AppPaths.DbFile, AppPaths.KeyFile);
+            var aside = await Task.Run(() => BackupService.Restore(path, dbFile, keyFile));
             RestoreNote.Write($"Restored \"{Path.GetFileName(path)}\" made {info.CreatedText} ({info.LogEntries} log entries) " +
                               $"by {Session.UserName}. Earlier files kept as: {string.Join(", ", aside.Select(Path.GetFileName))}.");
 

@@ -110,9 +110,14 @@ public class BackupService
     /// The app must be closed afterwards and started again. Returns the renamed files.
     /// </summary>
     public static string[] Restore(string zipPath, string dataDir)
+        => Restore(zipPath, Path.Combine(dataDir, DbName), Path.Combine(dataDir, KeyName));
+
+    // Puts the backup back as this company file (dbFile) and its users file (keyFile)
+    public static string[] Restore(string zipPath, string dbFile, string keyFile)
     {
         Inspect(zipPath);
-        Directory.CreateDirectory(dataDir);
+        Directory.CreateDirectory(Path.GetDirectoryName(dbFile)!);
+        var targets = new Dictionary<string, string> { [DbName] = dbFile, [KeyName] = keyFile };
 
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
         var temp = Directory.CreateTempSubdirectory("cheque-restore-").FullName;
@@ -127,7 +132,7 @@ public class BackupService
             var setAside = new List<string>();
             foreach (var name in new[] { DbName, KeyName })
             {
-                var target = Path.Combine(dataDir, name);
+                var target = targets[name];
                 if (File.Exists(target))
                 {
                     var moved = $"{target}.before-restore-{stamp}";
@@ -136,7 +141,7 @@ public class BackupService
                 }
                 // The old database's -wal/-shm files must never be left next to the restored database:
                 // SQLite would apply them to it and damage it. They go aside with the old database.
-                if (name == DbName)
+                if (target == dbFile)
                 {
                     foreach (var extra in DbConnectionFactory.CompanionFiles(target))
                         if (File.Exists(extra))

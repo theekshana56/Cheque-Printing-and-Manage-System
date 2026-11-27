@@ -61,47 +61,61 @@ public partial class App : Application
             args.SetObserved();
         };
 
-        // Data from versions with one company per PC moves into its own company folder (once)
-        try { CompanyStore.MigrateLegacy(AppPaths.DataDir); }
-        catch (Exception ex)
+        // Data from older versions becomes company files (once)
+        var moveProblems = new List<string>();
+        try
         {
-            LogError("moving the company data", ex);
-            MessageBox.Show("The program could not prepare your data: " + ex.Message +
-                            "\n\nClose every other copy of the Cheque System on this PC and open it again. Your data is safe.",
-                            "Cheque System", MessageBoxButton.OK, MessageBoxImage.Warning);
-            Shutdown();
-            return;
+            foreach (var file in CompanyFiles.MigrateOldLayouts(AppPaths.DataDir, moveProblems)) RecentCompanies.Touch(file);
         }
-        ServerConnection.Init();            // the main PC's server, when this PC uses companies kept there
+        catch (Exception ex) { moveProblems.Add(ex.Message); }
+        if (moveProblems.Count > 0)
+        {
+            // The program still opens; a company that could not be moved stays where it was, untouched
+            LogError("turning the data into company files", new IOException(string.Join(Environment.NewLine, moveProblems)));
+            MessageBox.Show("Some companies could not be turned into company files yet. Their data is safe and unchanged.\n\n" +
+                            string.Join("\n\n", moveProblems) +
+                            "\n\nClose every other copy of the Cheque System (and stop sharing on this PC, if it is on), then open the program again.",
+                            "Cheque System", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
 
-        // Like QuickBooks: the company used last opens by itself; otherwise "Open a company"
-        var choose = !OpenLastCompany();
+        // A company file double-clicked in File Explorer opens directly; otherwise the one used last (like QuickBooks)
+        string? problem = null;
+        var choose = true;
+        var fileArg = e.Args.FirstOrDefault(a => a.EndsWith(CompanyFiles.Extension, StringComparison.OrdinalIgnoreCase));
+        var startWith = fileArg ?? RecentCompanies.Last()?.File;
+        if (startWith != null)
+        {
+            try
+            {
+                CompanyOpener.Open(startWith);
+                choose = false;
+            }
+            catch (Exception ex) { problem = ex.Message; }
+        }
+
         while (true)
         {
             var signedIn = false;
             if (choose)
             {
                 AppPaths.CloseCompany();
-                var picker = new OpenCompanyWindow();
+                var picker = new OpenCompanyWindow(problem);
+                problem = null;
                 if (picker.ShowDialog() != true) break;
 
-                if (picker.CreateNew)
+                if (picker.NewCompanyFile is { } newFile)
                 {
-                    // A new company: its own folder, its own Admin and password
-                    var company = CompanyStore.Create(AppPaths.DataDir, "New company");
+                    // A new company file: its own Admin and password
+                    var company = CompanyFiles.FromFile(newFile);
+                    ServerConnection.Disconnect();
                     AppPaths.OpenLocal(company);
                     var setup = new FirstRunWindow();
+                    setup.CompanyBox.Text = company.Name;
                     signedIn = setup.ShowDialog() == true;
-                    CompanyStore.DeleteIfEmpty(company);        // cancelled: nothing left behind
-                    if (!signedIn) continue;                   // back to "Open a company"
-                    AppPaths.OpenLocal(CompanyStore.Find(AppPaths.DataDir, company.Id) ?? company);
+                    if (CompanyFiles.Exists(company)) RecentCompanies.Touch(company.File);
+                    if (!signedIn) continue;                   // cancelled (nothing left behind) or a backup was restored
                 }
-                else if (picker.Chosen is { } c)
-                {
-                    if (c.OnServer) AppPaths.OpenOnServer(c.Id, c.Name);
-                    else if (CompanyStore.Find(AppPaths.DataDir, c.Id) is { } local) AppPaths.OpenLocal(local);
-                    else continue;
-                }
+                // otherwise the window already opened the chosen company file
             }
             choose = false;
 
@@ -114,13 +128,12 @@ public partial class App : Application
                 if (login.ShowDialog() != true)
                 {
                     if (login.ChangeCompanyRequested) { choose = true; continue; }     // "Open another company"
-                    if (login.ReopenRequested) continue;                               // server address changed or "try again"
+                    if (login.ReopenRequested) continue;                               // "try again"
                     break;
                 }
             }
 
-            RememberCompanyName();
-            RecentCompanies.Touch(AppPaths.Company!.Id, AppPaths.CompanyName, AppPaths.CompanyOnServer);
+            RecentCompanies.Touch(AppPaths.Company!.File);
 
             var main = new MainWindow();
             MainWindow = main;
@@ -131,51 +144,8 @@ public partial class App : Application
             if (!main.SignedOut) break;     // window closed with the X: quit
         }
 
+        ServerConnection.Disconnect();
         Shutdown();
-    }
-
-    // The company used last on this PC, if it is still there. Also: the only company on a PC that has nothing else.
-    private static bool OpenLastCompany()
-    {
-        var last = RecentCompanies.Last();
-        if (last != null)
-        {
-            if (!last.OnServer && CompanyStore.Find(AppPaths.DataDir, last.Id) is { } local)
-            {
-                AppPaths.OpenLocal(local);
-                return true;
-            }
-            if (last.OnServer && ServerConnection.HasServer)
-            {
-                AppPaths.OpenOnServer(last.Id, last.Name);
-                return true;
-            }
-        }
-
-        var companies = CompanyStore.List(AppPaths.DataDir);
-        if (companies.Count == 1 && !ServerConnection.HasServer)
-        {
-            AppPaths.OpenLocal(companies[0]);
-            return true;
-        }
-        return false;
-    }
-
-    // "Open a company" shows the name from the company's own settings
-    private static void RememberCompanyName()
-    {
-        try
-        {
-            var name = new SettingsService(AppDb.Open, Session.UserName).CompanyName();
-            if (string.IsNullOrWhiteSpace(name) || name == AppPaths.CompanyName) return;
-            if (AppPaths.CompanyOnServer) AppPaths.OpenOnServer(AppPaths.Company!.Id, name);
-            else
-            {
-                CompanyStore.SetName(AppPaths.CompanyDir, name);
-                AppPaths.OpenLocal(CompanyStore.Find(AppPaths.DataDir, AppPaths.Company!.Id) ?? AppPaths.Company);
-            }
-        }
-        catch { /* the old name stays */ }
     }
 
     protected override void OnExit(ExitEventArgs e)

@@ -1,14 +1,14 @@
 ﻿<Window x:Class="Cheque.App.ShareDatabaseWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Share this database" Width="560" SizeToContent="Height"
+        Title="Share this company" Width="600" SizeToContent="Height"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         Style="{StaticResource AppWindow}">
     <Border Style="{StaticResource Card}" Margin="24">
         <StackPanel>
-            <TextBlock Text="Share this database with other PCs" Style="{StaticResource TitleStyle}"/>
+            <TextBlock Text="Share this company with other PCs" Style="{StaticResource TitleStyle}"/>
             <TextBlock Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"
-                       Text="This PC becomes the main PC. The other office PCs connect to it and work on the same cheques, payees and activity log. This PC must be switched on while others are working."/>
+                       Text="Like QuickBooks multi-user: this PC becomes the main PC. The other office PCs open this company file over the network and work on the same cheques, payees and activity log. This PC must be switched on while others are working."/>
 
             <TextBlock x:Name="StatusText" FontSize="14" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap"/>
 
@@ -16,14 +16,12 @@
                     Background="#F4F6F9" BorderBrush="#B0B8C4" BorderThickness="1" CornerRadius="6">
                 <StackPanel>
                     <TextBlock TextWrapping="Wrap" FontSize="13"
-                               Text="On each other PC, open the Cheque System, choose “Connect to the company server” and type:"/>
-                    <TextBlock Text="Server address" Style="{StaticResource LabelStyle}" Margin="0,12,0,2"/>
-                    <TextBox x:Name="AddressText" IsReadOnly="True" FontSize="16" FontWeight="SemiBold" BorderThickness="0" Background="Transparent"/>
-                    <TextBlock Text="Pairing code" Style="{StaticResource LabelStyle}" Margin="0,10,0,2"/>
-                    <TextBox x:Name="CodeText" IsReadOnly="True" FontSize="22" FontWeight="Bold" FontFamily="Consolas"
-                             BorderThickness="0" Background="Transparent"/>
+                               Text="On each other PC: open the Cheque System, click “Open company…” and open this file (or double-click it in File Explorer):"/>
+                    <TextBox x:Name="PathText" IsReadOnly="True" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,0"
+                             BorderThickness="0" Background="Transparent" TextWrapping="Wrap"/>
+                    <Button Content="Copy" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,4,0,0" Click="Copy_Click"/>
                     <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,8,0,0"
-                               Text="Only PCs on this office network can connect, and each one still needs a user name and password. Keep the pairing code within the office."/>
+                               Text="Only PCs on this office network can connect, and each person still needs their user name and password for this company. The folder is shared read-only: the data itself only changes through the Cheque System."/>
                 </StackPanel>
             </Border>
 

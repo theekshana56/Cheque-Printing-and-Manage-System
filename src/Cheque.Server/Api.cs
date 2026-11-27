@@ -212,13 +212,6 @@ public sealed class Api
                 audit.Write(user, "LOGIN_FAILED", "Wrong password at " + f.At + " (UTC)");
             audit.Write(user, "LOGIN", $"from {Pc(ctx)} ({ip})");
 
-            // The name shown in "Open a company" follows the company name in its settings
-            try
-            {
-                var name = conn.ExecuteScalar<string?>("SELECT name FROM company LIMIT 1");
-                if (!string.IsNullOrWhiteSpace(name) && name != company.Name) CompanyStore.SetName(company.Folder, name);
-            }
-            catch { /* the old name stays */ }
         }
 
         var ticket = _tickets.Issue(company, user, account.Role, account.DisplayName, master, ip, Pc(ctx), account.MustChange);
