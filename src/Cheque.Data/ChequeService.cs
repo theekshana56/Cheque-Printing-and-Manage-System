@@ -50,6 +50,39 @@ public class ChequeService
             new { status, like, limit }).ToList();
     }
 
+    // Find (like QuickBooks): payee, number, date range, amount range, status and account. Newest date first.
+    public List<ChequeRow> Find(ChequeQuery q)
+    {
+        static string? Like(string? s) => string.IsNullOrWhiteSpace(s) ? null : "%" + s.Trim() + "%";
+        static string? Day(DateTime? d) => d?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+        using var conn = _open();
+        return conn.Query<ChequeRow>(
+            SelectCheques + @"
+            WHERE (@payee IS NULL OR IFNULL(p.name, '') LIKE @payee)
+              AND (@number IS NULL OR printf('%06d', c.cheque_number) LIKE @number)
+              AND (@from IS NULL OR c.cheque_date >= @from)
+              AND (@to IS NULL OR c.cheque_date <= @to)
+              AND (@min IS NULL OR c.amount_cents >= @min)
+              AND (@max IS NULL OR c.amount_cents <= @max)
+              AND (@status IS NULL OR c.status = @status)
+              AND (@bank IS NULL OR a.id = @bank)
+            ORDER BY c.cheque_date DESC, c.id DESC
+            LIMIT @limit",
+            new
+            {
+                payee = Like(q.Payee),
+                number = Like(q.Number),
+                from = Day(q.From),
+                to = Day(q.To),
+                min = q.MinCents,
+                max = q.MaxCents,
+                status = string.IsNullOrEmpty(q.Status) ? null : q.Status,
+                bank = q.BankAccountId,
+                limit = q.Limit
+            }).ToList();
+    }
+
     public ChequeRow? Get(long id)
     {
         using var conn = _open();

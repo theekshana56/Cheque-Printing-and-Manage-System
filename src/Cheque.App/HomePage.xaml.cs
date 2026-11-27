@@ -99,7 +99,7 @@ public partial class HomePage : UserControl
     private async void Page_Loaded(object sender, RoutedEventArgs e)
     {
         var isAdmin = Session.Role == "admin";
-        DateText.Text = DateTime.Today.ToString("dddd, d MMMM yyyy", CultureInfo.InvariantCulture).ToUpperInvariant();
+        DateText.Text = DateTime.Today.ToString("dddd, d MMMM yyyy", CultureInfo.InvariantCulture);
         GreetingText.Text = $"{Greeting()}, {Session.DisplayName}";
 
         // The Accountant has three number tiles, the Admin four
@@ -152,7 +152,7 @@ public partial class HomePage : UserControl
                 HealthGlyph.Foreground = new SolidColorBrush(Color.FromRgb(0xB4, 0x23, 0x18));
             }
 
-            RecentList.ItemsSource = data.Recent.Take(6).ToList();
+            RecentList.ItemsSource = data.Recent.Take(2).ToList();
             EmptyRecent.Visibility = data.Recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception ex)

@@ -27,12 +27,28 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // One fixed size (no maximize). Only on a very small screen does it shrink to fit.
+        var area = SystemParameters.WorkArea;
+        Width = Math.Min(Width, area.Width);
+        Height = Math.Min(Height, area.Height);
         Title = $"{AppPaths.CompanyName}  ·  Cheque System" +
                 (ServerConnection.IsOn ? $"  ·  data on {ServerConnection.ServerName}" : "");
 
         var isAdmin = Session.Role == "admin";
         ShowMe();
         VersionText.Text = "Version " + UpdateService.CurrentVersion;
+
+        // Top bar: the open company, and where its data is
+        CompanyTopText.Text = AppPaths.CompanyName;
+        WhereTopText.Text = ServerConnection.IsOn ? $"Data on the main PC ({ServerConnection.ServerName})" : "On this PC";
+
+        // The account menu opens under the photo, lined up with its right edge (like other apps)
+        AccountPopup.CustomPopupPlacementCallback = (popupSize, targetSize, _) => new[]
+        {
+            new System.Windows.Controls.Primitives.CustomPopupPlacement(
+                new Point(targetSize.Width - popupSize.Width + 12, targetSize.Height - 4),
+                System.Windows.Controls.Primitives.PopupPrimaryAxis.Horizontal)
+        };
 
         // Pages only the Admin can use are not shown to the Accountant at all
         var adminOnly = isAdmin ? Visibility.Visible : Visibility.Collapsed;
@@ -138,7 +154,7 @@ public partial class MainWindow : Window
         };
     }
 
-    // ===== Me (bottom of the menu) =====
+    // ===== Me (the photo at the top right, and its menu) =====
 
     private ImageSource? _myPhoto;
     private string? _myTitle;
@@ -148,7 +164,11 @@ public partial class MainWindow : Window
         var role = Session.Role == "admin" ? "Admin" : "Accountant";
         MyNameText.Text = Session.DisplayName;
         MyRoleText.Text = string.IsNullOrWhiteSpace(_myTitle) ? role : $"{role}  \u00B7  {_myTitle}";
-        MyAvatarHost.Child = Avatar.Make(36, Session.DisplayName, Session.UserName, _myPhoto);
+        MyAvatarHost.Child = Avatar.Make(38, Session.DisplayName, Session.UserName, _myPhoto);
+        MenuAvatarHost.Child = Avatar.Make(72, Session.DisplayName, Session.UserName, _myPhoto);
+        TopNameText.Text = Session.DisplayName;
+        TopRoleText.Text = role;
+        MeButton.ToolTip = $"{Session.DisplayName} ({role})";
         UserText.Text = "Signed in as " + Session.DisplayName;
     }
 
@@ -168,6 +188,7 @@ public partial class MainWindow : Window
 
     private void MyProfile_Click(object sender, RoutedEventArgs e)
     {
+        AccountPopup.IsOpen = false;
         var me = Accounts.Find(Session.UserName);
         if (me == null) return;
         new ProfileWindow(me) { Owner = this }.ShowDialog();
@@ -175,8 +196,19 @@ public partial class MainWindow : Window
 
     // ===== Find =====
 
-    // Ctrl+F anywhere, or the Find box on Home
+    // Ctrl+F anywhere, or the Find button on Home: the Find window (payee, number, dates, amounts)
     public void OpenFind(string? text = null)
+    {
+        if (TourLayer.Visibility == Visibility.Visible || DialogOpen()) return;
+        if (text != null) { OpenQuickSearch(text); return; }
+        var win = new FindChequesWindow(this);
+        win.ShowDialog();
+        if (win.ChosenId is long id) GoTo("cheques", request: new FindRequest("open", id));
+        else if (win.QuickSearchRequested) OpenQuickSearch(null);
+    }
+
+    // Quick search: type anything (payees, cheques, planned payments, accounts)
+    public void OpenQuickSearch(string? text)
     {
         if (TourLayer.Visibility == Visibility.Visible || DialogOpen()) return;
         var win = new FindWindow(this, text);
@@ -242,7 +274,7 @@ public partial class MainWindow : Window
         var steps = new List<TourStep>
         {
             new("Welcome to Cheque System",
-                "This short tour shows you around. It takes about a minute. You can skip it now and take it again any time with \"Take the tour\" at the bottom of the menu.",
+                "This short tour shows you around. It takes about a minute. You can skip it now and take it again any time with \"Take the tour\" under your photo at the top right.",
                 Page: "home"),
             new("The menu",
                 "Every part of the program is one click away here. The page you are on is highlighted.",
@@ -254,7 +286,7 @@ public partial class MainWindow : Window
                 "Start a new cheque here, or press Ctrl+N on any page. \"Save and print\" saves it and takes you straight to printing.",
                 () => InPage("WriteButton"), "home"),
             new("Find anything",
-                "Type a payee, a cheque number, an amount or a date and the results appear as you type. Words like \"void\", \"printed\", \"last week\" or \">50000\" narrow it down. Press Ctrl+F on any page to open it.",
+                "Find a cheque by payee, cheque number, date range, amount range, status or bank account. Fill in what you know and click Find. Press Ctrl+F on any page to open it.",
                 () => InPage("FindButton"), "home"),
             new("Bank accounts",
                 "Start here the first time: add your bank account and its cheque books. \"Layout\" sets where each detail prints on that bank's cheque leaf.",
@@ -296,15 +328,19 @@ public partial class MainWindow : Window
         }
 
         steps.Add(new("Your account",
-            "Change your password or sign out here. A backup is made by itself when you sign out.",
-            () => AccountPanel, "home"));
+            "Click your photo at the top right to edit your profile, change your password, take this tour again or sign out. A backup is made by itself when you sign out.",
+            () => MeButton, "home"));
         steps.Add(new("You're all set",
-            "That is the tour. Take it again any time with \"Take the tour\" at the bottom of the menu.",
+            "That is the tour. Take it again any time with \"Take the tour\" under your photo at the top right.",
             Page: "home"));
         return steps;
     }
 
-    private void Tour_Click(object sender, RoutedEventArgs e) => StartTour();
+    private void Tour_Click(object sender, RoutedEventArgs e)
+    {
+        AccountPopup.IsOpen = false;
+        StartTour();
+    }
 
     private void StartTour()
     {
@@ -545,10 +581,15 @@ public partial class MainWindow : Window
 
     private void ChangePassword_Click(object sender, RoutedEventArgs e)
     {
+        AccountPopup.IsOpen = false;
         new ChangePasswordWindow { Owner = this }.ShowDialog();
     }
 
-    private void SignOut_Click(object sender, RoutedEventArgs e) => SignOutNow();
+    private void SignOut_Click(object sender, RoutedEventArgs e)
+    {
+        AccountPopup.IsOpen = false;
+        SignOutNow();
+    }
 
     private void SignOutNow()
     {
