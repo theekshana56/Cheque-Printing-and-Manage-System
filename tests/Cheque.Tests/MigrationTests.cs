@@ -51,9 +51,11 @@ public class MigrationTests
         using (var ok = factory.Open(GoodKey))
             Assert.True(ok.ExecuteScalar<int>("SELECT COUNT(*) FROM schema_version") >= 1);
 
-        // Wrong key fails
-        using var bad = factory.Open(BadKey);
+        // Wrong key fails (already when opening, before any data is read)
         Assert.ThrowsAny<SqliteException>(() =>
-            bad.ExecuteScalar<int>("SELECT COUNT(*) FROM schema_version"));
+        {
+            using var bad = factory.Open(BadKey);
+            bad.ExecuteScalar<int>("SELECT COUNT(*) FROM schema_version");
+        });
     }
 }

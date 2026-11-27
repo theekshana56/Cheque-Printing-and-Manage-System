@@ -40,7 +40,11 @@ public partial class FirstRunWindow : Window
     {
         var made = new List<string>();
         if (!_keyWasThere) made.Add(AppPaths.KeyFile);
-        if (!_dbWasThere) made.Add(AppPaths.DbFile);
+        if (!_dbWasThere)
+        {
+            made.Add(AppPaths.DbFile);
+            made.AddRange(DbConnectionFactory.CompanionFiles(AppPaths.DbFile));
+        }
         foreach (var f in made)
         {
             try { if (File.Exists(f)) File.Delete(f); } catch { }

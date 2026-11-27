@@ -134,6 +134,14 @@ public class BackupService
                     File.Move(target, moved);
                     setAside.Add(moved);
                 }
+                // The old database's -wal/-shm files must never be left next to the restored database:
+                // SQLite would apply them to it and damage it. They go aside with the old database.
+                if (name == DbName)
+                {
+                    foreach (var extra in DbConnectionFactory.CompanionFiles(target))
+                        if (File.Exists(extra))
+                            File.Move(extra, $"{target}.before-restore-{stamp}{extra.Substring(target.Length)}", true);
+                }
                 File.Move(Path.Combine(temp, name), target);
             }
             return setAside.ToArray();
