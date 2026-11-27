@@ -44,13 +44,17 @@ public class EmailService
 
     private readonly Func<IDbConnection> _open;
     private readonly string _user;
-    private readonly byte[]? _master;
+    private readonly FieldCipher? _cipher;
 
     public EmailService(Func<IDbConnection> open, string user, byte[]? masterKey = null)
+        : this(open, user, masterKey == null ? (FieldCipher?)null : FieldCipher.FromMaster(masterKey)) { }
+
+    // On a PC connected to the shared server: only the value key is here, never the database key
+    public EmailService(Func<IDbConnection> open, string user, FieldCipher? cipher)
     {
         _open = open;
         _user = user;
-        _master = masterKey;
+        _cipher = cipher;
     }
 
     // ===== Settings =====
@@ -109,7 +113,7 @@ public class EmailService
                 throw new ArgumentException("Enter at least one address to receive security alerts, the daily summary and backup warnings " +
                                             "(or add an email to the Admin's profile).");
         }
-        if (smtpPassword is { Length: > 0 } && _master == null) throw new InvalidOperationException("Please sign in again.");
+        if (smtpPassword is { Length: > 0 } && _cipher == null) throw new InvalidOperationException("Please sign in again.");
 
         var values = new Dictionary<string, string?>
         {
@@ -128,7 +132,7 @@ public class EmailService
             ["reminder_days"] = s.ReminderDays.ToString(CultureInfo.InvariantCulture)
         };
         if (smtpPassword != null)
-            values["smtp_password"] = smtpPassword.Length == 0 ? null : FieldCrypto.Protect(smtpPassword, _master!);
+            values["smtp_password"] = smtpPassword.Length == 0 ? null : _cipher!.Protect(smtpPassword);
 
         using var conn = _open();
         using var tx = conn.BeginTransaction();
@@ -160,28 +164,28 @@ public class EmailService
 
     public string? SmtpPassword()
     {
-        if (_master == null) return null;
+        if (_cipher == null) return null;
         using var conn = _open();
         var stored = Get(conn, "email.smtp_password");
-        return stored == null ? null : FieldCrypto.Unprotect(stored, _master);
+        return stored == null ? null : _cipher.Unprotect(stored);
     }
 
     // The Microsoft sign-in (refresh token), kept encrypted. Null when nobody signed in.
     public byte[]? TokenCache()
     {
-        if (_master == null) return null;
+        if (_cipher == null) return null;
         using var conn = _open();
         var stored = Get(conn, "email.ms_cache");
         if (stored == null) return null;
-        try { return Convert.FromBase64String(FieldCrypto.Unprotect(stored, _master)); }
+        try { return Convert.FromBase64String(_cipher.Unprotect(stored)); }
         catch { return null; }
     }
 
     public void SaveTokenCache(byte[] data)
     {
-        if (_master == null) return;
+        if (_cipher == null) return;
         using var conn = _open();
-        Put(conn, null, "email.ms_cache", FieldCrypto.Protect(Convert.ToBase64String(data), _master));
+        Put(conn, null, "email.ms_cache", _cipher.Protect(Convert.ToBase64String(data)));
     }
 
     // After "Sign in with Microsoft" (account) or "Sign out" (null)

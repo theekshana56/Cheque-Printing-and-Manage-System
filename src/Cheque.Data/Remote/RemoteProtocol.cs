@@ -37,7 +37,8 @@ public record SqlParam(string Name, JsonNode? Value);
 public record ExecRequest(string Cid, string Sql, List<SqlParam> Params, string Mode);
 
 public record ResultSet(List<string> Columns, List<string?> Types, List<List<JsonNode?>> Rows);
-public record ExecReply(int Affected, JsonNode? Scalar, List<ResultSet>? Sets);
+// NoRow: a "scalar" command found no row at all (different from a row whose value is empty)
+public record ExecReply(int Affected, JsonNode? Scalar, List<ResultSet>? Sets, bool NoRow = false);
 
 // SqliteCode: SQLite's error number, so the PC can raise the same error it would get on a single PC
 public record ErrorReply(string Message, int SqliteCode = 0, int SecondsLocked = 0);

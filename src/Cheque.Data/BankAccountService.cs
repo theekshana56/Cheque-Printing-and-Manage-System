@@ -13,13 +13,17 @@ public class BankAccountService
 
     private readonly Func<IDbConnection> _open;
     private readonly string _user;
-    private readonly byte[] _masterKey;
+    private readonly FieldCipher _cipher;
 
     public BankAccountService(Func<IDbConnection> open, string user, byte[] masterKey)
+        : this(open, user, FieldCipher.FromMaster(masterKey)) { }
+
+    // On a PC connected to the shared server: only the value key is here, never the database key
+    public BankAccountService(Func<IDbConnection> open, string user, FieldCipher cipher)
     {
         _open = open;
         _user = user;
-        _masterKey = masterKey;
+        _cipher = cipher;
     }
 
     // ===== Bank accounts =====
@@ -296,8 +300,8 @@ public class BankAccountService
 
     private static string Label(BankAccount a) => $"{a.BankName} ****{a.Last4}";
 
-    private string Encrypt(string number) => FieldCrypto.Protect(number, _masterKey);
-    private string Decrypt(string stored) => FieldCrypto.Unprotect(stored, _masterKey);
+    private string Encrypt(string number) => _cipher.Protect(number);
+    private string Decrypt(string stored) => _cipher.Unprotect(stored);
 
     private static void ValidateAndTrim(BankAccount a)
     {

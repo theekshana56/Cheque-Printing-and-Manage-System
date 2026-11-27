@@ -21,36 +21,7 @@ if (File.Exists(paths.PortFile) && int.TryParse(File.ReadAllText(paths.PortFile)
 var certificate = ServerCertificate.LoadOrCreate(paths.CertFile);
 var code = PairingCode.From(certificate.RawData);
 
-var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-{
-    Args = args,
-    ContentRootPath = AppContext.BaseDirectory
-});
-builder.Host.UseWindowsService(o => o.ServiceName = "ChequeSystemServer");
-builder.Logging.ClearProviders();
-builder.WebHost.ConfigureKestrel(k =>
-{
-    k.AddServerHeader = false;
-    k.Limits.MaxRequestBodySize = 32 * 1024 * 1024;        // e-mails with a PDF attached go through here
-    k.ListenAnyIP(port, listen => listen.UseHttps(certificate));
-});
-
-var app = builder.Build();
-
-var tickets = new Tickets();
-var sessions = new DbSessions(paths);
-new Api(paths, tickets, new LoginLimiter(), sessions).Map(app);
-
-// Every 30 seconds: sign out PCs that went quiet and close connections nobody uses any more
-using var sweeper = new Timer(_ =>
-{
-    try
-    {
-        foreach (var t in tickets.Sweep()) sessions.CloseAllFor(t.Id);
-        sessions.Sweep();
-    }
-    catch (Exception ex) { ServerLog.Write("Sweep: " + ex.Message); }
-}, null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+var app = ServerHost.Build(paths, port, certificate, args: args, asWindowsService: true);
 
 // The program on this PC shows these to the Admin (Settings > Share this database)
 File.WriteAllText(paths.InfoFile, JsonSerializer.Serialize(new { port, pairingCode = code, machine = Environment.MachineName }));

@@ -116,7 +116,8 @@ public static class SqlRelay
                     return new ExecReply(cmd.ExecuteNonQuery(), null, null);
 
                 case "scalar":
-                    return new ExecReply(-1, RemoteValue.ToJson(cmd.ExecuteScalar()), null);
+                    var scalar = cmd.ExecuteScalar();
+                    return new ExecReply(-1, RemoteValue.ToJson(scalar), null, NoRow: scalar == null);
 
                 case "reader":
                     var sets = new List<ResultSet>();
