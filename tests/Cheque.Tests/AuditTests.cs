@@ -13,6 +13,19 @@ public class AuditTests
         return conn;
     }
 
+    // Someone with the database key working around the program: the protection rules are removed first
+    private static void Bypass(SqliteConnection conn)
+        => conn.Execute("DROP TRIGGER IF EXISTS audit_log_no_update; DROP TRIGGER IF EXISTS audit_log_no_delete;");
+
+    [Fact]
+    public void The_log_cannot_be_changed_or_deleted_through_the_database()
+    {
+        using var conn = NewDb();
+        ThreeEntries(conn);
+        Assert.ThrowsAny<SqliteException>(() => conn.Execute("UPDATE audit_log SET details = 'hacked' WHERE id = 2"));
+        Assert.ThrowsAny<SqliteException>(() => conn.Execute("DELETE FROM audit_log WHERE id = 2"));
+    }
+
     private static AuditWriter ThreeEntries(SqliteConnection conn)
     {
         var w = new AuditWriter(conn);
@@ -37,6 +50,7 @@ public class AuditTests
         using var conn = NewDb();
         var w = ThreeEntries(conn);
 
+        Bypass(conn);
         conn.Execute("UPDATE audit_log SET details = 'hacked' WHERE id = 2");
 
         var result = w.Verify();
@@ -50,6 +64,7 @@ public class AuditTests
         using var conn = NewDb();
         var w = ThreeEntries(conn);
 
+        Bypass(conn);
         conn.Execute("DELETE FROM audit_log WHERE id = 2");
 
         var result = w.Verify();

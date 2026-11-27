@@ -1,4 +1,5 @@
 ﻿using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 namespace Cheque.Security;
@@ -11,6 +12,10 @@ public class KeySlot
     public bool MustChange { get; set; }
     public string? Role { get; set; }           // "admin" or "accountant"; empty in older files (taken from the name)
     public string? DisplayName { get; set; }    // the person's name as shown, e.g. "Nimal Perera"
+
+    // 2 = the sign-in name and the role are sealed into the encryption, so editing them in the file
+    // stops that sign-in from working. 0 = an older slot: its role is taken from its name, never from the file.
+    public int Bind { get; set; }
 }
 
 // A person who can sign in
@@ -57,21 +62,40 @@ public static class KeyVault
         if (vendorPublicKey != null)
             file.Slots.Add(MakeVendorSlot(vendorPublicKey, master));
 
-        File.WriteAllText(keyFilePath,
-            JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true }));
+        // Never over an existing key file: that would make the existing data impossible to open
+        if (File.Exists(keyFilePath))
+            throw new InvalidOperationException("A key file already exists here. It was not replaced.");
+        Save(keyFilePath, file);
 
         CryptographicOperations.ZeroMemory(master);
         return FormatRecoveryKey(recovery);
     }
 
-    // Login: returns the master key, or null if the password is wrong
+    // Login: returns the master key, or null if the password is wrong (or the slot's name or role was edited)
     public static byte[]? UnlockWithPassword(string keyFilePath, string slotName, string password)
     {
         var slot = LoadSlot(keyFilePath, slotName);
-        if (slot == null) return null;
+        if (slot == null || !IsPersonSlot(slot)) return null;
         var key = PasswordKdf.DeriveKey(password, Convert.FromBase64String(slot.Salt));
-        return KeyWrap.Unwrap(Convert.FromBase64String(slot.Wrapped), key);
+        return KeyWrap.Unwrap(Convert.FromBase64String(slot.Wrapped), key,
+                              slot.Bind == 2 ? SlotSeal(slot.Name, RoleOf(slot)) : null);
     }
+
+    // After a sign-in with an older slot: seal its name and role into the encryption (done once per person)
+    public static void SecureSlot(string keyFilePath, string slotName, string password, byte[] master)
+    {
+        var file = Load(keyFilePath);
+        var old = file.Slots.FirstOrDefault(s => s.Name == slotName && IsPersonSlot(s));
+        if (old == null || old.Bind == 2) return;
+
+        var slot = MakePasswordSlot(slotName, password, master, RoleOf(old), old.DisplayName);
+        slot.MustChange = old.MustChange;
+        file.Slots[file.Slots.IndexOf(old)] = slot;
+        Save(keyFilePath, file);
+    }
+
+    public static bool IsSecured(string keyFilePath, string slotName)
+        => LoadSlot(keyFilePath, slotName)?.Bind == 2;
 
     // Forgot password: use the recovery key text
     public static byte[]? UnlockWithRecovery(string keyFilePath, string recoveryText)
@@ -103,8 +127,7 @@ public static class KeyVault
             Wrapped = Convert.ToBase64String(KeyWrap.Wrap(master, recovery))
         });
 
-        File.WriteAllText(keyFilePath,
-            JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true }));
+        Save(keyFilePath, file);
         return FormatRecoveryKey(recovery);
     }
 
@@ -205,6 +228,21 @@ public static class KeyVault
     public static void ResetPassword(string keyFilePath, string name, string tempPassword, byte[] master)
         => ReplacePassword(keyFilePath, name, tempPassword, master, mustChange: true);
 
+    // Changes the name a person is shown by (their sign-in name never changes)
+    public static void SetDisplayName(string keyFilePath, string name, string displayName)
+    {
+        var display = (displayName ?? "").Trim();
+        if (display.Length == 0) throw new ArgumentException("Please enter the name.");
+        if (display.Length > 60) throw new ArgumentException("The name is too long (60 letters at most).");
+
+        var file = Load(keyFilePath);
+        var slot = file.Slots.FirstOrDefault(s => s.Name == name && IsPersonSlot(s))
+            ?? throw new ArgumentException("There is no user with that name.");
+        if (slot.DisplayName == display) return;
+        slot.DisplayName = display;
+        Save(keyFilePath, file);
+    }
+
     // Removes an accountant. Their past actions stay in the activity log under their name.
     public static void RemoveUser(string keyFilePath, string name)
     {
@@ -233,21 +271,30 @@ public static class KeyVault
     {
         var salt = RandomNumberGenerator.GetBytes(16);
         var key = PasswordKdf.DeriveKey(password, salt);
+        var finalRole = role ?? (name == "admin" ? AdminRole : AccountantRole);
         return new KeySlot
         {
             Name = name,
             Salt = Convert.ToBase64String(salt),
-            Wrapped = Convert.ToBase64String(KeyWrap.Wrap(master, key)),
-            Role = role ?? (name == "admin" ? AdminRole : AccountantRole),
-            DisplayName = displayName
+            Wrapped = Convert.ToBase64String(KeyWrap.Wrap(master, key, SlotSeal(name, finalRole))),
+            Role = finalRole,
+            DisplayName = displayName,
+            Bind = 2
         };
     }
+
+    // What is sealed into a person's slot: changing the name or the role in the file breaks the slot
+    private static byte[] SlotSeal(string name, string role) => Encoding.UTF8.GetBytes($"cheque-slot-v2|{name}|{role}");
 
     // A person's slot (has a password), as opposed to the recovery and vendor slots
     private static bool IsPersonSlot(KeySlot s)
         => s.Salt.Length > 0 && s.Name != "recovery" && !s.Name.StartsWith("vendor");
 
-    private static string RoleOf(KeySlot s) => s.Role ?? (s.Name == "admin" ? AdminRole : AccountantRole);
+    // A sealed slot's role is checked at every sign-in. An older slot's role field is not trusted at all:
+    // only the slot called "admin" is the Admin (that is the only way the program ever made an Admin).
+    private static string RoleOf(KeySlot s)
+        => s.Bind == 2 && s.Role is AdminRole or AccountantRole ? s.Role
+         : s.Name == "admin" ? AdminRole : AccountantRole;
 
     private static string DisplayOf(KeySlot s)
         => !string.IsNullOrWhiteSpace(s.DisplayName) ? s.DisplayName!

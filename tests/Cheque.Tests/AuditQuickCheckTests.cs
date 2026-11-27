@@ -13,6 +13,13 @@ public class AuditQuickCheckTests
         return conn;
     }
 
+    // Someone with the database key working around the program: the log's protection rules are removed first
+    private static void Tamper(SqliteConnection conn, string sql)
+    {
+        conn.Execute("DROP TRIGGER IF EXISTS audit_log_no_update; DROP TRIGGER IF EXISTS audit_log_no_delete;");
+        conn.Execute(sql);
+    }
+
     private static void Add(AuditWriter w, int count)
     {
         for (var i = 0; i < count; i++) w.Write("Nimal", "CHEQUE_PRINTED", $"#{i:D6}");
@@ -40,7 +47,7 @@ public class AuditQuickCheckTests
         Assert.True(w.VerifyQuick().Ok);
         Add(w, 3);                                  // ids 5, 6, 7
 
-        conn.Execute("UPDATE audit_log SET details = 'changed' WHERE id = 6");
+        Tamper(conn, "UPDATE audit_log SET details = 'changed' WHERE id = 6");
         var result = w.VerifyQuick();
         Assert.False(result.Ok);
         Assert.Equal(6L, result.BrokenAtId);
@@ -54,7 +61,7 @@ public class AuditQuickCheckTests
         Add(w, 4);
         Assert.True(w.VerifyQuick().Ok);            // remembers entry 4
 
-        conn.Execute("UPDATE audit_log SET details = 'changed' WHERE id = 4");
+        Tamper(conn, "UPDATE audit_log SET details = 'changed' WHERE id = 4");
         var changed = w.VerifyQuick();
         Assert.False(changed.Ok);
         Assert.Equal(4L, changed.BrokenAtId);
@@ -63,7 +70,7 @@ public class AuditQuickCheckTests
         var w2 = new AuditWriter(conn2);
         Add(w2, 4);
         Assert.True(w2.VerifyQuick().Ok);
-        conn2.Execute("DELETE FROM audit_log WHERE id = 4");   // the newest entry removed
+        Tamper(conn2, "DELETE FROM audit_log WHERE id = 4");   // the newest entry removed
         Add(w2, 1);                                            // a new entry chained to entry 3
         Assert.True(w2.Verify().Ok == w2.VerifyQuick().Ok);    // both answers agree
     }
@@ -76,7 +83,7 @@ public class AuditQuickCheckTests
         Add(w, 5);
         Assert.True(w.VerifyQuick().Ok);
 
-        conn.Execute("UPDATE audit_log SET details = 'changed' WHERE id = 2");
+        Tamper(conn, "UPDATE audit_log SET details = 'changed' WHERE id = 2");
         AuditWriter.ForgetChecks();                // as after the program restarts, or every few hours
         var result = w.VerifyQuick();
         Assert.False(result.Ok);
