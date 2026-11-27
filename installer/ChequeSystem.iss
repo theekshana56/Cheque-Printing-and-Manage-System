@@ -1,5 +1,5 @@
 ﻿#define AppName "Cheque System"
-#define AppVersion "1.2.4"
+#define AppVersion "1.2.5"
 #define AppExe "Cheque.App.exe"
 
 [Setup]
@@ -30,6 +30,10 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"
 [Dirs]
 ; Shared data folder. Users may read and write here. The uninstaller never touches it.
 Name: "{commonappdata}\ChequeSystem"; Permissions: users-modify
+; Where company files are kept by default. Every Windows user of the PC may work in it (the database also
+; needs to create its helper files -wal and -shm here). The uninstaller never touches it.
+Name: "{sd}\Cheque System"; Permissions: users-modify; Flags: uninsneveruninstall
+Name: "{sd}\Cheque System\Company Files"; Permissions: users-modify; Flags: uninsneveruninstall
 
 [Files]
 Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -48,7 +52,7 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 [Run]
 ; If this PC shares its data (main PC), start the server again after the update. Harmless on other PCs.
 Filename: "{sys}\sc.exe"; Parameters: "start ChequeSystemServer"; Flags: runhidden
-Filename: "{app}\{#AppExe}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; After an update started from inside the program (silent), open the program again
 Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: WizardSilent
 

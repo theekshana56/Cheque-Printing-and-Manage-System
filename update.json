@@ -1,8 +1,8 @@
 {
-  "version": "1.2.4",
-  "url": "https://github.com/theekshana56/Cheque-System-Releases/releases/download/v1.2.4/ChequeSystem-Setup-1.2.4.exe",
-  "sha256": "78474be2cf1412c0b3b53d3d94aa54d8209fad6b28694e1dab6633708c7644f4",
-  "notes": "check upadte feature",
-  "released": "2026-11-26",
-  "signature": "B9aA\u002BBd3gD/O9qhFYqvk2LW1FWwh3WGUUd47zjcZNOzit2VN\u002BKrxcMGMBfAaxcOkiubLuMeMs5wh3B7ANmgvKw=="
+  "version": "1.2.5",
+  "url": "https://github.com/theekshana56/Cheque-System-Releases/releases/download/v1.2.5/ChequeSystem-Setup-1.2.5.exe",
+  "sha256": "a424264f1a185569bc84988692ec170e9801648be397d9d5a6278331eb1a5986",
+  "notes": "Version 1.4.0 - Several PCs, one company (like QuickBooks multi-user)\n\nCompany files\n- Each company is now its own company file (.chq), like a QuickBooks company file. It has its own cheques, payees, users and passwords.\n- Create a new company: choose where to save it and give it a name.\n- Open a company: pick the .chq file in File Explorer, or double-click it.\n- Your existing data is turned into a company file automatically. Nothing is lost.\n\nWorking from several PCs\n- On the main PC: Settings \u003E Share this database. The other office PCs then open the company over the network and work on the same data at the same time.\n- No pairing codes to type: the other PCs find the main PC by themselves.\n- Only PCs on the office network can connect, and everyone still signs in with their own password.\n\nSecurity\n- The database and its key stay on the main PC. The connection between PCs is encrypted.\n- Wrong passwords are counted across all PCs.\n- The activity log always shows the real \n\n\n\n\n\nperson and the PC they used.\n\nAlso\n- Automatic backups for shared companies are made on the main PC.",
+  "released": "2026-11-27",
+  "signature": "7b1WVAxng4lkBuz4yvAmkXwRal7hehFCQxw4ql4XSb3Ohyfvq8YTwSEKnoOmKW94NiyJWLx74fA0O2viq87PNQ=="
 }
