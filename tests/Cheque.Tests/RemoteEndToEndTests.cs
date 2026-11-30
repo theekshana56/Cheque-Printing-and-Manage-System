@@ -260,6 +260,18 @@ public class RemoteEndToEndTests : IClassFixture<LiveServer>
     }
 
     [Fact]
+    public void Nobody_can_change_their_own_name_but_the_Admin_can_change_an_accountants()
+    {
+        var (admin, _) = _s.SignIn("admin", LiveServer.AdminPassword);
+        Assert.Equal(403, Assert.Throws<ServerException>(() => admin.RenameUser("admin", "Someone Else")).Status);
+
+        var (client, _, name) = _s.NewAccountant();
+        Assert.Equal(403, Assert.Throws<ServerException>(() => client.RenameUser(name, "Another Name")).Status);
+
+        admin.RenameUser(name, "Named By Admin");
+    }
+
+    [Fact]
     public void An_accountant_cannot_do_Admin_work()
     {
         var (client, _, _) = _s.NewAccountant();

@@ -21,6 +21,7 @@ public partial class LoginWindow : Window
     public LoginWindow()
     {
         InitializeComponent();
+        VersionText.Text = "Version " + UpdateService.CurrentVersion;
         _lockTimer.Tick += (_, _) => UpdateLock();
 
         // Admin or Accountant, as before; the person who signed in last is chosen

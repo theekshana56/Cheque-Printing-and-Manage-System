@@ -190,6 +190,23 @@ public class ServerTests
     }
 
     [Fact]
+    public void On_the_server_only_the_Admin_can_delete_a_draft()
+    {
+        var path = NewDb();
+        using (var local = new DbConnectionFactory(path).Open(Key))
+            local.Execute(@"INSERT INTO bank_account (bank_name, account_name, created_at) VALUES ('Bank', 'Company', 'now');
+                            INSERT INTO cheque_book (bank_account_id, first_number, last_number, created_at) VALUES (1, 1, 10, 'now');
+                            INSERT INTO cheque (cheque_book_id, cheque_number, created_by, created_at) VALUES (1, 1, 'nimal', 'now');");
+
+        using (var c = GuardedAs(path, "nimal", KeyVault.AccountantRole)())
+            Assert.ThrowsAny<SqliteException>(() => c.Execute("DELETE FROM cheque WHERE id = 1"));
+
+        using var a = GuardedAs(path, "admin", KeyVault.AdminRole)();
+        a.Execute("DELETE FROM cheque WHERE id = 1");
+        Assert.Equal(0L, a.ExecuteScalar<long>("SELECT COUNT(*) FROM cheque"));
+    }
+
+    [Fact]
     public void The_list_of_wrong_attempts_cannot_grow_without_end()
     {
         var limiter = new LoginLimiter();
@@ -263,7 +280,7 @@ public class ServerTests
 
     [Fact]
     public void The_newest_database_change_is_known()
-        => Assert.EndsWith("0018_change_history.sql", Migrator.LatestScript());
+        => Assert.EndsWith("0019_delete_draft.sql", Migrator.LatestScript());
 
     // Sends a value through JSON and back, as it really travels between the server and a PC
     private static T OverTheWire<T>(T value)

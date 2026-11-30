@@ -36,6 +36,8 @@
 
             <TextBlock Text="Full name" Style="{StaticResource LabelStyle}"/>
             <TextBox x:Name="NameBox" MaxLength="60" TextChanged="Field_Changed" AutomationProperties.Name="Full name"/>
+            <TextBlock x:Name="NameLockedText" Style="{StaticResource HintStyle}" TextWrapping="Wrap" Visibility="Collapsed"
+                       Text="Your name is kept as it is, so the activity log and every record always show the same name. Ask the Admin if it is wrong."/>
 
             <Grid Margin="0,0,0,0">
                 <Grid.ColumnDefinitions>

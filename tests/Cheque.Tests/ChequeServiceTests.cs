@@ -173,4 +173,33 @@ public class ChequeServiceTests
         Assert.Equal(103, open.NextNumber);
         Assert.Equal(18, open.Left);
     }
+
+    [Fact]
+    public void The_Admin_can_delete_an_unsent_draft_and_its_number_is_used_again()
+    {
+        var x = TestEnv.Create();
+        var first = x.NewDraft();
+        var second = x.NewDraft();
+        var firstNumber = x.Cheques.Get(first)!.Number;
+        var secondNumber = x.Cheques.Get(second)!.Number;
+
+        x.Cheques.LogTestPrint(second, "Test printer", null);      // a test print on plain paper does not stop it
+        x.Cheques.DeleteDraft(second);
+        Assert.Null(x.Cheques.Get(second));
+        Assert.Equal(secondNumber, x.Cheques.Get(x.NewDraft())!.Number);
+
+        // A number freed in the middle of the book is used first
+        x.Cheques.DeleteDraft(first);
+        Assert.Equal(firstNumber, x.Cheques.Get(x.NewDraft())!.Number);
+    }
+
+    [Fact]
+    public void A_draft_sent_to_the_printer_cannot_be_deleted()
+    {
+        var x = TestEnv.Create();
+        var id = x.NewDraft();
+        x.Cheques.LogPrintSent(id, "Printer", null);
+        Assert.Throws<InvalidOperationException>(() => x.Cheques.DeleteDraft(id));
+        Assert.NotNull(x.Cheques.Get(id));
+    }
 }

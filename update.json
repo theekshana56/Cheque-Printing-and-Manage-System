@@ -1,8 +1,8 @@
 {
-  "version": "1.2.7",
-  "url": "https://github.com/theekshana56/Cheque-System-Releases/releases/download/v1.2.7/ChequeSystem-Setup-1.2.7.exe",
-  "sha256": "29d241abf09c45436613a34142f2aaa2a0319b9ab2395c24476c35c7a405089a",
-  "notes": "What\u0027s new:\n- New Find window: press Find on Home or Ctrl\u002BF on any page. Search cheques by payee, cheque number, date range (Today, This week, This month, Last month, This year or your own dates), amount range, status and bank account. Double-click a result to open the cheque.\n- Quick search is still there: click \u201CQuick search (type anything)\u201D in the Find window.\n- Home page now fits on one screen with no scrolling: a slimmer welcome banner, smaller number tiles, and payments due, latest activity and quick actions side by side.\n- Latest activity on Home shows the 2 newest entries. Click \u201CSee all\u201D for the full activity log.\n- The main window now has one fixed size. It can\u0027t be maximized or resized.\n- Your photo and name are at the top right. Click them to edit your profile, take the tour, change your password or sign out.\n- The program version is shown at the bottom right.\n\nFixes:\n- The date on the Home banner is no longer cut off.\n- Payments due soon no longer wraps text over several lines.",
-  "released": "2026-11-27",
-  "signature": "mPs7Yihaeo3VCUtzqdZnorc3LgglSN4G0g2w/pKFpVhFLxNhAyjCwsqT9xNNFa\u002B0l5lShlcrRiIlKTgzlBYzIg=="
+  "version": "1.3.2",
+  "url": "https://github.com/theekshana56/Cheque-System-Releases/releases/download/v1.3.2/ChequeSystem-Setup-1.3.2.exe",
+  "sha256": "05ceee4ab3e1810e9d6c0227bd9f9976ab7e2da6c46d2415899c4c190126c6e4",
+  "notes": "What\u0027s new:\n- New program icon: a cheque with a security shield, in the program\u0027s own blue. It shows on the taskbar, desktop, Start menu, every window, the sign-in screen, the side menu and company files.\n\nNote: if a shortcut still shows the old icon after the update, restart the PC. Windows keeps old icons in memory for a while.",
+  "released": "2026-11-30",
+  "signature": "9I8UCkHcH7hgA0MocfKgnxCocCWaGBWKz/VxdtUv4qcERO7o12gdB6xzeWF\u002B5u3QHoHyJxpjmmlbNpX\u002B2rstiA=="
 }

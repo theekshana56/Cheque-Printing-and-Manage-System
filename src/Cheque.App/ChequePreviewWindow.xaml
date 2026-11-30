@@ -23,8 +23,8 @@
                     <TextBlock Text="Zoom" Style="{StaticResource HintStyle}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <ComboBox x:Name="ZoomCombo" Width="150" Height="36" VerticalContentAlignment="Center"
                               SelectionChanged="Zoom_Changed" AutomationProperties.Name="Zoom">
-                        <ComboBoxItem Content="Fit to window" Tag="0" IsSelected="True"/>
-                        <ComboBoxItem Content="Actual size" Tag="1"/>
+                        <ComboBoxItem Content="Fit to window" Tag="0"/>
+                        <ComboBoxItem Content="Actual size" Tag="1" IsSelected="True"/>
                         <ComboBoxItem Content="150 %" Tag="1.5"/>
                         <ComboBoxItem Content="200 %" Tag="2"/>
                     </ComboBox>

@@ -1,0 +1,9 @@
+﻿<Solution>
+  <!-- The Mac version. Kept apart from ChequeSystem.slnx so it can never break the Windows build or releases. -->
+  <Folder Name="/src/">
+    <Project Path="src/Cheque.Core/Cheque.Core.csproj" />
+    <Project Path="src/Cheque.Security/Cheque.Security.csproj" />
+    <Project Path="src/Cheque.Data/Cheque.Data.csproj" />
+    <Project Path="src/Cheque.Mac/Cheque.Mac.csproj" />
+  </Folder>
+</Solution>

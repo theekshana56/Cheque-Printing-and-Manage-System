@@ -22,10 +22,14 @@ public static class CompanyFiles
 {
     public const string Extension = ".chq";
 
-    // Where new company files go unless the person chooses another place: C:\Cheque System\Company Files.
-    // Not under Documents: Windows Security's "Controlled folder access" can block programs from writing there.
-    public static string DefaultFolder => Path.Combine(
-        Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\", "Cheque System", "Company Files");
+    // Where new company files go unless the person chooses another place.
+    // Windows: C:\Cheque System\Company Files. Not under Documents: Windows Security's "Controlled folder access"
+    // can block programs from writing there.
+    // Mac: ~/Cheque System/Company Files. Not under Documents or Desktop: those are often kept in iCloud, and a
+    // database that iCloud copies while it is open can be damaged.
+    public static string DefaultFolder => OperatingSystem.IsWindows()
+        ? Path.Combine(Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\", "Cheque System", "Company Files")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Cheque System", "Company Files");
 
     public static CompanyInfo FromFile(string path, string? id = null)
     {
@@ -42,14 +46,28 @@ public static class CompanyFiles
     public static string WithExtension(string path)
         => path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) ? path : path + Extension;
 
-    // On another PC (\\SERVER\share\... or a mapped network drive)
+    // On another PC (\\SERVER\share\... or a mapped network drive; on a Mac a shared folder under /Volumes)
     public static bool IsNetworkPath(string path)
     {
         if (path.StartsWith(@"\\")) return true;
         try
         {
-            var root = Path.GetPathRoot(Path.GetFullPath(path));
-            return !string.IsNullOrEmpty(root) && new DriveInfo(root).DriveType == DriveType.Network;
+            var full = Path.GetFullPath(path);
+            if (OperatingSystem.IsWindows())
+            {
+                var root = Path.GetPathRoot(full);
+                return !string.IsNullOrEmpty(root) && new DriveInfo(root).DriveType == DriveType.Network;
+            }
+
+            // Mac and Linux: every folder is under "/", so find the mounted drive the file is really on
+            var drive = DriveInfo.GetDrives()
+                .Where(d => full.StartsWith(d.RootDirectory.FullName.TrimEnd('/') + "/", StringComparison.Ordinal))
+                .OrderByDescending(d => d.RootDirectory.FullName.Length)
+                .FirstOrDefault();
+            if (drive == null) return false;
+            if (drive.DriveType == DriveType.Network) return true;
+            var format = drive.DriveFormat.ToLowerInvariant();
+            return format is "smbfs" or "afpfs" or "nfs" or "webdav" or "cifs";
         }
         catch { return false; }
     }

@@ -26,7 +26,7 @@
     <UseWPF>true</UseWPF>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
-	  <Version>1.2.7</Version>
+	  <Version>1.3.2</Version>
 	  <Product>Cheque System</Product>
 	  <Company>C-Range (PVT) LTD</Company>
 	  <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -39,6 +39,7 @@
 
 	<ItemGroup>
 		<Resource Include="Assets\app.ico" />
+		<Resource Include="Assets\logo.png" />
 	</ItemGroup>
 
 	<ItemGroup>

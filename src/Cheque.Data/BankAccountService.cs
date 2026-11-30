@@ -149,7 +149,8 @@ public class BankAccountService
                      b.first_number AS FirstNumber, b.last_number AS LastNumber, b.start_number AS StartNumber,
                      b.is_active AS IsActive,
                      (SELECT COUNT(*) FROM cheque c WHERE c.cheque_book_id = b.id) AS Used,
-                     (SELECT MAX(c.cheque_number) FROM cheque c WHERE c.cheque_book_id = b.id) AS HighestUsed
+                     (SELECT MAX(c.cheque_number) FROM cheque c WHERE c.cheque_book_id = b.id) AS HighestUsed,
+                     " + ChequeService.FreeNumberSql + @" AS FirstFree
               FROM cheque_book b
               WHERE b.bank_account_id = @accountId AND (@all = 1 OR b.is_active = 1)
               ORDER BY b.first_number",

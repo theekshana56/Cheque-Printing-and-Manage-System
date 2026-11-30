@@ -40,11 +40,8 @@
         <Border Background="White" BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="0,0,1,0">
             <DockPanel Margin="16">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,4,0,20">
-                    <Border Width="36" Height="36" CornerRadius="9" Background="{StaticResource AccentBrush}">
-                        <Path Data="M3,6 L21,6 L21,18 L3,18 Z M6,10 L18,10 M6,14 L12,14"
-                  Stroke="White" StrokeThickness="1.6" StrokeLineJoin="Round"
-                  Stretch="Uniform" Width="20" Height="20"/>
-                    </Border>
+                    <Image Source="pack://application:,,,/Assets/logo.png" Width="40" Height="40"
+                           RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Cheque System logo"/>
                     <TextBlock Text="Cheque System" FontSize="15" FontWeight="SemiBold"
                      VerticalAlignment="Center" Margin="10,0,0,0"/>
                 </StackPanel>

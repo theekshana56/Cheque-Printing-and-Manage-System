@@ -361,8 +361,12 @@ public partial class ChequePreviewWindow : Window
         {
             var options = Options();
             var printer = PrintHelper.Print(ChequeRenderer.PrintPage(_template, _cheque, false, options),
-                                            $"Cheque {_cheque.NumberText}", _template);
-            if (printer == null) return;                              // cancelled in the Windows print dialog
+                                            $"Cheque {_cheque.NumberText}", _template, realCheque: true);
+            if (printer == null)                                      // cancelled, or stopped because the settings changed
+            {
+                if (PrintHelper.LastNote != null) ShowStatus(PrintHelper.LastNote);
+                return;
+            }
 
             _lastPrinter = Recorded(printer);
             _printedOptions = options;
@@ -403,6 +407,7 @@ public partial class ChequePreviewWindow : Window
 
     private void Yes_Click(object sender, RoutedEventArgs e)
     {
+        PrintHelper.MarkGood(_template);       // these print settings worked: the next cheques start from them
         if (_reprint)                          // already recorded when it was sent
         {
             _awaitingAnswer = false;

@@ -10,7 +10,8 @@ using Microsoft.Win32;
 namespace Cheque.App;
 
 // A person's profile: name, photo, job title and contact details.
-// Everyone can edit their own; the Admin can edit anyone's (from Users).
+// Everyone can edit their own photo and details, but not their own name (the Admin included), so the records
+// always show the same name. The Admin can change an accountant's name from Users.
 public partial class ProfileWindow : Window
 {
     private readonly UserAccount _user;
@@ -32,11 +33,21 @@ public partial class ProfileWindow : Window
         SignInText.Text = user.Name;
         RoleText.Text = user.RoleText;
         NameBox.Text = user.DisplayName;
+        if (_isMe)
+        {
+            NameBox.IsReadOnly = true;
+            NameBox.Focusable = false;
+            NameBox.Opacity = 0.7;
+            NameLockedText.Visibility = Visibility.Visible;
+        }
 
         Loaded += async (_, _) =>
         {
-            NameBox.Focus();
-            NameBox.CaretIndex = NameBox.Text.Length;
+            if (!_isMe)
+            {
+                NameBox.Focus();
+                NameBox.CaretIndex = NameBox.Text.Length;
+            }
             try
             {
                 var p = await Task.Run(() => AppDb.Profiles().Get(user.Name));
@@ -104,7 +115,7 @@ public partial class ProfileWindow : Window
         if (!_loaded) return;
         ErrorBanner.Visibility = Visibility.Collapsed;
 
-        var name = NameBox.Text.Trim();
+        var name = _isMe ? _user.DisplayName : NameBox.Text.Trim();      // nobody changes their own name
         var nameProblem = ProfileRules.DisplayNameProblem(name);
         if (nameProblem != null) { ShowError(nameProblem); NameBox.Focus(); return; }
 
@@ -123,7 +134,7 @@ public partial class ProfileWindow : Window
         try
         {
             string? nameChange = null;
-            if (name != _user.DisplayName)
+            if (!_isMe && name != _user.DisplayName)
             {
                 Accounts.Rename(_user.Name, name);
                 nameChange = $"{_user.DisplayName} → {name}";

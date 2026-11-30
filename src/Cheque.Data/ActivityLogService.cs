@@ -64,7 +64,7 @@ public class ActivityLogService
 
     private static readonly HashSet<string> RiskyActions = new()
     {
-        "LOGIN_FAILED", "USER_REMOVED", "USER_PASSWORD_RESET", "CHEQUE_VOIDED", "CHEQUE_REPRINTED", "CHEQUE_EDITED", "CHEQUE_BOOK_EDITED", "CHEQUE_BOOK_DELETED",
+        "LOGIN_FAILED", "USER_REMOVED", "USER_PASSWORD_RESET", "CHEQUE_VOIDED", "CHEQUE_REPRINTED", "CHEQUE_EDITED", "CHEQUE_BOOK_EDITED", "CHEQUE_BOOK_DELETED", "CHEQUE_DRAFT_DELETED",
         "BACKUP_RESTORED", "PASSWORD_RESET", "RECOVERY_USED"
     };
 
@@ -127,6 +127,8 @@ public class ActivityLogService
                 return ("Wrote cheque " + d, false);
             case "CHEQUE_EDITED":
                 return ("Edited draft cheque " + d, false);
+            case "CHEQUE_DRAFT_DELETED":
+                return ("Deleted an unprinted draft cheque " + d, true);
             case "CHEQUE_DRAFT_VOIDED":
                 return ("Voided an unprinted cheque " + d, false);
             case "CHEQUE_VOIDED":

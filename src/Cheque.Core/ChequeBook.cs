@@ -10,13 +10,14 @@ public class ChequeBook
     public int Used { get; set; }            // numbers used so far (printed, void or draft)
     public int? HighestUsed { get; set; }
     public int? StartNumber { get; set; }     // first leaf this system may use (earlier leaves were used before it)
+    public int? FirstFree { get; set; }       // the lowest number not used yet (a deleted draft's number comes back)
 
-    // Cheques are used in order, so the next number follows the highest one used
+    // Cheques are used in order: the next number is the lowest unused one, normally the one after the highest used
     public int? NextNumber
     {
         get
         {
-            var next = Math.Max((HighestUsed ?? FirstNumber - 1) + 1, StartNumber ?? FirstNumber);
+            var next = FirstFree ?? Math.Max((HighestUsed ?? FirstNumber - 1) + 1, StartNumber ?? FirstNumber);
             return next > LastNumber ? null : next;
         }
     }

@@ -126,6 +126,25 @@
                                     </Button.Style>
                                 </Button>
 
+                                <!-- Admin only: an unprinted draft can be deleted, and its number is used again -->
+                                <Button Content="Delete" Click="Delete_Click" Foreground="{StaticResource DangerBrush}"
+                                        ToolTip="Delete this unprinted draft. Its cheque number is used for the next cheque. Admin only.">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource LinkButton}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding CanEdit}" Value="True"/>
+                                                        <Condition Binding="{Binding IsAdmin, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"/>
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+
                                 <Button Content="Void" Click="Void_Click">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource LinkButton}">

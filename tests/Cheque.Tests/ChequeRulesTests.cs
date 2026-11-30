@@ -67,11 +67,16 @@ public class ChequeRulesTests
     }
 
     [Fact]
-    public void Cheque_cannot_be_deleted()
+    public void Only_a_draft_never_sent_to_the_printer_can_be_deleted()
     {
         var (c, book) = NewDb();
-        var id = Draft(c, book, 101);
-        Assert.Throws<SqliteException>(() => c.Execute("DELETE FROM cheque WHERE id = @id", new { id }));
+        var sent = Draft(c, book, 101);
+        c.Execute("UPDATE cheque SET print_sent_at = @Now WHERE id = @sent", new { sent, Now });
+        Assert.Throws<SqliteException>(() => c.Execute("DELETE FROM cheque WHERE id = @sent", new { sent }));
+
+        var draft = Draft(c, book, 102);
+        c.Execute("DELETE FROM cheque WHERE id = @draft", new { draft });
+        Assert.Equal(0L, c.ExecuteScalar<long>("SELECT COUNT(*) FROM cheque WHERE id = @draft", new { draft }));
     }
 
     [Fact]
@@ -113,9 +118,9 @@ public class ChequeRulesTests
         var (c, book) = NewDb();
         var id = Draft(c, book, 101);
         c.Execute(@"INSERT INTO cheque_print (cheque_id, kind, printed_at, printed_by, pc_name)
-                    VALUES (@id, 'TEST', @Now, 'accountant', 'PC1')", new { id, Now });
+                    VALUES (@id, 'REAL', @Now, 'accountant', 'PC1')", new { id, Now });
 
-        Assert.Throws<SqliteException>(() => c.Execute("UPDATE cheque_print SET kind = 'REAL'"));
+        Assert.Throws<SqliteException>(() => c.Execute("UPDATE cheque_print SET kind = 'TEST'"));
         Assert.Throws<SqliteException>(() => c.Execute("DELETE FROM cheque_print"));
     }
 }

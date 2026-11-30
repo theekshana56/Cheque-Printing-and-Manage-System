@@ -12,6 +12,9 @@ public partial class ChequesPage : UserControl
     private bool _writeNew;
     private FindRequest? _request;
 
+    // Only the Admin sees "Delete" on unprinted drafts
+    public bool IsAdmin { get; } = Session.Role == "admin";
+
     // status: open with this filter ("DRAFT", "PRINTED", "VOID"); writeNew: open "Write cheque" straight away;
     // request: what Find asked for (open a cheque, write one for a payee, show a payee's cheques)
     public ChequesPage(string? status = null, bool writeNew = false, FindRequest? request = null)
@@ -158,6 +161,30 @@ public partial class ChequesPage : UserControl
 
         if (win.WantsVoid) StartVoid(r, "MISPRINT");                // the leaf was spoiled while printing
         else if (win.WantsEdit && AppDb.Cheques().Get(r.Id) is { CanEdit: true } draft) OpenEditor(draft);
+    }
+
+    // Admin only: deletes an unprinted draft, so its cheque number (its leaf) is used for the next cheque
+    private void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (!IsAdmin || ((FrameworkElement)sender).DataContext is not ChequeRow { CanEdit: true } r) return;
+
+        var answer = MessageBox.Show(Window.GetWindow(this),
+            $"Delete draft cheque No. {r.NumberText}?\n\n{r.PayeeText}  \u00B7  {Money.Currency} {r.AmountText}  \u00B7  {r.BankText}\n\n" +
+            $"The draft is removed and number {r.NumberText} is used for the next cheque written from this book, " +
+            "so keep that leaf in the cheque book. This is recorded in the activity log.",
+            "Delete draft", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+
+        try
+        {
+            AppDb.Cheques().DeleteDraft(r.Id);
+            Reload();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(Window.GetWindow(this), ex.Message, "Delete draft", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Reload();
+        }
     }
 
     private void Void_Click(object sender, RoutedEventArgs e)

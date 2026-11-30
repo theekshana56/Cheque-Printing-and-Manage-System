@@ -38,7 +38,9 @@ public static class PrintHelper
     // Shows the Windows print dialog and prints. Returns the printer name, or null if the user cancelled.
     // With a layout, the cheque is turned to suit how it is fed into the printer (see FeedModes) and moved
     // across to where the printer's paper guide holds it.
-    public static string? Print(Visual visual, string description, ChequeTemplate? template = null)
+    // realCheque: a real cheque. If its settings differ from the last cheque that printed correctly, the person is
+    // asked first, because a different paper size, tray, scale or position moves the print on the leaf.
+    public static string? Print(Visual visual, string description, ChequeTemplate? template = null, bool realCheque = false)
     {
         LastNote = null;
         LastSettings = null;
@@ -59,6 +61,8 @@ public static class PrintHelper
             if (IsExactPage(dialog, template!, feed) || TrySetExactPage(dialog, template!, feed))
             {
                 LastSettings = Describe(dialog, "page exactly the cheque's size, cheque at its corner");
+                if (realCheque && !SameAsGood(template!, LastSettings)) return null;
+                KeepPending(dialog, template, LastSettings);
                 return PrintExact(dialog, visual, description, template!, feed);
             }
 
@@ -95,8 +99,84 @@ public static class PrintHelper
         }
 
         LastSettings = Describe(dialog, placed);
+        if (realCheque && template != null && !SameAsGood(template, LastSettings)) return null;
+        KeepPending(dialog, template, LastSettings);
         dialog.PrintVisual(toPrint, description);
         return dialog.PrintQueue?.Name;
+    }
+
+    // ===== The settings of the last cheque that printed correctly =====
+    // When the person answers "Yes, it printed correctly", the exact settings of that print (printer, paper,
+    // orientation, scale, tray and where the cheque was put) are kept for that bank account. Every later print
+    // starts from them, and a real cheque whose settings are different is not sent without asking. So one wrong
+    // choice in the Windows print dialog can no longer move the next cheques without anyone noticing.
+
+    private static (long Account, string Settings, byte[] Ticket, string Printer)? _pending;
+
+    private static (string Settings, string Ticket, string Printer) GoodFiles(ChequeTemplate t)
+    {
+        var name = $"account-{t.BankAccountId}.good";
+        return (Path.Combine(SettingsFolder, name + ".txt"), Path.Combine(SettingsFolder, name + ".ticket.xml"),
+                Path.Combine(SettingsFolder, name + ".printer.txt"));
+    }
+
+    // What was just sent, kept until the person says whether it printed correctly
+    private static void KeepPending(PrintDialog dialog, ChequeTemplate? t, string? settings)
+    {
+        _pending = null;
+        if (t == null || settings == null || dialog.PrintQueue == null) return;
+        try
+        {
+            using var xml = dialog.PrintTicket.GetXmlStream();
+            using var copy = new MemoryStream();
+            if (xml.CanSeek) xml.Position = 0;
+            xml.CopyTo(copy);
+            _pending = (t.BankAccountId, settings, copy.ToArray(), dialog.PrintQueue.FullName);
+        }
+        catch { /* only a safety check */ }
+    }
+
+    // Called after "Yes, it printed correctly": these settings become the ones to keep for this bank account
+    public static void MarkGood(ChequeTemplate t)
+    {
+        try
+        {
+            if (_pending is not { } p || p.Account != t.BankAccountId) return;
+            var (settings, ticket, printer) = GoodFiles(t);
+            Directory.CreateDirectory(SettingsFolder);
+            File.WriteAllText(settings, p.Settings);
+            File.WriteAllBytes(ticket, p.Ticket);
+            File.WriteAllText(printer, p.Printer);
+            _pending = null;
+        }
+        catch { /* only a safety check */ }
+    }
+
+    // True when these settings match the last correct print (or there is none yet), or the person chose to go on
+    private static bool SameAsGood(ChequeTemplate t, string now)
+    {
+        string good;
+        try
+        {
+            var file = GoodFiles(t).Settings;
+            if (!File.Exists(file)) return true;
+            good = File.ReadAllText(file).Trim();
+        }
+        catch { return true; }
+        if (string.Equals(good, now.Trim(), StringComparison.Ordinal)) return true;
+
+        var text = "These print settings are not the same as the last cheque that printed correctly from this account.\n\n" +
+                   "Last correct print:\n" + good + "\n\nThis print:\n" + now + "\n\n" +
+                   "A different printer, paper size, tray, scale or position moves the print on the cheque leaf.\n" +
+                   "Click No, then choose the same settings in the print window. Click Yes only if you changed them on purpose.\n\n" +
+                   "Print anyway?";
+        var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive);
+        var answer = owner != null
+            ? MessageBox.Show(owner, text, "Print settings changed", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+            : MessageBox.Show(text, "Print settings changed", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer == MessageBoxResult.Yes) return true;
+        LastNote = "Not printed: the print settings were different from the last correct print.";
+        return false;
     }
 
     // Moves the cheque across the page to the paper guide (cheques fed long edge first)
@@ -249,7 +329,11 @@ public static class PrintHelper
     {
         try
         {
-            var (printerFile, ticketFile) = SettingsFiles(t);
+            // The settings of the last cheque that printed correctly come first; otherwise those of the last print
+            var good = GoodFiles(t);
+            var (printerFile, ticketFile) = File.Exists(good.Printer) && File.Exists(good.Ticket)
+                ? (good.Printer, good.Ticket)
+                : SettingsFiles(t);
             if (!File.Exists(printerFile) || !File.Exists(ticketFile)) return;
 
             var name = File.ReadAllText(printerFile).Trim();

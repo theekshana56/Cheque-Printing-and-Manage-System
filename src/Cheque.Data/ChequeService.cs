@@ -97,7 +97,8 @@ public class ChequeService
             @"SELECT b.id AS Id, b.first_number AS First, b.last_number AS Last, b.start_number AS Start,
                      b.is_active AS BookActive, a.is_active AS AccountActive,
                      a.bank_name AS BankName, a.account_no_last4 AS Last4, a.id AS AccountId,
-                     (SELECT MAX(cheque_number) FROM cheque WHERE cheque_book_id = b.id) AS Highest
+                     (SELECT MAX(cheque_number) FROM cheque WHERE cheque_book_id = b.id) AS Highest,
+                     " + FreeNumberSql + @" AS Free
               FROM cheque_book b JOIN bank_account a ON a.id = b.bank_account_id
               WHERE b.is_active = 1 AND a.is_active = 1
               ORDER BY a.bank_name, b.first_number");
@@ -194,6 +195,33 @@ public class ChequeService
 
         new AuditWriter(conn).Write(_user, "CHEQUE_EDITED",
             $"No. {old.NumberText}: {string.Join("; ", changes)}", tx);
+        tx.Commit();
+    }
+
+    // ===== Deleting a draft (Admin only) =====
+
+    // Removes a draft that was never sent to the printer, so its number (and its cheque leaf) is used for the next
+    // cheque. Its test prints on plain paper go with it, and a planned payment it was written for is due again.
+    // A draft that was sent to the printer, a printed or a void cheque can never be deleted: void it instead.
+    // The screens offer this to the Admin only; on the shared server the database also refuses anyone else.
+    public void DeleteDraft(long chequeId)
+    {
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+
+        var c = conn.QuerySingleOrDefault<ChequeRow>(SelectCheques + " WHERE c.id = @chequeId", new { chequeId }, tx)
+            ?? throw new InvalidOperationException("This cheque no longer exists.");
+        if (c.Status != "DRAFT" || c.PrintSentAt != null)
+            throw new InvalidOperationException("Only a draft that was never sent to the printer can be deleted. Void it instead.");
+
+        conn.Execute("DELETE FROM cheque_print WHERE cheque_id = @chequeId AND kind = 'TEST'", new { chequeId }, tx);
+        conn.Execute("DELETE FROM planned_payment_done WHERE cheque_id = @chequeId", new { chequeId }, tx);
+        conn.Execute("DELETE FROM cheque WHERE id = @chequeId", new { chequeId }, tx);
+
+        new AuditWriter(conn).Write(_user, "CHEQUE_DRAFT_DELETED",
+            $"No. {c.NumberText}{Dot}{c.PayeeName}{Dot}{Money.Currency} {Money.Format(c.AmountCents ?? 0)}" +
+            $"{Dot}{c.BankLabel}{Dot}dated {c.ChequeDate}{Dot}number {c.NumberText} is free again", tx);
+
         tx.Commit();
     }
 
@@ -447,7 +475,8 @@ public class ChequeService
             @"SELECT b.id AS Id, b.first_number AS First, b.last_number AS Last, b.start_number AS Start,
                      b.is_active AS BookActive, a.is_active AS AccountActive,
                      a.bank_name AS BankName, a.account_no_last4 AS Last4,
-                     (SELECT MAX(cheque_number) FROM cheque WHERE cheque_book_id = b.id) AS Highest
+                     (SELECT MAX(cheque_number) FROM cheque WHERE cheque_book_id = b.id) AS Highest,
+                     " + FreeNumberSql + @" AS Free
               FROM cheque_book b JOIN bank_account a ON a.id = b.bank_account_id
               WHERE b.id = @bookId", new { bookId }, tx)
             ?? throw new InvalidOperationException("This cheque book no longer exists.");
@@ -457,9 +486,21 @@ public class ChequeService
         return book;
     }
 
-    // The leaf after the highest one used, but never before the book's starting leaf
-    // (leaves used before this system came into use are skipped)
-    private static int Next(BookRow book) => Math.Max((book.Highest ?? book.First - 1) + 1, book.Start ?? book.First);
+    // The lowest leaf not used yet, never before the book's starting leaf (leaves used before this system are skipped).
+    // Normally that is the leaf after the highest one used; after the Admin deleted a draft, its number comes first.
+    private static int Next(BookRow book) => book.Free ?? Math.Max((book.Highest ?? book.First - 1) + 1, book.Start ?? book.First);
+
+    // SQL for the lowest unused number of cheque book "b" (at or after its starting leaf)
+    internal const string FreeNumberSql = @"
+        CASE WHEN NOT EXISTS (SELECT 1 FROM cheque f WHERE f.cheque_book_id = b.id
+                                AND f.cheque_number = COALESCE(b.start_number, b.first_number))
+             THEN COALESCE(b.start_number, b.first_number)
+             ELSE (SELECT MIN(f.cheque_number) + 1 FROM cheque f
+                   WHERE f.cheque_book_id = b.id
+                     AND f.cheque_number >= COALESCE(b.start_number, b.first_number)
+                     AND NOT EXISTS (SELECT 1 FROM cheque g WHERE g.cheque_book_id = b.id
+                                       AND g.cheque_number = f.cheque_number + 1))
+        END";
 
     private static int NextNumber(BookRow book)
     {
@@ -479,6 +520,7 @@ public class ChequeService
         public string BankName { get; set; } = "";
         public string? Last4 { get; set; }
         public int? Highest { get; set; }
+        public int? Free { get; set; }
         public int? Start { get; set; }
         public long AccountId { get; set; }
     }

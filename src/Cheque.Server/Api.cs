@@ -131,10 +131,12 @@ public sealed class Api
             return Results.Ok();
         }, adminOnly: true));
 
-        // The Admin can rename anyone; everyone else only themselves
+        // Only the Admin can change a name, and only someone else's: nobody changes their own name (the Admin included),
+        // so the records always show the same name
         app.MapPost("/api/users/rename", (HttpContext ctx, UserRequest r) => Signed(ctx, t =>
         {
-            if (!t.IsAdmin && r.Name != t.User) return Fail(403, "Only the Admin can change another person's name.");
+            if (!t.IsAdmin) return Fail(403, "Only the Admin can change a person's name.");
+            if (r.Name == t.User) return Fail(403, "Your own name cannot be changed.");
             lock (_keyFileGate) KeyVault.SetDisplayName(t.Company.KeyFile, r.Name, r.Value ?? "");
             foreach (var other in _tickets.ForUser(t.Company.Id, r.Name)) other.DisplayName = (r.Value ?? "").Trim();
             return Results.Ok();
