@@ -21,6 +21,9 @@ public static class ServerSharing
     public const string ServiceName = "ChequeSystemServer";
     public const string FirewallRule = "Cheque System Server";
 
+    // The server runs under its own Windows account with only the rights it needs (not as SYSTEM)
+    public const string ServiceAccount = @"NT SERVICE\" + ServiceName;
+
     // Installed next to the program by the installer
     public static string ExePath => Path.Combine(AppContext.BaseDirectory, "server", "ChequeServer.exe");
     public static bool ExeFound => File.Exists(ExePath);
@@ -91,7 +94,8 @@ public static class ServerSharing
             sc.exe stop {ServiceName} >nul 2>&1
             sc.exe delete {ServiceName} >nul 2>&1
             timeout /t 2 /nobreak >nul
-            sc.exe create {ServiceName} binPath= "\"{ExePath}\"" start= delayed-auto DisplayName= "Cheque System Server"
+            sc.exe create {ServiceName} binPath= "\"{ExePath}\"" start= delayed-auto obj= "{ServiceAccount}" DisplayName= "Cheque System Server"
+            icacls "{AppPaths.DataDir.TrimEnd('\\')}" /grant "{ServiceAccount}":(OI)(CI)M /T >nul 2>&1
             sc.exe description {ServiceName} "Shares the Cheque System company files with the other office PCs."
             sc.exe failure {ServiceName} reset= 86400 actions= restart/10000/restart/10000/restart/60000
             netsh advfirewall firewall delete rule name="{FirewallRule}" >nul 2>&1
@@ -121,13 +125,22 @@ public static class ServerSharing
         return RunAsAdmin(script.ToString());
     }
 
-    // Read-only on the network: other PCs can find the file and its .nd file; they never write to the folder
-    private static string ShareCommands(string folder) => $"""
-        net share "{ShareName(folder)}" /delete /y >nul 2>&1
-        net share "{ShareName(folder)}"="{folder.TrimEnd('\\')}" /GRANT:Everyone,READ /REMARK:"Cheque System company files"
-        icacls "{folder.TrimEnd('\\')}" /grant *S-1-1-0:(OI)(CI)RX >nul 2>&1
+    // Read-only on the network, and only the small .nd files can be opened from other PCs: they can see the company
+    // file in the folder and read its .nd file, but the database, its key file and the backups cannot be copied over
+    // the network (S-1-5-2 = anyone connecting over the network). The server's own account may work in the folder.
+    private static string ShareCommands(string folder)
+    {
+        var f = folder.TrimEnd('\\');
+        return $"""
+            net share "{ShareName(folder)}" /delete /y >nul 2>&1
+            net share "{ShareName(folder)}"="{f}" /GRANT:Everyone,READ /REMARK:"Cheque System company files"
+            icacls "{f}" /grant *S-1-1-0:(OI)(CI)RX >nul 2>&1
+            icacls "{f}" /grant "{ServiceAccount}":(OI)(CI)M /T >nul 2>&1
+            icacls "{f}" /deny *S-1-5-2:(OI)(IO)(RD) >nul 2>&1
+            icacls "{f}\*.nd" /grant *S-1-5-2:(R) >nul 2>&1
 
-        """;
+            """;
+    }
 
     private static bool RunAsAdmin(string script)
     {

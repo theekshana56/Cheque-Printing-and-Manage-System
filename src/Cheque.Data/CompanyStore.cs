@@ -254,7 +254,30 @@ public static class NdFile
     public static void Write(CompanyInfo c, NdInfo info)
     {
         try { File.WriteAllText(c.NdFile, JsonSerializer.Serialize(info, Json)); }
-        catch { /* written again the next time the server starts */ }
+        catch { return; /* written again the next time the server starts */ }
+        AllowNetworkRead(c.NdFile);
+    }
+
+    // The shared folder is closed to other PCs except for the .nd files (see ServerSharing): this one may be read.
+    // Only works for whoever made the file (the server or the Admin); otherwise the right is already there.
+    private static void AllowNetworkRead(string file)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try
+        {
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                "icacls.exe", $"\"{file}\" /grant *S-1-5-2:(R)")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            });
+            if (p == null) return;
+            p.StandardOutput.ReadToEnd();
+            p.WaitForExit(10_000);
+        }
+        catch { /* the Share step sets it as well */ }
     }
 
     public static NdInfo? Read(string ndFile)

@@ -241,6 +241,25 @@ public class RemoteEndToEndTests : IClassFixture<LiveServer>
     }
 
     [Fact]
+    public void A_signed_in_person_cannot_set_a_new_password_without_the_current_one()
+    {
+        var (client, _, _) = _s.NewAccountant();
+        Assert.Equal(403, Assert.Throws<ServerException>(() => client.NewPassword("Taken-Over-Password-1")).Status);
+    }
+
+    [Fact]
+    public void An_accountant_cannot_change_Admin_settings_through_the_server()
+    {
+        var (client, _, _) = _s.NewAccountant();
+        using var c = LiveServer.Remote(client)();
+        Assert.ThrowsAny<SqliteException>(() => c.Execute(
+            @"INSERT INTO app_setting (setting_key, setting_value) VALUES ('large_amount_cents', '1')
+              ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value"));
+        Assert.ThrowsAny<SqliteException>(() => c.Execute(
+            "INSERT INTO change_log (at, user_name, table_name, action) VALUES ('now', 'admin', 'payee', 'ADD')"));
+    }
+
+    [Fact]
     public void An_accountant_cannot_do_Admin_work()
     {
         var (client, _, _) = _s.NewAccountant();

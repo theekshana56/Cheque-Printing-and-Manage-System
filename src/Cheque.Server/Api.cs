@@ -16,6 +16,10 @@ public sealed class Api
     private readonly DbSessions _sessions;
     private readonly object _keyFileGate = new();     // one change to the users file at a time
 
+    // Each password check takes about 64 MB of memory for a moment (that is what makes guessing slow).
+    // At most two run at the same time, so many sign-in attempts sent at once cannot use up the server's memory.
+    private readonly SemaphoreSlim _passwordChecks = new(2, 2);
+
     public Api(ServerPaths paths, Tickets tickets, LoginLimiter limiter, DbSessions sessions)
     {
         _paths = paths;
@@ -42,7 +46,7 @@ public sealed class Api
                 .Select(u => new UserInfo(u.Name, u.DisplayName, u.Role, false)).ToList());
         }));
 
-        app.MapPost("/api/login", (HttpContext ctx, LoginRequest r) => Safe(() => Login(ctx, r)));
+        app.MapPost("/api/login", (HttpContext ctx, LoginRequest r) => Safe(() => OnePasswordCheck(() => Login(ctx, r))));
 
         // ---------- signed in ----------
         app.MapPost("/api/logout", (HttpContext ctx) => Signed(ctx, t =>
@@ -56,7 +60,7 @@ public sealed class Api
         app.MapPost("/api/ping", (HttpContext ctx) => Signed(ctx, _ => Results.Ok(), allowMustChange: true));
 
         // The lock screen: is this still the right person?
-        app.MapPost("/api/password/verify", (HttpContext ctx, PasswordRequest r) => Signed(ctx, t =>
+        app.MapPost("/api/password/verify", (HttpContext ctx, PasswordRequest r) => Signed(ctx, t => OnePasswordCheck(() =>
         {
             var locked = _limiter.SecondsLocked(LimitKey(t.Company.Id, t.User), t.Ip);
             if (locked > 0) return Fail(429, $"Too many wrong attempts. Try again in {locked} s.", locked);
@@ -69,18 +73,21 @@ public sealed class Api
             }
             System.Security.Cryptography.CryptographicOperations.ZeroMemory(master);
             return Results.Ok();
-        }));
+        })));
 
         // First sign-in with a temporary password: the person chooses their own
         app.MapPost("/api/password/new", (HttpContext ctx, PasswordRequest r) => Signed(ctx, t =>
         {
+            // Only right after a temporary password. Any other time the current password is needed (Change my password),
+            // so nobody can take over a PC that was left signed in.
+            if (!t.MustChange) return Fail(403, "Please use \"Change my password\" and type your current password.");
             CheckNewPassword(r.Password);
             lock (_keyFileGate) KeyVault.SetPassword(t.Company.KeyFile, t.User, r.Password, t.Master);
             t.MustChange = false;
             return Results.Ok();
         }, allowMustChange: true));
 
-        app.MapPost("/api/password/change", (HttpContext ctx, ChangePasswordRequest r) => Signed(ctx, t =>
+        app.MapPost("/api/password/change", (HttpContext ctx, ChangePasswordRequest r) => Signed(ctx, t => OnePasswordCheck(() =>
         {
             var locked = _limiter.SecondsLocked(LimitKey(t.Company.Id, t.User), t.Ip);
             if (locked > 0) return Fail(429, $"Too many wrong attempts. Try again in {locked} s.", locked);
@@ -94,7 +101,7 @@ public sealed class Api
                 return Fail(422, "Your current password is not right.");
             }
             return Results.Ok();
-        }));
+        })));
 
         // ---------- users (Admin) ----------
         app.MapPost("/api/users/list", (HttpContext ctx) => Signed(ctx, t =>
@@ -220,6 +227,16 @@ public sealed class Api
                                            Convert.ToBase64String(FieldCrypto.FieldKeyFor(master))));
     }
 
+    // Runs one password check at a time slot (see _passwordChecks). The "too many attempts" check happens inside,
+    // so attempts that were waiting see the wrong attempts recorded just before them.
+    private IResult OnePasswordCheck(Func<IResult> work)
+    {
+        if (!_passwordChecks.Wait(TimeSpan.FromSeconds(20)))
+            return Fail(503, "The main PC is busy. Please try again in a moment.");
+        try { return work(); }
+        finally { _passwordChecks.Release(); }
+    }
+
     // Wrong attempts are counted per person per company
     private static string LimitKey(string companyId, string user) => companyId + "/" + user;
 
@@ -271,8 +288,9 @@ public sealed class Api
         }
         catch (Exception ex)
         {
+            // The details stay in the server log on the main PC; the PC only gets a plain message
             ServerLog.Write("Error: " + ex);
-            return Fail(500, "The server could not do this: " + ex.Message);
+            return Fail(500, "The main PC could not do this. The details are in its server log.");
         }
     }
 

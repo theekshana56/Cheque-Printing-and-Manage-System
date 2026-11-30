@@ -66,7 +66,14 @@ public static class CompanyOpener
                 ?? throw new InvalidOperationException(
                     "This company file is on another PC but is not shared there. On that PC, sign in to the company as Admin " +
                     "and use Settings › Share this database.");
+
+            // The .nd file comes over the network. If the main PC's fingerprint is not the one this PC knew, it could be
+            // a fake server set up to collect passwords: ask before going on.
+            if (KnownServers.Changed(nd) && !ConfirmChangedServer(nd))
+                throw new InvalidOperationException(
+                    "The company was not opened, because the main PC's security fingerprint has changed. Ask your Admin.");
             ServerConnection.Connect(nd);
+            KnownServers.Remember(nd);
             AppPaths.OpenOnServer(nd.Company, Path.GetFileNameWithoutExtension(full), full);
         }
         else
@@ -78,6 +85,54 @@ public static class CompanyOpener
             AppPaths.OpenLocal(company);
         }
         RecentCompanies.Touch(full);
+    }
+
+    private static bool ConfirmChangedServer(NdInfo nd)
+    {
+        var text =
+            $"The main PC ({nd.Machine}) has a different security fingerprint from the last time this company was opened here.\n\n" +
+            "This is expected only if your Admin reinstalled the Cheque System on the main PC, or turned sharing off and on again.\n\n" +
+            "If you are not sure, click No and ask your Admin before you type your password.\n\nOpen the company anyway?";
+        var answer = Application.Current.Dispatcher.Invoke(() =>
+            MessageBox.Show(text, "Main PC changed", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No));
+        return answer == MessageBoxResult.Yes;
+    }
+}
+
+// The main PCs this Windows user has connected to, and the fingerprint each one had (kept in this user's own folder,
+// which other people on this PC cannot change). Like a browser remembering a site's certificate.
+public static class KnownServers
+{
+    private record Entry(string Machine, string Pin, DateTime At);
+
+    private static string ListFile => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ChequeSystem", "known-servers.json");
+
+    private static Dictionary<string, Entry> Load()
+    {
+        try
+        {
+            return File.Exists(ListFile)
+                ? JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(ListFile)) ?? new()
+                : new();
+        }
+        catch { return new(); }
+    }
+
+    // True if this company was opened here before with a different main PC fingerprint
+    public static bool Changed(NdInfo nd)
+        => Load().TryGetValue(nd.Company, out var known) && !string.Equals(known.Pin, nd.Pin, StringComparison.OrdinalIgnoreCase);
+
+    public static void Remember(NdInfo nd)
+    {
+        try
+        {
+            var all = Load();
+            all[nd.Company] = new Entry(nd.Machine, nd.Pin, DateTime.UtcNow);
+            Directory.CreateDirectory(Path.GetDirectoryName(ListFile)!);
+            File.WriteAllText(ListFile, JsonSerializer.Serialize(all));
+        }
+        catch { /* only a safety check */ }
     }
 }
 

@@ -22,8 +22,9 @@ public static class SqlGuard
     // Kept here so the garbage collector never removes the callback while SQLite still uses it
     private static readonly delegate_authorizer Callback = Check;
 
-    // Tables only the program itself may write (the list of applied database changes)
-    private static readonly HashSet<string> SystemTables = new(StringComparer.OrdinalIgnoreCase) { "schema_version" };
+    // Tables only the program itself may write: the list of applied database changes, and the change history
+    // (written only by the database's own triggers, so a PC cannot add false entries to it)
+    private static readonly HashSet<string> SystemTables = new(StringComparer.OrdinalIgnoreCase) { "schema_version", "change_log" };
 
     // Functions that could read or write files or export the database
     private static readonly HashSet<string> BlockedFunctions = new(StringComparer.OrdinalIgnoreCase)

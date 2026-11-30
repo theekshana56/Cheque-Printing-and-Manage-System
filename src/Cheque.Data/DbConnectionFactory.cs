@@ -10,6 +10,10 @@ public class DbConnectionFactory
     // entries under this name (see 0017_audit_true_user.sql). Empty on a single PC: no check.
     public string? SessionUser { get; init; }
 
+    // Set by the shared server: that person's role ("admin" or "accountant"). The database itself then refuses
+    // Admin-only changes from anyone else (see 0018_change_history.sql). Empty on a single PC: no check.
+    public string? SessionRole { get; init; }
+
     // Set by the shared server for connections that run what client PCs send: commands that could change the
     // database's structure, its key or its protections are refused (see SqlGuard).
     public bool Guarded { get; init; }
@@ -53,6 +57,8 @@ public class DbConnectionFactory
 
         var user = string.IsNullOrEmpty(SessionUser) ? null : SessionUser;
         conn.CreateFunction("app_session_user", () => user);
+        var role = string.IsNullOrEmpty(SessionRole) ? null : SessionRole;
+        conn.CreateFunction("app_session_role", () => role);
 
         if (Guarded) Cheque.Data.SqlGuard.Attach(conn);     // always last: the setup above needs commands the guard refuses
     }

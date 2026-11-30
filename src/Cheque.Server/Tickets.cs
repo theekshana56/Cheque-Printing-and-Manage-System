@@ -83,9 +83,24 @@ public sealed class LoginLimiter
     private readonly object _gate = new();
     private readonly List<(DateTime At, string User, string Ip)> _failures = new();
 
+    // Wrong attempts are kept for a day at most, and never more than this many (old ones go first),
+    // so a flood of wrong sign-ins cannot make the list grow without end
+    public const int MaxKept = 5000;
+
     public void RecordFailure(string user, string ip)
     {
-        lock (_gate) _failures.Add((DateTime.UtcNow, user, ip));
+        lock (_gate)
+        {
+            _failures.Add((DateTime.UtcNow, user, ip));
+            var dayAgo = DateTime.UtcNow.AddDays(-1);
+            _failures.RemoveAll(f => f.At < dayAgo);
+            if (_failures.Count > MaxKept) _failures.RemoveRange(0, _failures.Count - MaxKept);
+        }
+    }
+
+    public int Count
+    {
+        get { lock (_gate) return _failures.Count; }
     }
 
     public int SecondsLocked(string user, string ip)

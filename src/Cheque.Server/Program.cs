@@ -6,6 +6,10 @@ using Cheque.Server;
 // For a test it can also be started by hand:  dotnet run --project src/Cheque.Server
 
 var paths = ServerPaths.Default();
+
+// Run by the installer: give the server its own Windows account and protect the shared folders, then stop
+if (args.Contains("--prepare-service")) return ServiceSetup.Prepare(paths);
+
 ServerLog.Init(paths);
 
 // Data from older versions becomes company files (once)

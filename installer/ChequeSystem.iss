@@ -1,5 +1,5 @@
 ﻿#define AppName "Cheque System"
-#define AppVersion "1.2.6"
+#define AppVersion "1.2.7"
 #define AppExe "Cheque.App.exe"
 
 [Setup]
@@ -50,6 +50,9 @@ Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
+; On a main PC that shares its data: run the server under its own Windows account (not SYSTEM) and make sure the
+; database, key files and backups cannot be copied over the network. Does nothing on other PCs.
+Filename: "{app}\server\ChequeServer.exe"; Parameters: "--prepare-service"; Flags: runhidden skipifdoesntexist
 ; If this PC shares its data (main PC), start the server again after the update. Harmless on other PCs.
 Filename: "{sys}\sc.exe"; Parameters: "start ChequeSystemServer"; Flags: runhidden
 Filename: "{app}\{#AppExe}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser

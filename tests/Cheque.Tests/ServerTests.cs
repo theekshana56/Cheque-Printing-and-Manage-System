@@ -125,6 +125,78 @@ public class ServerTests
         Assert.Equal(19, ex.SqliteErrorCode);
     }
 
+    // A connection like the server gives a PC, with the person's role
+    private static Func<IDbConnection> GuardedAs(string path, string user, string role)
+    {
+        var factory = new DbConnectionFactory(path) { SessionUser = user, SessionRole = role, Guarded = true };
+        return () => factory.Open(Key);
+    }
+
+    [Fact]
+    public void An_accountant_cannot_change_Admin_settings_even_by_hand()
+    {
+        var path = NewDb();
+        using (var c = GuardedAs(path, "nimal", KeyVault.AccountantRole)())
+        {
+            Assert.ThrowsAny<SqliteException>(() => c.Execute(
+                "INSERT INTO app_setting (setting_key, setting_value) VALUES ('voids_per_day', '99')"));
+            Assert.ThrowsAny<SqliteException>(() => c.Execute(
+                "INSERT INTO app_setting (setting_key, setting_value) VALUES ('email.smtp_host', 'evil.example')"));
+            Assert.ThrowsAny<SqliteException>(() => c.Execute(
+                "INSERT INTO user_profile (user_name, updated_by, updated_at) VALUES ('admin', 'nimal', 'now')"));
+
+            // Their own things still work
+            c.Execute("INSERT INTO app_setting (setting_key, setting_value) VALUES ('find_searches:nimal', '[]')");
+            c.Execute("INSERT INTO user_profile (user_name, updated_by, updated_at) VALUES ('nimal', 'nimal', 'now')");
+        }
+
+        // The Admin can
+        using var a = GuardedAs(path, "admin", KeyVault.AdminRole)();
+        a.Execute("INSERT INTO app_setting (setting_key, setting_value) VALUES ('voids_per_day', '5')");
+    }
+
+    [Fact]
+    public void Every_change_is_kept_in_the_change_history_and_it_cannot_be_faked_or_erased()
+    {
+        var path = NewDb();
+        var open = GuardedAs(path, "nimal", KeyVault.AccountantRole);
+        var payees = new PayeeService(open, "nimal");
+        var id = payees.Add(new Payee { Name = "ABC Traders" });
+
+        // A change made "by hand", without the program writing anything into the activity log
+        using var c = open();
+        c.Execute("UPDATE payee SET name = 'XYZ Traders' WHERE id = @id", new { id });
+
+        var rows = c.Query<(string User, string Action, string Details)>(
+            "SELECT user_name, action, details FROM change_log WHERE table_name = 'payee' ORDER BY id").ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, r => Assert.Equal("nimal", r.User));
+        Assert.Equal("CHANGE", rows[1].Action);
+        Assert.Contains("XYZ Traders", rows[1].Details);
+
+        Assert.ThrowsAny<SqliteException>(() => c.Execute("DELETE FROM change_log"));
+        Assert.ThrowsAny<SqliteException>(() => c.Execute("UPDATE change_log SET user_name = 'admin'"));
+        Assert.ThrowsAny<SqliteException>(() => c.Execute(
+            "INSERT INTO change_log (at, user_name, table_name, action) VALUES ('now', 'admin', 'payee', 'ADD')"));
+    }
+
+    [Fact]
+    public void The_mail_password_is_never_written_into_the_change_history()
+    {
+        using var c = new DbConnectionFactory(NewDb()).Open(Key);
+        c.Execute("INSERT INTO app_setting (setting_key, setting_value) VALUES ('email.smtp_password', 'v1:secret-value')");
+        var details = c.ExecuteScalar<string>("SELECT details FROM change_log WHERE row_id = 'email.smtp_password'");
+        Assert.DoesNotContain("secret", details);
+    }
+
+    [Fact]
+    public void The_list_of_wrong_attempts_cannot_grow_without_end()
+    {
+        var limiter = new LoginLimiter();
+        for (var i = 0; i < LoginLimiter.MaxKept + 500; i++) limiter.RecordFailure("user" + i, "10.0.0." + (i % 250));
+        Assert.Equal(LoginLimiter.MaxKept, limiter.Count);
+    }
+
     [Fact]
     public void Wrong_passwords_lock_out_the_person_and_the_PC()
     {
@@ -191,7 +263,7 @@ public class ServerTests
 
     [Fact]
     public void The_newest_database_change_is_known()
-        => Assert.EndsWith("0017_audit_true_user.sql", Migrator.LatestScript());
+        => Assert.EndsWith("0018_change_history.sql", Migrator.LatestScript());
 
     // Sends a value through JSON and back, as it really travels between the server and a PC
     private static T OverTheWire<T>(T value)
