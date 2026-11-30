@@ -46,6 +46,8 @@
         <DockPanel Grid.Row="4" Margin="0,16,0,0" LastChildFill="False">
             <Button x:Name="ForgetButton" DockPanel.Dock="Left" Classes="link" IsEnabled="False"
                     Click="Forget_Click">Remove from list</Button>
+            <Button DockPanel.Dock="Left" Classes="link" Click="MainPc_Click"
+                    ToolTip.Tip="Open a company that the main PC shares with the office">Open from the main PC…</Button>
             <Button x:Name="OpenSelectedButton" DockPanel.Dock="Right" Classes="primary" IsEnabled="False"
                     Click="OpenSelected_Click">Open</Button>
         </DockPanel>

@@ -25,10 +25,27 @@ public static class Session
         DisplayName = string.IsNullOrWhiteSpace(displayName) ? (role == KeyVault.AdminRole ? "Admin" : user) : displayName;
     }
 
+    // Signed in on the main PC's server: only the value key comes to this Mac
+    public static void StartConnected(string user, string role, string displayName, FieldCipher cipher)
+    {
+        UserName = user;
+        Role = role;
+        MasterKey = null;
+        Cipher = cipher;
+        DisplayName = string.IsNullOrWhiteSpace(displayName) ? (role == KeyVault.AdminRole ? "Admin" : user) : displayName;
+    }
+
+    // After the Admin changes a name in Users (nobody changes their own name)
+    public static void Rename(string displayName)
+    {
+        if (!string.IsNullOrWhiteSpace(displayName)) DisplayName = displayName.Trim();
+    }
+
     public static void Clear()
     {
         if (MasterKey != null) CryptographicOperations.ZeroMemory(MasterKey);
         Cipher?.Wipe();
+        try { if (ServerConnection.Client?.Ticket != null) ServerConnection.Client.Logout(); } catch { /* signing out must always work */ }
         MasterKey = null;
         Cipher = null;
         UserName = Role = DisplayName = "";

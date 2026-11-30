@@ -390,6 +390,7 @@ public partial class PrintChequeWindow : Window
         }
         _awaitingAnswer = false;
         Printed = true;
+        Reminders.SendEmailSoon();                     // payment advice to the payee, when it is turned on
         Close();
     }
 

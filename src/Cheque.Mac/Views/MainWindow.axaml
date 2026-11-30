@@ -8,40 +8,72 @@
         <!-- Menu -->
         <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
             <DockPanel Margin="14,20,14,16">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="6,0,0,22">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="6,0,0,14">
                     <Image Source="avares://ChequeSystem/Assets/logo.png" Width="40" Height="40"/>
                     <TextBlock Text="Cheque System" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Bottom" Spacing="4">
-                    <TextBlock x:Name="UserText" FontWeight="SemiBold" Margin="8,0,0,0"/>
-                    <TextBlock x:Name="RoleText" Classes="hint" Margin="8,0,0,6"/>
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="6,0,0,2">
+                        <ContentControl x:Name="AvatarHost" Width="38" Height="38"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="UserText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="160"/>
+                            <TextBlock x:Name="RoleText" Classes="hint"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="2,0,0,4">
+                        <Button Classes="link" Click="Profile_Click">My profile</Button>
+                        <Button Classes="link" Click="ChangePassword_Click">Password</Button>
+                    </StackPanel>
                     <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                             Click="SignOut_Click">Sign out</Button>
                 </StackPanel>
 
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="2">
                     <Button x:Name="HomeNav" Classes="nav" Tag="home" Click="Nav_Click">Home</Button>
                     <Button x:Name="ChequesNav" Classes="nav" Tag="cheques" Click="Nav_Click">Cheques</Button>
+                    <Button x:Name="CalendarNav" Classes="nav" Tag="calendar" Click="Nav_Click">Calendar</Button>
+                    <Button x:Name="NotificationsNav" Classes="nav" Tag="notifications" Click="Nav_Click">Notifications</Button>
                     <Button x:Name="PayeesNav" Classes="nav" Tag="payees" Click="Nav_Click">Payees</Button>
                     <Button x:Name="BanksNav" Classes="nav" Tag="banks" Click="Nav_Click">Bank accounts</Button>
+                    <Button x:Name="BackupNav" Classes="nav" Tag="backup" Click="Nav_Click">Backup</Button>
+                    <Button x:Name="ActivityNav" Classes="nav" Tag="activity" Click="Nav_Click">Activity log</Button>
+                    <Button x:Name="ReportsNav" Classes="nav" Tag="reports" Click="Nav_Click">Reports</Button>
+                    <Button x:Name="UsersNav" Classes="nav" Tag="users" Click="Nav_Click">Users</Button>
+                    <Button x:Name="SettingsNav" Classes="nav" Tag="settings" Click="Nav_Click">Settings</Button>
                     <Button x:Name="PrintTestNav" Classes="nav" Tag="printtest" Click="Nav_Click">Printer test</Button>
-                    <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                            Margin="0,14,0,0" Click="Find_Click" ToolTip.Tip="Find cheques (⌘F)">Find cheques…</Button>
-                    <TextBlock Classes="hint" Margin="14,18,8,0" TextWrapping="Wrap"
-                               Text="Calendar, reports, activity log, backups, users and settings come in the next phase."/>
                 </StackPanel>
+                </ScrollViewer>
             </DockPanel>
         </Border>
 
         <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
-            <StackPanel Margin="32,20,32,0">
-                <TextBlock x:Name="CompanyTopText" FontSize="17" FontWeight="SemiBold"/>
-                <TextBlock x:Name="WhereTopText" Classes="hint"/>
-            </StackPanel>
+            <DockPanel Margin="32,18,32,0">
+                <Button DockPanel.Dock="Right" Classes="secondary" VerticalAlignment="Center" Click="Find_Click"
+                        ToolTip.Tip="Find cheques (⌘F)">Find cheques…</Button>
+                <StackPanel>
+                    <TextBlock x:Name="CompanyTopText" FontSize="17" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="WhereTopText" Classes="hint"/>
+                </StackPanel>
+            </DockPanel>
             <ContentControl x:Name="PageHost" Grid.Row="1" Margin="32,16,32,8"/>
             <TextBlock x:Name="VersionText" Grid.Row="2" Classes="hint" FontSize="11"
                        HorizontalAlignment="Right" Margin="0,0,20,10"/>
+
+            <!-- A short notice in the corner (payment reminders), like the Windows pop-ups -->
+            <Border x:Name="ToastBox" Grid.RowSpan="3" Width="340" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                    Margin="0,0,20,34" Padding="16,12" CornerRadius="10" Background="White" BorderThickness="1"
+                    BorderBrush="{StaticResource LineBrush}" IsVisible="False" BoxShadow="0 6 24 0 #33101828">
+                <StackPanel Spacing="6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Classes="link" Padding="4,0" Click="ToastClose_Click">✕</Button>
+                        <TextBlock x:Name="ToastTitle" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <TextBlock x:Name="ToastBody" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <Button x:Name="ToastAction" Classes="primary" HorizontalAlignment="Left" Click="ToastAction_Click"/>
+                </StackPanel>
+            </Border>
         </Grid>
     </Grid>
 </Window>

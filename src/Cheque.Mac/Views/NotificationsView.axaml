@@ -1,0 +1,50 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Cheque.Mac.Views.NotificationsView">
+    <Grid RowDefinitions="Auto,Auto,*">
+        <DockPanel LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left">
+                <TextBlock Text="Notifications" Classes="title"/>
+                <TextBlock x:Name="SubtitleText" Classes="hint"/>
+            </StackPanel>
+            <Button x:Name="ReadAllButton" DockPanel.Dock="Right" Classes="secondary" VerticalAlignment="Center" Click="ReadAll_Click">Mark all as read</Button>
+        </DockPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,14,0,10">
+            <RadioButton x:Name="ShowAll" Classes="chip" GroupName="ntab" IsChecked="True" Content="All" IsCheckedChanged="Filter_Changed"/>
+            <RadioButton x:Name="ShowUnread" Classes="chip" GroupName="ntab" Content="Unread" IsCheckedChanged="Filter_Changed"/>
+            <RadioButton x:Name="ShowPayments" Classes="chip" GroupName="ntab" Content="Payments" IsCheckedChanged="Filter_Changed"/>
+            <RadioButton x:Name="ShowSystem" Classes="chip" GroupName="ntab" Content="System" IsCheckedChanged="Filter_Changed"/>
+        </StackPanel>
+        <Grid Grid.Row="2">
+            <TextBlock x:Name="EmptyText" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False"/>
+            <ScrollViewer>
+                <ItemsControl x:Name="NoteList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Classes="card" Padding="16,12" Margin="0,0,10,8">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Spacing="2" Margin="12,0,0,0">
+                                        <Button Classes="link" Content="Open" Click="Action_Click" IsVisible="{Binding !IsDone}"/>
+                                        <Button Classes="link" Content="Mark as read" Click="Read_Click" IsVisible="{Binding IsNew}"/>
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Ellipse Width="8" Height="8" Fill="#0F4C81" IsVisible="{Binding IsNew}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Body}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+                                            <TextBlock Text="{Binding KindText}" Classes="hint" FontSize="12"/>
+                                            <TextBlock Text="{Binding TimeText}" Classes="hint" FontSize="12"/>
+                                            <TextBlock Text="{Binding StateText}" FontSize="12" Foreground="#067647" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

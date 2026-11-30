@@ -1,0 +1,161 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.EmailSettingsWindow"
+        Title="Email" Width="760" Height="700" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="28,12">
+            <DockPanel>
+                <Button x:Name="TestButton" DockPanel.Dock="Left" Classes="secondary" Click="Test_Click">Send test email</Button>
+                <Button DockPanel.Dock="Right" Classes="primary" Click="Save_Click">Save</Button>
+                <Button DockPanel.Dock="Right" Classes="secondary" Margin="0,0,10,0" HorizontalAlignment="Right" Click="Close_Click">Close</Button>
+            </DockPanel>
+        </Border>
+
+        <ScrollViewer>
+            <StackPanel Margin="28,22,28,20">
+                <TextBlock Text="Email" Classes="title"/>
+                <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Text="Payment advice to payees, reminders, security alerts, a daily summary and backup warnings. Emails are sent in the background, so printing never waits for them. The settings are shared with the Windows PCs."/>
+                <Border x:Name="MessageBanner" IsVisible="False" CornerRadius="8" Padding="14,10" Margin="0,14,0,0">
+                    <TextBlock x:Name="MessageText" TextWrapping="Wrap" FontSize="13"/>
+                </Border>
+
+                <!-- 1 -->
+                <Border Classes="card" Margin="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Text="1.  Send from" FontSize="15" FontWeight="SemiBold"/>
+                        <StackPanel Orientation="Horizontal" Spacing="18" Margin="0,8,0,0">
+                            <RadioButton x:Name="UseMicrosoft" GroupName="Provider" Content="Microsoft 365 / Outlook (recommended)" IsCheckedChanged="Provider_Changed"/>
+                            <RadioButton x:Name="UseSmtp" GroupName="Provider" Content="Another mail server" IsCheckedChanged="Provider_Changed"/>
+                        </StackPanel>
+
+                        <StackPanel x:Name="MicrosoftPanel" Margin="0,8,0,0">
+                            <TextBlock Classes="hint" TextWrapping="Wrap"
+                                       Text="You sign in with Microsoft in your web browser. The program never sees or stores the mailbox password."/>
+                            <Grid ColumnDefinitions="*,12,200">
+                                <StackPanel>
+                                    <TextBlock Text="Application (client) ID" Classes="label"/>
+                                    <TextBox x:Name="ClientIdBox" MaxLength="64"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Tenant" Classes="label"/>
+                                    <TextBox x:Name="TenantBox" MaxLength="64"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Text="From the app registration in the Microsoft Entra admin center (the same as on Windows). Leave Tenant as &quot;common&quot;, or enter your company's tenant ID."/>
+                            <DockPanel Margin="0,12,0,0">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Button x:Name="SignOutButton" Classes="link" Click="SignOut_Click">Sign out</Button>
+                                    <Button x:Name="SignInButton" Classes="primary" Click="SignIn_Click">Sign in with Microsoft</Button>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock x:Name="AccountTitle" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="AccountText" Classes="hint" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
+
+                        <StackPanel x:Name="SmtpPanel" Margin="0,8,0,0" IsVisible="False">
+                            <Grid ColumnDefinitions="*,12,110">
+                                <StackPanel>
+                                    <TextBlock Text="Mail server" Classes="label"/>
+                                    <TextBox x:Name="HostBox" MaxLength="120" Watermark="e.g. smtp.yourcompany.lk"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Port" Classes="label"/>
+                                    <TextBox x:Name="PortBox" MaxLength="5"/>
+                                </StackPanel>
+                            </Grid>
+                            <CheckBox x:Name="SslBox" Content="Use a secure connection (TLS)" Margin="0,10,0,0"/>
+                            <Grid ColumnDefinitions="*,12,*">
+                                <StackPanel>
+                                    <TextBlock Text="User name" Classes="label"/>
+                                    <TextBox x:Name="SmtpUserBox" MaxLength="120"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Password" Classes="label"/>
+                                    <TextBox x:Name="SmtpPasswordBox" PasswordChar="●"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="PasswordHint" Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            <Grid ColumnDefinitions="*,12,*">
+                                <StackPanel>
+                                    <TextBlock Text="Send from address" Classes="label"/>
+                                    <TextBox x:Name="FromBox" MaxLength="200"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Sender name" Classes="label"/>
+                                    <TextBox x:Name="FromNameBox" MaxLength="80"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2 -->
+                <Border Classes="card" Margin="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Text="2.  Who gets the office emails" FontSize="15" FontWeight="SemiBold"/>
+                        <TextBlock Text="Email addresses" Classes="label"/>
+                        <TextBox x:Name="RecipientsBox" MaxLength="1000"/>
+                        <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="Reminders, security alerts, the daily summary and backup warnings go here. Separate several addresses with commas. Payment advice goes to each payee's own email address (Payees page)."/>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3 -->
+                <Border Classes="card" Margin="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Text="3.  Which emails to send" FontSize="15" FontWeight="SemiBold"/>
+                        <CheckBox x:Name="KindAdvice" Margin="0,10,0,0" Content="Payment advice to payees: the cheque number, amount, date and bank when their cheque is printed"/>
+                        <CheckBox x:Name="KindReminder" Margin="0,8,0,0" Content="Payment reminders to every Admin and accountant (profile email) and the office addresses"/>
+                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="28,6,0,0">
+                            <TextBlock Text="Send" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="ReminderDaysBox" Width="80"/>
+                            <TextBlock Text="days before the due date" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <TextBlock x:Name="ReminderWho" Classes="hint" Margin="28,6,0,0" TextWrapping="Wrap"/>
+                        <CheckBox x:Name="KindAlert" Margin="0,10,0,0" Content="Security alerts: printed cheques voided or reprinted, wrong passwords, users changed, backups restored"/>
+                        <CheckBox x:Name="KindSummary" Margin="0,8,0,0" Content="Daily summary with the daily report PDF"/>
+                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="28,6,0,0">
+                            <TextBlock Text="Send at" VerticalAlignment="Center"/>
+                            <TextBox x:Name="SummaryTimeBox" Width="80" MaxLength="5"/>
+                            <TextBlock Text="for example 18:00, while the program is open" VerticalAlignment="Center" Classes="hint"/>
+                        </StackPanel>
+                        <CheckBox x:Name="KindBackup" Margin="0,10,0,0" Content="Backup warnings: no backup for 7 days, or an automatic backup failed"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Sent emails -->
+                <Border Classes="card" Margin="0,14,0,0">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="link" Click="Refresh_Click">Refresh</Button>
+                            <TextBlock Text="Sent emails" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock x:Name="OutboxEmpty" Text="Nothing has been sent yet." Classes="hint" Margin="0,8,0,0"/>
+                        <DataGrid x:Name="OutboxGrid" Margin="0,10,0,0" MaxHeight="300">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="When" Binding="{Binding WhenText}" Width="130"/>
+                                <DataGridTextColumn Header="What" Binding="{Binding KindText}" Width="130"/>
+                                <DataGridTextColumn Header="To" Binding="{Binding ToText}" Width="*"/>
+                                <DataGridTemplateColumn Header="Status" Width="150">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <Button Classes="link" Content="Retry" Click="Retry_Click" IsVisible="{Binding CanRetry}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

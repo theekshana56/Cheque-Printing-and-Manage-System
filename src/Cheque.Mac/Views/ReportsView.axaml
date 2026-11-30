@@ -1,0 +1,141 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Cheque.Mac.Views.ReportsView">
+    <Grid RowDefinitions="Auto,Auto,*">
+        <StackPanel>
+            <TextBlock Text="Reports" Classes="title"/>
+            <TextBlock Classes="hint" Text="Everything that was done with cheques, checked and exported to PDF or Excel."/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,14,0,12">
+            <RadioButton x:Name="TabRegister" Classes="chip" GroupName="rtab" IsChecked="True" Content="Cheque register" IsCheckedChanged="Tab_Changed"/>
+            <RadioButton x:Name="TabDaily" Classes="chip" GroupName="rtab" Content="Daily report" IsCheckedChanged="Tab_Changed"/>
+            <RadioButton x:Name="TabFlags" Classes="chip" GroupName="rtab" Content="Unusual activity" IsCheckedChanged="Tab_Changed"/>
+            <RadioButton x:Name="TabLog" Classes="chip" GroupName="rtab" Content="Activity log PDF" IsCheckedChanged="Tab_Changed"/>
+        </StackPanel>
+
+        <!-- Register -->
+        <Grid x:Name="RegisterPanel" Grid.Row="2" RowDefinitions="Auto,*">
+            <DockPanel Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" Classes="primary" Click="ExportRegister_Click">Export PDF</Button>
+                <Button DockPanel.Dock="Right" Classes="secondary" Margin="0,0,8,0" Click="ExportRegisterTable_Click">Export Excel / CSV</Button>
+                <TextBlock x:Name="GapText" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
+            </DockPanel>
+            <Border Grid.Row="1" Classes="card" Padding="0">
+                <DataGrid x:Name="RegisterGrid">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Book" Binding="{Binding BookId}" Width="60"/>
+                        <DataGridTextColumn Header="No." Binding="{Binding NumberText}" Width="80"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="75"/>
+                        <DataGridTextColumn Header="Payee" Binding="{Binding PayeeText}" Width="*"/>
+                        <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="140"/>
+                        <DataGridTextColumn Header="Date" Binding="{Binding ChequeDate}" Width="95"/>
+                        <DataGridTextColumn Header="Printed" Binding="{Binding PrintedText}" Width="130"/>
+                        <DataGridTextColumn Header="Voided" Binding="{Binding VoidedText}" Width="130"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+        </Grid>
+
+        <!-- Daily -->
+        <ScrollViewer x:Name="DailyPanel" Grid.Row="2" IsVisible="False">
+            <StackPanel Margin="0,0,10,0">
+                <DockPanel Margin="0,0,0,10">
+                    <Button DockPanel.Dock="Right" Classes="primary" Click="ExportDaily_Click">Export PDF</Button>
+                    <CalendarDatePicker x:Name="DayPicker" Width="180" HorizontalAlignment="Left" SelectedDateChanged="Day_Changed"/>
+                </DockPanel>
+                <TextBlock x:Name="DailySummary" FontWeight="SemiBold" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                <TextBlock Text="Printed" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <Border Classes="card" Padding="0">
+                    <DataGrid x:Name="DailyPrintedGrid" MaxHeight="200">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="No." Binding="{Binding NumberText}" Width="80"/>
+                            <DataGridTextColumn Header="Payee" Binding="{Binding PayeeText}" Width="*"/>
+                            <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="150"/>
+                            <DataGridTextColumn Header="Time" Binding="{Binding TimePrinted}" Width="70"/>
+                            <DataGridTextColumn Header="Written by" Binding="{Binding CreatedBy}" Width="110"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+                <TextBlock Text="Voided" FontWeight="SemiBold" Margin="0,14,0,4"/>
+                <Border Classes="card" Padding="0">
+                    <DataGrid x:Name="DailyVoidedGrid" MaxHeight="200">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="No." Binding="{Binding NumberText}" Width="80"/>
+                            <DataGridTextColumn Header="Payee" Binding="{Binding PayeeText}" Width="*"/>
+                            <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="150"/>
+                            <DataGridTextColumn Header="Time" Binding="{Binding TimeVoided}" Width="70"/>
+                            <DataGridTextColumn Header="Reason" Binding="{Binding VoidReason}" Width="120"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+                <TextBlock Text="Flagged" FontWeight="SemiBold" Margin="0,14,0,4"/>
+                <Border Classes="card" Padding="0">
+                    <DataGrid x:Name="DailyFlagsGrid" MaxHeight="200">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="What" Binding="{Binding Title}" Width="200"/>
+                            <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Flags -->
+        <Grid x:Name="FlagsPanel" Grid.Row="2" RowDefinitions="Auto,*" IsVisible="False">
+            <DockPanel Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" Classes="primary" Click="ExportFlags_Click">Export PDF</Button>
+                <Button DockPanel.Dock="Right" Classes="secondary" Margin="0,0,8,0" Click="ExportFlagsTable_Click">Export Excel / CSV</Button>
+                <TextBlock Classes="hint" VerticalAlignment="Center" Text="A flag is something worth a look. It is not proof of anything wrong."/>
+            </DockPanel>
+            <Border Grid.Row="1" Classes="card" Padding="0">
+                <DataGrid x:Name="FlagsGrid">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="What" Binding="{Binding Title}" Width="220"/>
+                        <DataGridTemplateColumn Header="Detail" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Margin="12,6"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+        </Grid>
+
+        <!-- Activity log PDF -->
+        <Grid x:Name="LogPanel" Grid.Row="2" ColumnDefinitions="*,16,*" IsVisible="False" VerticalAlignment="Top">
+            <Border Classes="card">
+                <StackPanel>
+                    <TextBlock Text="Export the activity log" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock Text="Period" Classes="label"/>
+                    <ComboBox x:Name="PeriodBox" SelectedIndex="1" Width="200">
+                        <ComboBoxItem>Today</ComboBoxItem>
+                        <ComboBoxItem>Last 7 days</ComboBoxItem>
+                        <ComboBoxItem>Last 30 days</ComboBoxItem>
+                        <ComboBoxItem>Everything</ComboBoxItem>
+                    </ComboBox>
+                    <CheckBox x:Name="RiskyOnlyBox" Content="Only actions that need attention" Margin="0,12,0,0"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,16,0,0">
+                        <Button Classes="primary" Click="ExportLog_Click">Export PDF</Button>
+                        <Button Classes="secondary" Click="ExportLogTable_Click">Export Excel / CSV</Button>
+                    </StackPanel>
+                    <TextBlock x:Name="LogMessage" Classes="hint" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="card">
+                <StackPanel>
+                    <TextBlock Text="Check an old PDF" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="Type the entry count and seal code printed on the PDF. This tells you whether the log today still holds exactly that history."/>
+                    <TextBlock Text="Entries" Classes="label"/>
+                    <TextBox x:Name="SealEntriesBox" Width="140" HorizontalAlignment="Left"/>
+                    <TextBlock Text="Seal code" Classes="label"/>
+                    <TextBox x:Name="SealCodeBox" Width="280" HorizontalAlignment="Left" FontFamily="Menlo, Consolas, monospace"/>
+                    <Button Classes="secondary" Margin="0,14,0,0" Click="CheckSeal_Click">Check</Button>
+                    <TextBlock x:Name="SealResult" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

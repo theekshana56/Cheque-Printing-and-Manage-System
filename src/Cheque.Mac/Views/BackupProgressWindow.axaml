@@ -1,0 +1,12 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.BackupProgressWindow"
+        Title="Backup" Width="440" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="28,24" Spacing="10">
+        <TextBlock x:Name="TitleText" Classes="subtitle" Text="Backing up…"/>
+        <TextBlock x:Name="BodyText" TextWrapping="Wrap" Text="A backup of the company file is being made. This takes a few seconds."/>
+        <ProgressBar x:Name="Bar" IsIndeterminate="True" Height="6"/>
+        <Button x:Name="OkButton" Classes="primary" HorizontalAlignment="Right" IsVisible="False" Click="Ok_Click">OK</Button>
+    </StackPanel>
+</Window>

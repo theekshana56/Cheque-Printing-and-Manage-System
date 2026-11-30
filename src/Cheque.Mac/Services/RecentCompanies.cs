@@ -46,23 +46,43 @@ public static class RecentCompanies
     }
 }
 
-// Opens a company file on this computer.
-// A company shared from a main PC (a file on a network share) comes in a later phase (through that PC's server).
+// Opens a company file: on this Mac, or on the main PC through the .nd file next to it (like QuickBooks).
+// A company on the main PC is never opened directly over the network, always through that computer's server.
 public static class CompanyOpener
 {
-    public static void Open(string path)
+    // owner: where to ask if the main PC's fingerprint changed (null at start-up: then it is not opened)
+    public static async Task OpenAsync(string path, Avalonia.Controls.Window? owner)
     {
         var full = Path.GetFullPath(CompanyFiles.WithExtension(path.Trim().Trim('"')));
 
         if (CompanyFiles.IsNetworkPath(full))
-            throw new InvalidOperationException(
-                "This company file is on another computer. Opening a company from a main PC is coming in a later version " +
-                "of the Cheque System for Mac. For now, open a company file that is on this Mac.");
+        {
+            var nd = NdFile.Read(full + ".nd")
+                ?? throw new InvalidOperationException(
+                    "This company file is on another computer but is not shared there. On that computer, sign in to the company " +
+                    "as Admin and use Settings › Share this database.");
 
-        var company = CompanyFiles.FromFile(full);
-        if (!CompanyFiles.Exists(company))
-            throw new FileNotFoundException("The company file was not found:\n" + full);
-        MacPaths.OpenLocal(company);
+            // The .nd file comes over the network. A changed fingerprint could be a fake server collecting passwords.
+            if (KnownServers.Changed(nd) &&
+                (owner == null || !await Dialogs.YesNo(owner,
+                    $"The main PC ({nd.Machine}) has a different security fingerprint from the last time this company was opened here.\n\n" +
+                    "This is expected only if your Admin reinstalled the Cheque System on the main PC, or turned sharing off and on again.\n\n" +
+                    "If you are not sure, click No and ask your Admin before you type your password.\n\nOpen the company anyway?",
+                    "Main PC changed", warning: true)))
+                throw new InvalidOperationException("The company was not opened, because the main PC's security fingerprint has changed. Ask your Admin.");
+
+            await Task.Run(() => ServerConnection.Connect(nd));
+            KnownServers.Remember(nd);
+            MacPaths.OpenOnServer(nd.Company, Path.GetFileNameWithoutExtension(full), full);
+        }
+        else
+        {
+            var company = CompanyFiles.FromFile(full);
+            if (!CompanyFiles.Exists(company))
+                throw new FileNotFoundException("The company file was not found:\n" + full);
+            ServerConnection.Disconnect();
+            MacPaths.OpenLocal(company);
+        }
         RecentCompanies.Touch(full);
     }
 }

@@ -7,8 +7,11 @@ public sealed class ServerPaths
 
     public ServerPaths(string dataDir) => DataDir = dataDir;
 
-    public static ServerPaths Default() => new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ChequeSystem"));
+    // Windows: C:\ProgramData\ChequeSystem. Mac: the signed-in user's ~/Library/Application Support/ChequeSystem,
+    // the same folder the Mac program uses (on a Mac the server runs for that user, while they are signed in).
+    public static ServerPaths Default() => new(OperatingSystem.IsWindows()
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ChequeSystem")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "ChequeSystem"));
 
     public string CertFile => Path.Combine(DataDir, "server-cert.bin");      // the server's identity (encrypted)
     public string InfoFile => Path.Combine(DataDir, "server-info.json");     // port + pairing code, shown by the app

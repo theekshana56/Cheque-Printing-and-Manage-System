@@ -1,27 +1,146 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Cheque.Mac.Views"
              x:Class="Cheque.Mac.Views.HomeView">
-    <StackPanel Spacing="16">
-        <Border CornerRadius="12" Padding="24,20">
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                    <GradientStop Color="#0F4C81" Offset="0"/>
-                    <GradientStop Color="#1D6FB8" Offset="1"/>
-                </LinearGradientBrush>
-            </Border.Background>
-            <StackPanel>
-                <TextBlock x:Name="GreetingText" FontSize="22" FontWeight="SemiBold" Foreground="White"/>
-                <TextBlock x:Name="DateText" Foreground="#C9DDF2" Margin="0,4,0,0"/>
-            </StackPanel>
-        </Border>
+    <UserControl.Styles>
+        <Style Selector="Border.tile">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="16,12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Border.tile:pointerover">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.number">
+            <Setter Property="FontSize" Value="26"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </UserControl.Styles>
 
-        <Border Classes="card">
-            <StackPanel Spacing="8">
-                <TextBlock Text="Cheque System for Mac (early version)" Classes="subtitle"/>
-                <TextBlock Classes="hint" Text="This early version opens and creates company files, sets up a new company and signs you in, using the same encrypted company files as the Windows version."/>
-                <TextBlock Classes="hint" Text="Use Printer test (on the left) to check that your printer prints at the exact size. That is the base for printing cheques on a Mac."/>
-                <TextBlock x:Name="CountsText" Margin="0,8,0,0"/>
-            </StackPanel>
-        </Border>
-    </StackPanel>
+    <ScrollViewer>
+        <StackPanel Spacing="12" Margin="0,0,10,10">
+            <!-- Greeting -->
+            <Border CornerRadius="12" Padding="22,16">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                        <GradientStop Color="#0F4C81" Offset="0"/>
+                        <GradientStop Color="#1D6FB8" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Background="#26FFFFFF" Foreground="White" Click="Find_Click">Find</Button>
+                        <Button Background="White" Foreground="#0F4C81" FontWeight="SemiBold" Click="Write_Click">+ Write cheque</Button>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock x:Name="GreetingText" FontSize="20" FontWeight="SemiBold" Foreground="White"/>
+                        <TextBlock x:Name="SummaryText" Foreground="#E1ECF8" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Border x:Name="AlertBox" Background="#FFFAEB" BorderBrush="#FEDF89" BorderThickness="1" CornerRadius="8" Padding="12,8" IsVisible="False">
+                <TextBlock x:Name="AlertText" TextWrapping="Wrap" Foreground="#93370D"/>
+            </Border>
+
+            <!-- Numbers -->
+            <Grid x:Name="Tiles" ColumnDefinitions="*,12,*,12,*,12,*">
+                <Border Classes="tile" Tag="DRAFT" PointerReleased="Tile_Released">
+                    <StackPanel>
+                        <TextBlock Text="Drafts waiting to print" Classes="hint"/>
+                        <TextBlock x:Name="DraftsNumber" Classes="number" Text="–"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Classes="tile" Tag="PRINTED" PointerReleased="Tile_Released">
+                    <StackPanel>
+                        <TextBlock Text="Printed today" Classes="hint"/>
+                        <TextBlock x:Name="PrintedNumber" Classes="number" Text="–"/>
+                        <TextBlock x:Name="PrintedSub" FontSize="12" FontWeight="SemiBold" Foreground="#027A48"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="4" Classes="tile" Tag="VOID" PointerReleased="Tile_Released">
+                    <StackPanel>
+                        <TextBlock Text="Voided today" Classes="hint"/>
+                        <TextBlock x:Name="VoidedNumber" Classes="number" Text="–"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="AttentionTile" Grid.Column="6" Classes="tile" Tag="activity" PointerReleased="Tile_Released" IsVisible="False">
+                    <StackPanel>
+                        <TextBlock Text="Need attention today" Classes="hint"/>
+                        <TextBlock x:Name="AttentionNumber" Classes="number" Text="–"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,12,*">
+                <!-- Payments due -->
+                <Border Classes="card" Padding="16,12">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="link" Click="Calendar_Click">Calendar</Button>
+                            <TextBlock x:Name="DueTitle" Text="Payments due soon" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock x:Name="DueSummary" Classes="hint" TextWrapping="Wrap" Margin="0,2,0,8" Text="From the payment calendar."/>
+                        <TextBlock x:Name="DueEmpty" Classes="hint" Text="Nothing is due in the next few days." IsVisible="False"/>
+                        <ItemsControl x:Name="DueList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
+                                        <Border Width="38" Height="38" CornerRadius="9" Background="{Binding Converter={x:Static local:DueColorConverter.Fill}}">
+                                            <TextBlock Text="{Binding Date.Day}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Foreground="{Binding Converter={x:Static local:DueColorConverter.Text}}"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding PayeeName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding DaysText}" Classes="hint" FontSize="12"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding AmountText}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- Right column -->
+                <StackPanel Grid.Column="2" Spacing="12">
+                    <Border x:Name="RecentCard" Classes="card" Padding="16,12" IsVisible="False">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Classes="link" Click="Activity_Click">Activity log</Button>
+                                <TextBlock Text="Latest activity" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock x:Name="EmptyRecent" Classes="hint" Text="Nothing has happened yet." IsVisible="False"/>
+                            <ItemsControl x:Name="RecentList" Margin="0,6,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,8">
+                                            <TextBlock Text="{Binding Sentence}" TextWrapping="Wrap"/>
+                                            <TextBlock Classes="hint" FontSize="12">
+                                                <Run Text="{Binding Who}"/><Run Text="  ·  "/><Run Text="{Binding WhenText}"/>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="LogStatusText" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card" Padding="16,12">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Quick links" FontWeight="SemiBold" FontSize="15"/>
+                            <Button Classes="link" Padding="0,2" Click="Notifications_Click">
+                                <TextBlock x:Name="NotifyHint" Text="Notifications"/>
+                            </Button>
+                            <Button Classes="link" Padding="0,2" Click="Backup_Click">Backup</Button>
+                            <Button Classes="link" Padding="0,2" Click="Drafts_Click">Drafts waiting to print</Button>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

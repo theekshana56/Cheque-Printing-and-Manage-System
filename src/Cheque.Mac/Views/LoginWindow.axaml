@@ -49,8 +49,8 @@
             <Button Classes="link" HorizontalAlignment="Center" Margin="0,14,0,0" Click="Forgot_Click">Forgot password?</Button>
             <Button Classes="link" HorizontalAlignment="Center" Click="OtherCompany_Click">Open another company</Button>
 
-            <TextBlock Classes="hint" HorizontalAlignment="Center" Margin="0,14,0,0"
-                       Text="Your data is encrypted and stays on this Mac."/>
+            <TextBlock x:Name="WhereText" Classes="hint" HorizontalAlignment="Center" Margin="0,14,0,0" TextWrapping="Wrap"
+                       TextAlignment="Center" Text="Your data is encrypted and stays on this Mac."/>
             <TextBlock x:Name="VersionText" Classes="hint" FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,0"/>
         </StackPanel>
     </Border>

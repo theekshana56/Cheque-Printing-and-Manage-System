@@ -1,0 +1,48 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.ProfileWindow"
+        Title="My profile" Width="520" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="28,24">
+        <TextBlock x:Name="HeadingText" Classes="title"/>
+        <TextBlock x:Name="SubText" Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"/>
+
+        <StackPanel Orientation="Horizontal" Spacing="18" Margin="0,18,0,0">
+            <ContentControl x:Name="PhotoHost" Width="88" Height="88"/>
+            <StackPanel VerticalAlignment="Center" Spacing="4">
+                <TextBlock x:Name="SignInText" FontWeight="SemiBold"/>
+                <TextBlock x:Name="RoleText" Classes="hint"/>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button x:Name="ChooseButton" Classes="link" Padding="0,4,8,4" Click="Choose_Click">Choose photo</Button>
+                    <Button x:Name="RemovePhotoButton" Classes="link" Padding="0,4" Click="RemovePhoto_Click"
+                            Foreground="{StaticResource DangerBrush}">Remove photo</Button>
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+
+        <TextBlock Text="Name" Classes="label"/>
+        <TextBox x:Name="NameBox" MaxLength="60" TextChanged="Field_Changed"/>
+        <TextBlock x:Name="NameLockedText" Classes="hint" IsVisible="False" Margin="0,4,0,0" TextWrapping="Wrap"
+                   Text="Your name cannot be changed here, so the records always show the same name. The Admin can change an accountant's name in Users."/>
+        <TextBlock Text="Job title (optional)" Classes="label"/>
+        <TextBox x:Name="TitleBox" MaxLength="60" TextChanged="Field_Changed"/>
+        <Grid ColumnDefinitions="*,12,*">
+            <StackPanel>
+                <TextBlock Text="Email (optional)" Classes="label"/>
+                <TextBox x:Name="EmailBox" MaxLength="100" TextChanged="Field_Changed"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="Phone (optional)" Classes="label"/>
+                <TextBox x:Name="PhoneBox" MaxLength="20" TextChanged="Field_Changed"/>
+            </StackPanel>
+        </Grid>
+
+        <Border x:Name="ErrorBanner" Classes="error" Margin="0,14,0,0" IsVisible="False">
+            <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+        </Border>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,20,0,0">
+            <Button Classes="secondary" IsCancel="True" Click="Cancel_Click">Cancel</Button>
+            <Button x:Name="SaveButton" Classes="primary" IsDefault="True" Click="Save_Click">Save</Button>
+        </StackPanel>
+    </StackPanel>
+</Window>

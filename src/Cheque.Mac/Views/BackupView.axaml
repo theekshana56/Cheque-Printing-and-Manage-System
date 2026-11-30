@@ -1,0 +1,79 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Cheque.Mac.Views.BackupView">
+    <ScrollViewer>
+        <StackPanel Margin="0,0,12,12">
+            <TextBlock Text="Backup" Classes="title"/>
+            <TextBlock Classes="hint" Text="A backup is one file with all your data, still encrypted. Keep copies away from this Mac."/>
+
+            <Grid ColumnDefinitions="*,16,*" Margin="0,16,0,0">
+                <!-- Back up now -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Text="Last backup" Classes="label" Margin="0"/>
+                        <TextBlock x:Name="LastText" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <Button x:Name="BackupButton" Classes="primary" Margin="0,14,0,0" Click="Backup_Click">Back up now…</Button>
+                        <TextBlock x:Name="BackupMessage" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                        <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,10,0,0"
+                                   Text="Choose a USB drive or another computer on the network. A backup on this same disk will not help if the disk fails."/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Restore (Admin) -->
+                <Border x:Name="RestoreCard" Grid.Column="2" Classes="card" IsVisible="False">
+                    <StackPanel>
+                        <TextBlock Text="Restore from a backup" FontWeight="SemiBold" FontSize="16"/>
+                        <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Replaces all current data with the data in the backup. Your current files are kept aside, not deleted. The program closes, and you sign in again with the passwords that were in use when the backup was made. A backup made on Windows can be restored here."/>
+                        <Button Classes="secondary" Margin="0,14,0,0" Click="Restore_Click">Restore a backup…</Button>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Automatic backup -->
+            <Border Classes="card" Margin="0,16,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Text="Automatic backup" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                        <Border CornerRadius="10" Padding="10,2" Background="{StaticResource AccentSoftBrush}" VerticalAlignment="Center">
+                            <TextBlock x:Name="AutoBadgeText" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,6,0,0"
+                               Text="Like QuickBooks: when someone signs out or closes the program, a backup is made by itself, checked, and the oldest automatic backups are removed. Backups you make by hand are never removed."/>
+                    <TextBlock x:Name="AutoStatus" Margin="0,10,0,0" TextWrapping="Wrap" FontWeight="SemiBold"/>
+
+                    <StackPanel x:Name="AutoSettings">
+                        <CheckBox x:Name="AutoOnCheck" Content="Back up automatically" Margin="0,10,0,0"/>
+                        <Grid ColumnDefinitions="*,12,200">
+                            <StackPanel>
+                                <TextBlock Text="When" Classes="label"/>
+                                <ComboBox x:Name="WhenCombo" HorizontalAlignment="Stretch"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Keep the last" Classes="label"/>
+                                <ComboBox x:Name="KeepCombo" HorizontalAlignment="Stretch"/>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="Save backups in" Classes="label"/>
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <TextBox x:Name="FolderBox"/>
+                            <Button Grid.Column="1" Classes="secondary" Margin="8,0,0,0" Click="BrowseFolder_Click">Choose…</Button>
+                            <Button Grid.Column="2" Classes="link" Margin="4,0,0,0" Click="OpenFolder_Click">Show in Finder</Button>
+                        </Grid>
+                        <TextBlock Text="Also copy each backup to (optional, a USB drive or network folder is best)" Classes="label"/>
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <TextBox x:Name="CopyBox"/>
+                            <Button Grid.Column="1" Classes="secondary" Margin="8,0,0,0" Click="BrowseCopy_Click">Choose…</Button>
+                            <Button Grid.Column="2" Classes="link" Margin="4,0,0,0" Click="ClearCopy_Click">Clear</Button>
+                        </Grid>
+                        <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="If that drive is not plugged in at sign-out, the main backup is still made and you are told about the missing copy."/>
+                        <Button Classes="primary" Margin="0,14,0,0" Click="SaveAuto_Click">Save</Button>
+                    </StackPanel>
+                    <TextBlock x:Name="AutoMessage" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

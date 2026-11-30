@@ -49,15 +49,66 @@ public partial class OpenCompanyWindow : Window
         catch { return null; }
     }
 
-    private void OpenPath(string path)
+    private async void OpenPath(string path)
     {
+        ProblemBox.IsVisible = false;
+        IsEnabled = false;
         try
         {
-            CompanyOpener.Open(path);
+            await CompanyOpener.OpenAsync(path, this);
             Ok = true;
             Close();
         }
         catch (Exception ex) { ShowProblem(ex.Message); }
+        finally { IsEnabled = true; }
+    }
+
+    // A company shared by the main PC: connect to its shared folder in Finder, then choose the company file there
+    private async void MainPc_Click(object? sender, RoutedEventArgs e)
+    {
+        var name = await AskName();
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            if (OperatingSystem.IsMacOS())
+                System.Diagnostics.Process.Start("open", new[] { "smb://" + name.Trim().TrimStart('\\', '/') });
+            await Dialogs.Info(this,
+                "Finder now connects to the main PC. Sign in there with a Windows user name and password of that PC if asked, " +
+                "and open the \"Cheque …\" shared folder.\n\nThen click \"Open company…\" here and choose the company file in that shared folder " +
+                "(it is under \"Locations\" in the file window).", "Open from the main PC");
+        }
+        catch (Exception ex) { ShowProblem("Could not connect: " + ex.Message); }
+    }
+
+    private async Task<string?> AskName()
+    {
+        string? result = null;
+        var box = new TextBox { Watermark = "e.g. OFFICE-PC" };
+        var ok = new Button { Content = "Connect", IsDefault = true };
+        ok.Classes.Add("primary");
+        var cancel = new Button { Content = "Cancel", IsCancel = true };
+        cancel.Classes.Add("secondary");
+        var window = new Window
+        {
+            Title = "Open from the main PC", Width = 420, SizeToContent = SizeToContent.Height, CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new StackPanel
+            {
+                Margin = new Avalonia.Thickness(24), Spacing = 10,
+                Children =
+                {
+                    new TextBlock { Text = "The name of the main PC (the computer that shares the company)", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                    box,
+                    new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10,
+                                     HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, Children = { cancel, ok } }
+                }
+            }
+        };
+        ok.Click += (_, _) => { result = box.Text; window.Close(); };
+        cancel.Click += (_, _) => window.Close();
+        window.Opened += (_, _) => box.Focus();
+        await window.ShowDialog(this);
+        return result;
     }
 
     private async void Open_Click(object? sender, RoutedEventArgs e)

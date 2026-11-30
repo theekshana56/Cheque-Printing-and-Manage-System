@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Cheque.Mac</RootNamespace>
     <AssemblyName>ChequeSystem</AssemblyName>
-    <Version>0.3.0</Version>
+    <Version>0.7.0</Version>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
@@ -28,7 +28,10 @@
     <!-- The DataGrid has its own version numbers: 11.3.13 is the newest for Avalonia 11 (12.x needs Avalonia 12) -->
     <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.13" />
     <!-- PDF for printing cheques on a Mac (the same library the Windows version uses, in its cross-platform form) -->
-    <PackageReference Include="PDFsharp" Version="6.2.4" />
+    <!-- PDFsharp with MigraDoc (the cross-platform build): cheques, and the reports in the same layout as Windows -->
+    <PackageReference Include="PDFsharp-MigraDoc" Version="6.2.4" />
+    <!-- Microsoft sign-in for sending email through Microsoft 365 / Outlook (the same as Windows) -->
+    <PackageReference Include="Microsoft.Identity.Client" Version="4.87.0" />
     <!-- PDFsharp brings an old version (8.0.1) with known security problems: use the fixed one -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
   </ItemGroup>

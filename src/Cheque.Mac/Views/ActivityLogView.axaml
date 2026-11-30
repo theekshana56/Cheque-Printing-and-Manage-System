@@ -1,0 +1,57 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Cheque.Mac.Views.ActivityLogView">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+        <DockPanel LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left">
+                <TextBlock Text="Activity log" Classes="title"/>
+                <TextBlock Classes="hint" Text="Everything done in the system, in plain words. Entries cannot be edited or deleted."/>
+            </StackPanel>
+            <Button DockPanel.Dock="Right" Classes="secondary" VerticalAlignment="Center" Click="Refresh_Click">Refresh</Button>
+        </DockPanel>
+
+        <Border x:Name="VerifiedBanner" Grid.Row="1" Margin="0,12,0,0" Padding="14,8" CornerRadius="8" IsVisible="False"
+                Background="#ECFDF3" BorderBrush="#ABEFC6" BorderThickness="1">
+            <TextBlock Text="✓  Log verified. No entry has been changed or removed." Foreground="#067647" FontWeight="SemiBold"/>
+        </Border>
+        <Border x:Name="TamperBanner" Grid.Row="1" Classes="error" Margin="0,12,0,0" IsVisible="False">
+            <TextBlock x:Name="TamperText" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}" FontWeight="SemiBold"/>
+        </Border>
+
+        <DockPanel Grid.Row="2" Margin="0,14,0,10" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                <RadioButton x:Name="RangeToday" Classes="chip" GroupName="range" IsChecked="True" Content="Today" IsCheckedChanged="Range_Changed"/>
+                <RadioButton x:Name="Range7" Classes="chip" GroupName="range" Content="Last 7 days" IsCheckedChanged="Range_Changed"/>
+                <RadioButton x:Name="Range30" Classes="chip" GroupName="range" Content="Last 30 days" IsCheckedChanged="Range_Changed"/>
+                <RadioButton x:Name="RangeAll" Classes="chip" GroupName="range" Content="All" IsCheckedChanged="Range_Changed"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="14">
+                <CheckBox x:Name="RiskyCheck" Content="Needs attention only" IsCheckedChanged="Filter_Changed"/>
+                <TextBox x:Name="SearchBox" Width="240" Watermark="Search words, name or computer" TextChanged="Search_Changed"/>
+            </StackPanel>
+        </DockPanel>
+
+        <Border Grid.Row="3" Classes="card" Padding="0">
+            <Grid>
+                <DataGrid x:Name="LogGrid">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="" Binding="{Binding Marker}" Width="40"/>
+                        <DataGridTextColumn Header="When" Binding="{Binding WhenText}" Width="150"/>
+                        <DataGridTextColumn Header="Who" Binding="{Binding Who}" Width="110"/>
+                        <DataGridTemplateColumn Header="What happened" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Sentence}" TextWrapping="Wrap" Margin="12,6" VerticalAlignment="Center"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Computer" Binding="{Binding Pc}" Width="130"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock x:Name="EmptyText" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False"/>
+            </Grid>
+        </Border>
+
+        <TextBlock x:Name="SummaryText" Grid.Row="4" Classes="hint" Margin="0,8,0,0"/>
+    </Grid>
+</UserControl>

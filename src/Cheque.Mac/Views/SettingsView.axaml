@@ -1,0 +1,89 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Cheque.Mac.Views.SettingsView">
+    <ScrollViewer>
+        <StackPanel Margin="0,0,12,12">
+            <TextBlock Text="Settings" Classes="title"/>
+            <TextBlock Classes="hint" Text="Company details and the rules that mark activity as needing attention. Changes are recorded in the activity log."/>
+
+            <Border Classes="card" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Company" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock Text="Company name" Classes="label"/>
+                    <TextBox x:Name="CompanyBox" MaxLength="80"/>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Needs attention" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="Activity outside working hours, large cheques and many voids in one day are marked ⚠ in the activity log and the reports."/>
+                    <TextBlock Text="Working days" Classes="label"/>
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                        <CheckBox x:Name="DayMon" Content="Mon"/>
+                        <CheckBox x:Name="DayTue" Content="Tue"/>
+                        <CheckBox x:Name="DayWed" Content="Wed"/>
+                        <CheckBox x:Name="DayThu" Content="Thu"/>
+                        <CheckBox x:Name="DayFri" Content="Fri"/>
+                        <CheckBox x:Name="DaySat" Content="Sat"/>
+                        <CheckBox x:Name="DaySun" Content="Sun"/>
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,12,*,12,*,12,*">
+                        <StackPanel>
+                            <TextBlock Text="Work starts" Classes="label"/>
+                            <TextBox x:Name="StartBox" Watermark="08:30"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Work ends" Classes="label"/>
+                            <TextBox x:Name="EndBox" Watermark="17:30"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Large cheque from (LKR)" Classes="label"/>
+                            <TextBox x:Name="LargeBox"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="6">
+                            <TextBlock Text="Voids per day" Classes="label"/>
+                            <TextBox x:Name="VoidsBox"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,16,0,0">
+                <Button Classes="primary" Click="Save_Click">Save settings</Button>
+                <TextBlock x:Name="MessageText" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <Border Classes="card" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Your sign-in" FontWeight="SemiBold" FontSize="16"/>
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,10,0,0">
+                        <Button Classes="secondary" Click="Profile_Click">My profile…</Button>
+                        <Button Classes="secondary" Click="ChangePassword_Click">Change password…</Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Email" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock x:Name="EmailStatus" Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <Button Classes="secondary" Margin="0,10,0,0" Click="Email_Click">Email settings…</Button>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="ShareCard" Classes="card" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Share with other computers" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock x:Name="ShareText" Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="Let the other office computers (Windows or Mac) open this company over the network. This Mac becomes the main computer."/>
+                    <Button x:Name="ShareButton" Classes="secondary" Margin="0,10,0,0" Click="Share_Click">Share this database…</Button>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,14,0,0"
+                       Text="Program updates come in the next version of the Mac app."/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

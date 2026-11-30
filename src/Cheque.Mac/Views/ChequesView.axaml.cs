@@ -51,6 +51,13 @@ public partial class ChequesView : UserControl
         catch (Exception ex) { SummaryText.Text = "Could not load cheques: " + ex.Message; }
     }
 
+    // From Home: show one status (drafts waiting), or start a new cheque straight away
+    public void Start(string? status, bool writeNew)
+    {
+        (status switch { "DRAFT" => ChipDraft, "PRINTED" => ChipPrinted, "VOID" => ChipVoid, _ => ChipAll }).IsChecked = true;
+        if (writeNew) Avalonia.Threading.Dispatcher.UIThread.Post(async () => await OpenEditor(null));
+    }
+
     // Opens a cheque found elsewhere (Find): a draft opens for editing; others are selected in the list
     public async Task Show(long chequeId)
     {

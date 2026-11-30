@@ -1,0 +1,33 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.UserEditWindow"
+        Title="Add accountant" Width="480" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="28,24">
+        <TextBlock x:Name="HeadingText" Text="Add accountant" Classes="title"/>
+        <TextBlock x:Name="SubText" Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                   Text="They sign in with this name and the temporary password, then choose their own password."/>
+        <StackPanel x:Name="NamePanel">
+            <TextBlock Text="Full name" Classes="label"/>
+            <TextBox x:Name="DisplayBox" MaxLength="60" TextChanged="Display_Changed"/>
+            <TextBlock Text="Sign-in name" Classes="label"/>
+            <TextBox x:Name="SignInBox" MaxLength="24" TextChanged="SignIn_Changed"/>
+            <TextBlock Classes="hint" Text="Letters and digits, for example nimal. Not case-sensitive." Margin="0,4,0,0"/>
+        </StackPanel>
+        <TextBlock Text="Temporary password" Classes="label"/>
+        <TextBox x:Name="Pw1" PasswordChar="●" TextChanged="Field_Changed"/>
+        <TextBlock Text="Repeat the temporary password" Classes="label"/>
+        <TextBox x:Name="Pw2" PasswordChar="●" TextChanged="Field_Changed"/>
+        <StackPanel Margin="0,12,0,0" Spacing="3">
+            <TextBlock x:Name="RuleLength" FontSize="13"/>
+            <TextBlock x:Name="RuleMatch" FontSize="13"/>
+        </StackPanel>
+        <Border x:Name="ErrorBanner" Classes="error" Margin="0,14,0,0" IsVisible="False">
+            <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+        </Border>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,20,0,0">
+            <Button Classes="secondary" IsCancel="True" Click="Cancel_Click">Cancel</Button>
+            <Button x:Name="SaveButton" Classes="primary" IsDefault="True" IsEnabled="False" Click="Save_Click">Add accountant</Button>
+        </StackPanel>
+    </StackPanel>
+</Window>

@@ -22,7 +22,7 @@ public static class StartFlow
         {
             try
             {
-                CompanyOpener.Open(startWith);
+                await CompanyOpener.OpenAsync(startWith, null);
                 choose = false;
             }
             catch (Exception ex) { problem = ex.Message; }
@@ -77,8 +77,10 @@ public static class StartFlow
 
             var main = new MainWindow();
             await Ui.ShowAsync(main);
+            if (!main.Restored) await AutoBackup.AfterSessionAsync();     // a backup by itself at sign-out or close
             Session.Clear();
-            if (!main.SignedOut) break;     // closed: quit
+            if (main.Restored || !main.SignedOut) break;     // closed (or a backup was restored): quit
         }
+        ServerConnection.Disconnect();
     }
 }

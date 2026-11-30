@@ -2,6 +2,7 @@
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Cheque.Data;
+using Cheque.Data.Remote;
 using Cheque.Security;
 
 namespace Cheque.Mac.Views;
@@ -25,10 +26,15 @@ public partial class LoginWindow : Window
         CompanyText.Text = $"Sign in to {MacPaths.CompanyName}.";
         VersionText.Text = "Version " + Ui.Version;
         _lockTimer.Tick += (_, _) => UpdateLock();
+        if (ServerConnection.IsOn)
+        {
+            Title += $"  ·  data on {ServerConnection.ServerName}";
+            WhereText.Text = $"Your data is encrypted and kept on the main PC ({ServerConnection.ServerName}).";
+        }
 
         try
         {
-            _users = KeyVault.ListUsers(MacPaths.KeyFile);
+            _users = Accounts.ListForSignIn();
             var accountants = _users.Where(u => !u.IsAdmin).ToList();
             UserCombo.ItemsSource = accountants;
             AccountantToggle.IsEnabled = accountants.Count > 0;
@@ -116,6 +122,12 @@ public partial class LoginWindow : Window
         var password = PasswordBox.Text ?? "";
         if (password.Length == 0) { ShowError("Enter your password."); PasswordBox.Focus(); return; }
 
+        if (ServerConnection.IsOn)
+        {
+            await LoginConnected(slot, password);
+            return;
+        }
+
         SetBusy(true);
         try
         {
@@ -174,8 +186,66 @@ public partial class LoginWindow : Window
         }
     }
 
+    // On the main PC's server: it checks the password and counts wrong attempts for every computer
+    private async Task LoginConnected(string slot, string password)
+    {
+        var client = ServerConnection.Client!;
+        SetBusy(true);
+        try
+        {
+            var problem = await Task.Run(() => ServerConnection.VersionProblem());
+            if (problem != null) { ShowError(problem); return; }
+
+            LoginReply reply;
+            var companyId = MacPaths.Company!.Id;
+            try { reply = await Task.Run(() => client.Login(companyId, slot, password)); }
+            catch (ServerException ex) when (ex.Status == 401)
+            {
+                PasswordBox.Text = "";
+                ShowError("Wrong password.");
+                return;
+            }
+
+            Session.StartConnected(slot, reply.Role, reply.DisplayName, FieldCipher.FromFieldKey(Convert.FromBase64String(reply.FieldKey)));
+            if (reply.MustChange)
+            {
+                var choose = new NewPasswordWindow();
+                await choose.ShowDialog(this);
+                if (choose.NewPassword is not { } newPassword)
+                {
+                    Session.Clear();
+                    ShowError("You need to choose a new password to continue.");
+                    return;
+                }
+                await Task.Run(() => client.NewPassword(newPassword));
+            }
+
+            await File.WriteAllTextAsync(LastUserFile, slot);
+            Ok = true;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            Session.Clear();
+            ShowError(ex is ServerException or ServerUnavailableException ? ex.Message : "Could not sign in: " + ex.Message);
+        }
+        finally
+        {
+            if (!Ok)
+            {
+                SetBusy(false);
+                UpdateLock();
+                PasswordBox.Focus();
+            }
+        }
+    }
+
     private async void Forgot_Click(object? sender, RoutedEventArgs e)
-        => await Dialogs.Info(this,
+        => await Dialogs.Info(this, ServerConnection.IsOn
+            ? "This Mac uses the data on the main PC (" + ServerConnection.ServerName + ").\n\n" +
+              "Accountants: ask the Admin for a temporary password (Users page).\n" +
+              "Admin: reset your password with the recovery key on the main PC."
+            :
             "Accountants: ask the Admin for a temporary password.\n\n" +
             "Admin: resetting the password with the recovery key comes in the next version of the Cheque System for Mac. " +
             "Until then, use the Windows version, or contact C-Range support.",

@@ -13,13 +13,35 @@ public static class MacPaths
 
     public static CompanyInfo? Company { get; private set; }
 
+    // True when the company file is on the main PC: everything goes through its Cheque System Server
+    public static bool CompanyOnServer { get; private set; }
+
     public static string CompanyName => Company?.Name ?? "";
 
-    public static void OpenLocal(CompanyInfo company) => Company = company;
+    public static void OpenLocal(CompanyInfo company)
+    {
+        Company = company;
+        CompanyOnServer = false;
+    }
 
-    public static void CloseCompany() => Company = null;
+    // id: the company's id on the server (from the .nd file); file: where it was opened, e.g. /Volumes/Cheque Company Files/C-Range.chq
+    public static void OpenOnServer(string id, string name, string file)
+    {
+        Company = new CompanyInfo(id, name, file);
+        CompanyOnServer = true;
+    }
 
-    private static CompanyInfo Open => Company ?? throw new InvalidOperationException("No company is open.");
+    public static void CloseCompany()
+    {
+        Company = null;
+        CompanyOnServer = false;
+    }
+
+    private static CompanyInfo Open => Company is { } c && !CompanyOnServer
+        ? c
+        : Company == null
+            ? throw new InvalidOperationException("No company is open.")
+            : throw new InvalidOperationException("The data of this company is kept on the main PC, not on this Mac.");
 
     public static string DbFile => Open.DbFile;
     public static string KeyFile => Open.KeyFile;
@@ -28,11 +50,11 @@ public static class MacPaths
     // Small notes this computer keeps about the open company (who signed in last ...)
     public static string NoteFile(string name)
     {
-        var dir = CompanyFiles.NotesFolder(DataDir, Open.Id);
+        var dir = CompanyFiles.NotesFolder(DataDir, (Company ?? throw new InvalidOperationException("No company is open.")).Id);
         Directory.CreateDirectory(dir);
         return Path.Combine(dir, name);
     }
 
     // The data is here but its key file is not: never start a new setup over it
-    public static bool KeyFileMissing => Company != null && !File.Exists(KeyFile) && File.Exists(DbFile);
+    public static bool KeyFileMissing => Company != null && !CompanyOnServer && !File.Exists(KeyFile) && File.Exists(DbFile);
 }

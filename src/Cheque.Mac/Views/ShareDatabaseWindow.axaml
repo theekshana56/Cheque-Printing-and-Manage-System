@@ -1,0 +1,53 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.ShareDatabaseWindow"
+        Title="Share this company" Width="640" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="28,24">
+        <TextBlock Text="Share this company with other computers" Classes="title"/>
+        <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,6,0,0"
+                   Text="Like QuickBooks multi-user: this Mac becomes the main computer. The other office computers (Windows or Mac) open this company over the network and work on the same cheques, payees and activity log. This Mac must be switched on and signed in while others are working."/>
+        <TextBlock x:Name="StatusText" FontSize="14" FontWeight="SemiBold" Margin="0,14,0,0" TextWrapping="Wrap"/>
+
+        <!-- Step 2: File Sharing -->
+        <Border x:Name="FolderPanel" Classes="card" Margin="0,14,0,0" IsVisible="False">
+            <StackPanel Spacing="6">
+                <TextBlock Text="Share the company's folder" FontWeight="SemiBold"/>
+                <TextBlock TextWrapping="Wrap"
+                           Text="In System Settings › General › Sharing: turn on File Sharing, click the (i) next to it, add this folder with +, and give &quot;Everyone&quot; Read Only:"/>
+                <TextBox x:Name="FolderText" IsReadOnly="True" FontWeight="SemiBold"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="secondary" Click="OpenSettings_Click">Open Sharing settings</Button>
+                    <Button Classes="link" Click="ShowFolder_Click">Show the folder in Finder</Button>
+                </StackPanel>
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="The other computers can see the folder, but they cannot read the company's data or key file: only the small .nd file that says where this Mac's server is. Give the office computers a separate sharing user (Users &amp; Groups › Sharing Only), not your own Mac account."/>
+            </StackPanel>
+        </Border>
+
+        <!-- How others open it -->
+        <Border x:Name="DetailsPanel" Classes="card" Margin="0,14,0,0" IsVisible="False">
+            <StackPanel Spacing="6">
+                <TextBlock Text="On each other computer" FontWeight="SemiBold"/>
+                <TextBlock TextWrapping="Wrap" Text="Windows: open the Cheque System, click &quot;Open company…&quot; and open:"/>
+                <TextBox x:Name="WindowsPathText" IsReadOnly="True"/>
+                <TextBlock TextWrapping="Wrap" Margin="0,6,0,0"
+                           Text="Mac: in Finder › Go › Connect to Server, connect to the address below, then in the Cheque System click &quot;Open company…&quot; and choose the company file in the shared folder:"/>
+                <TextBox x:Name="MacPathText" IsReadOnly="True"/>
+                <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Text="Each person still needs their own user name and password for this company. If the Mac firewall asks whether ChequeServer may accept incoming connections, click Allow."/>
+            </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="ProblemText" IsVisible="False" Foreground="#B42318" TextWrapping="Wrap" Margin="0,12,0,0"/>
+
+        <DockPanel Margin="0,22,0,0">
+            <Button x:Name="StopButton" DockPanel.Dock="Left" Classes="link" Foreground="{StaticResource DangerBrush}" IsVisible="False"
+                    Click="Stop_Click">Stop sharing</Button>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                <Button x:Name="CloseButton" Classes="secondary" Click="Close_Click">Close</Button>
+                <Button x:Name="StartButton" Classes="primary" Click="Start_Click">Start sharing</Button>
+            </StackPanel>
+        </DockPanel>
+    </StackPanel>
+</Window>
