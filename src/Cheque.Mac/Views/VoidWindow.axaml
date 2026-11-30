@@ -1,0 +1,47 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.VoidWindow"
+        Title="Void cheque" Width="520" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="28,24">
+        <TextBlock x:Name="HeadingText" Classes="title"/>
+        <TextBlock x:Name="SummaryText" Classes="hint" Margin="0,6,0,0"/>
+
+        <Border x:Name="WarningBorder" Background="#FFFAEB" BorderBrush="#FEDF89" BorderThickness="1" CornerRadius="8"
+                Padding="12,10" Margin="0,14,0,0" IsVisible="False">
+            <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="#93370D"/>
+        </Border>
+
+        <StackPanel x:Name="BookPanel" IsVisible="False">
+            <TextBlock Text="Cheque book" Classes="label"/>
+            <ComboBox x:Name="BookCombo" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Text}"/>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
+
+        <TextBlock Text="Reason" Classes="label"/>
+        <ComboBox x:Name="ReasonCombo" HorizontalAlignment="Stretch" PlaceholderText="Choose a reason">
+            <ComboBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding Text}"/>
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <TextBlock Text="Note (needed for &quot;Other&quot;)" Classes="label"/>
+        <TextBox x:Name="NoteBox" MaxLength="300" Height="70" AcceptsReturn="True" TextWrapping="Wrap"/>
+
+        <Border x:Name="ErrorBanner" Classes="error" Margin="0,14,0,0" IsVisible="False">
+            <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,22,0,0">
+            <Button Classes="secondary" IsCancel="True" Click="Cancel_Click">Cancel</Button>
+            <Button x:Name="ConfirmButton" Classes="primary" Click="Confirm_Click" Background="{StaticResource DangerBrush}">Void cheque</Button>
+        </StackPanel>
+    </StackPanel>
+</Window>

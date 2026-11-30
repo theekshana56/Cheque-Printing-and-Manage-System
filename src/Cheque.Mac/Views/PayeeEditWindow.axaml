@@ -1,0 +1,30 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.PayeeEditWindow"
+        Title="Payee" Width="480" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="28,24">
+        <TextBlock x:Name="HeadingText" Classes="title"/>
+
+        <TextBlock Text="Name (as it should appear on the cheque)" Classes="label"/>
+        <TextBox x:Name="NameBox" MaxLength="120"/>
+
+        <TextBlock Text="Contact (optional)" Classes="label"/>
+        <TextBox x:Name="ContactBox" MaxLength="120" Watermark="Phone number or contact person"/>
+
+        <TextBlock Text="Email (optional)" Classes="label"/>
+        <TextBox x:Name="EmailBox" MaxLength="200" Watermark="For payment advice emails"/>
+
+        <TextBlock Text="Notes (optional)" Classes="label"/>
+        <TextBox x:Name="NotesBox" MaxLength="500" Height="70" AcceptsReturn="True" TextWrapping="Wrap"/>
+
+        <Border x:Name="ErrorBanner" Classes="error" Margin="0,14,0,0" IsVisible="False">
+            <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,22,0,0">
+            <Button Classes="secondary" IsCancel="True" Click="Cancel_Click">Cancel</Button>
+            <Button Classes="primary" IsDefault="True" Click="Save_Click">Save</Button>
+        </StackPanel>
+    </StackPanel>
+</Window>

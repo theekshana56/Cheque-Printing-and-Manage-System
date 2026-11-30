@@ -1,0 +1,49 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Cheque.Mac.Views.PayeesView">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <DockPanel LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left">
+                <TextBlock Text="Payees" Classes="title"/>
+                <TextBlock Classes="hint" Text="The people and companies you write cheques to."/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Button Classes="secondary" Click="Import_Click">Import from Excel / CSV</Button>
+                <Button Classes="secondary" Click="Export_Click">Export</Button>
+                <Button Classes="primary" Click="Add_Click">+ Add payee</Button>
+            </StackPanel>
+        </DockPanel>
+
+        <DockPanel Grid.Row="1" Margin="0,16,0,10" LastChildFill="False">
+            <CheckBox x:Name="InactiveCheck" DockPanel.Dock="Left" Content="Show inactive" IsCheckedChanged="Filter_Changed"/>
+            <TextBox x:Name="SearchBox" DockPanel.Dock="Right" Width="280" Watermark="Search name, contact or email"
+                     TextChanged="Search_Changed"/>
+        </DockPanel>
+
+        <Border Grid.Row="2" Classes="card" Padding="0">
+            <Grid>
+                <DataGrid x:Name="PayeeGrid" DoubleTapped="Grid_DoubleTapped">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="2*"/>
+                        <DataGridTextColumn Header="Contact" Binding="{Binding Contact}" Width="1.2*"/>
+                        <DataGridTextColumn Header="Email" Binding="{Binding Email}" Width="1.5*"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90"/>
+                        <DataGridTemplateColumn Header="" Width="170">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                                        <Button Classes="link" Content="Edit" Click="Edit_Click"/>
+                                        <Button Classes="link" Content="{Binding ToggleText}" Click="Toggle_Click"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock x:Name="EmptyText" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False"/>
+            </Grid>
+        </Border>
+
+        <TextBlock x:Name="SummaryText" Grid.Row="3" Margin="0,10,0,0" Classes="hint"/>
+    </Grid>
+</UserControl>

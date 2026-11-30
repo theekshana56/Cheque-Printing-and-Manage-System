@@ -1,0 +1,40 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.BankAccountEditWindow"
+        Title="Bank account" Width="500" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="28,24">
+        <TextBlock x:Name="HeadingText" Classes="title"/>
+
+        <TextBlock Text="Bank" Classes="label"/>
+        <AutoCompleteBox x:Name="BankBox" FilterMode="Contains" MinimumPrefixLength="0" MaxDropDownHeight="260"
+                         Watermark="Type or choose the bank"/>
+
+        <TextBlock Text="Branch (optional)" Classes="label"/>
+        <TextBox x:Name="BranchBox" MaxLength="100"/>
+
+        <TextBlock Text="Account name" Classes="label"/>
+        <TextBox x:Name="AccountNameBox" MaxLength="120" Watermark="e.g. C-Range (PVT) LTD"/>
+
+        <StackPanel x:Name="CurrentPanel" IsVisible="False">
+            <TextBlock Text="Current account number" Classes="label"/>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock x:Name="CurrentText" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                <Button x:Name="ShowButton" Classes="link" Click="Show_Click">Show number</Button>
+            </StackPanel>
+        </StackPanel>
+
+        <TextBlock x:Name="NumberLabel" Classes="label"/>
+        <TextBox x:Name="NumberBox" MaxLength="34"/>
+        <TextBlock x:Name="NumberHint" Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"/>
+
+        <Border x:Name="ErrorBanner" Classes="error" Margin="0,14,0,0" IsVisible="False">
+            <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,22,0,0">
+            <Button Classes="secondary" IsCancel="True" Click="Cancel_Click">Cancel</Button>
+            <Button Classes="primary" IsDefault="True" Click="Save_Click">Save</Button>
+        </StackPanel>
+    </StackPanel>
+</Window>

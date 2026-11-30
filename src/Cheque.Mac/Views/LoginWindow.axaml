@@ -1,0 +1,57 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.LoginWindow"
+        Title="Sign in" Width="440" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterScreen">
+    <Border Classes="card" Margin="20" Padding="30,28">
+        <StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <Image Source="avares://ChequeSystem/Assets/logo.png" Width="44" Height="44"/>
+                <TextBlock Text="Cheque System" Classes="subtitle" VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <TextBlock Text="Welcome back" Classes="title" Margin="0,22,0,0"/>
+            <TextBlock x:Name="CompanyText" Classes="hint" Margin="0,4,0,0"/>
+
+            <TextBlock Text="Sign in as" Classes="label" Margin="0,20,0,6"/>
+            <Grid ColumnDefinitions="*,6,*">
+                <ToggleButton x:Name="AdminToggle" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                              Click="Admin_Click">Admin</ToggleButton>
+                <ToggleButton x:Name="AccountantToggle" Grid.Column="2" HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Center" Click="Accountant_Click">Accountant</ToggleButton>
+            </Grid>
+
+            <StackPanel x:Name="AccountantPanel" IsVisible="False">
+                <TextBlock Text="Your name" Classes="label"/>
+                <ComboBox x:Name="UserCombo" HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding DisplayName}"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </StackPanel>
+
+            <TextBlock Text="Password" Classes="label"/>
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBox x:Name="PasswordBox" PasswordChar="●"/>
+                <CheckBox x:Name="ShowBox" Grid.Column="1" Margin="10,0,0,0" Content="Show"
+                          IsCheckedChanged="Show_Changed"/>
+            </Grid>
+
+            <Border x:Name="ErrorBanner" Classes="error" Margin="0,14,0,0" IsVisible="False">
+                <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+            </Border>
+
+            <Button x:Name="LoginButton" Classes="primary" IsDefault="True" Margin="0,20,0,0" Padding="18,12"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="Login_Click">Sign in</Button>
+
+            <Button Classes="link" HorizontalAlignment="Center" Margin="0,14,0,0" Click="Forgot_Click">Forgot password?</Button>
+            <Button Classes="link" HorizontalAlignment="Center" Click="OtherCompany_Click">Open another company</Button>
+
+            <TextBlock Classes="hint" HorizontalAlignment="Center" Margin="0,14,0,0"
+                       Text="Your data is encrypted and stays on this Mac."/>
+            <TextBlock x:Name="VersionText" Classes="hint" FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+        </StackPanel>
+    </Border>
+</Window>

@@ -1,0 +1,40 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Cheque System for Mac. Built with Avalonia UI, so it also runs on Windows while developing. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Cheque.Mac</RootNamespace>
+    <AssemblyName>ChequeSystem</AssemblyName>
+    <Version>0.3.0</Version>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cheque.Core\Cheque.Core.csproj" />
+    <ProjectReference Include="..\Cheque.Security\Cheque.Security.csproj" />
+    <ProjectReference Include="..\Cheque.Data\Cheque.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
+    <!-- The DataGrid has its own version numbers: 11.3.13 is the newest for Avalonia 11 (12.x needs Avalonia 12) -->
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.13" />
+    <!-- PDF for printing cheques on a Mac (the same library the Windows version uses, in its cross-platform form) -->
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
+    <!-- PDFsharp brings an old version (8.0.1) with known security problems: use the fixed one -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+</Project>

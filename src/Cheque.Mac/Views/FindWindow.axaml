@@ -1,0 +1,78 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.FindWindow"
+        Title="Find cheques" Width="900" Height="660" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="28,24">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Find cheques" Classes="title"/>
+            <TextBlock Classes="hint" Text="Fill in any of the boxes and click Find. Leave the others empty."/>
+
+            <Border Classes="card" Margin="0,14,0,0" Padding="18,12,18,16">
+                <Grid ColumnDefinitions="110,*,24,90,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                    <TextBlock Text="Payee" Classes="label" VerticalAlignment="Center"/>
+                    <AutoCompleteBox x:Name="PayeeBox" Grid.Column="1" FilterMode="Contains" MinimumPrefixLength="1"
+                                     Watermark="Part of the name" Margin="0,10,0,0"/>
+                    <TextBlock Grid.Column="3" Text="Cheque no." Classes="label" VerticalAlignment="Center"/>
+                    <TextBox x:Name="NumberBox" Grid.Column="4" MaxLength="12" Watermark="e.g. 123" Margin="0,10,0,0"/>
+
+                    <TextBlock Grid.Row="1" Text="Date" Classes="label" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="DateRangeBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,10,0,0"
+                              SelectionChanged="DateRange_Changed"/>
+                    <TextBlock Grid.Row="1" Grid.Column="3" Text="From" Classes="label" VerticalAlignment="Center"/>
+                    <Grid Grid.Row="1" Grid.Column="4" ColumnDefinitions="*,Auto,*" Margin="0,10,0,0">
+                        <CalendarDatePicker x:Name="FromDate" HorizontalAlignment="Stretch" SelectedDateChanged="Date_Changed"/>
+                        <TextBlock Grid.Column="1" Text="to" VerticalAlignment="Center" Margin="8,0"/>
+                        <CalendarDatePicker x:Name="ToDate" Grid.Column="2" HorizontalAlignment="Stretch" SelectedDateChanged="Date_Changed"/>
+                    </Grid>
+
+                    <TextBlock Grid.Row="2" Text="Amount" Classes="label" VerticalAlignment="Center"/>
+                    <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="*,Auto,*" Margin="0,10,0,0">
+                        <TextBox x:Name="AmountFromBox" Watermark="from"/>
+                        <TextBlock Grid.Column="1" Text="to" VerticalAlignment="Center" Margin="8,0"/>
+                        <TextBox x:Name="AmountToBox" Grid.Column="2" Watermark="to"/>
+                    </Grid>
+                    <TextBlock Grid.Row="2" Grid.Column="3" Text="Status" Classes="label" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="StatusBox" Grid.Row="2" Grid.Column="4" HorizontalAlignment="Stretch" Margin="0,10,0,0"/>
+
+                    <TextBlock Grid.Row="3" Text="Bank account" Classes="label" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="BankBox" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,10,0,0">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Text}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </Grid>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,14,0,12">
+                <Button Classes="primary" IsDefault="True" Click="Find_Click">Find</Button>
+                <Button Classes="secondary" Click="Reset_Click">Reset</Button>
+            </StackPanel>
+        </StackPanel>
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+            <Button DockPanel.Dock="Right" Classes="secondary" IsCancel="True" Margin="10,0,0,0" Click="Close_Click">Close</Button>
+            <Button x:Name="OpenButton" DockPanel.Dock="Right" Classes="primary" IsEnabled="False" Click="Open_Click">Open cheque</Button>
+            <TextBlock x:Name="ResultText" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        </DockPanel>
+
+        <Border Classes="card" Padding="0">
+            <Grid>
+                <DataGrid x:Name="ResultGrid" SelectionChanged="Result_SelectionChanged" DoubleTapped="Result_DoubleTapped">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="No." Binding="{Binding NumberText}" Width="90"/>
+                        <DataGridTextColumn Header="Date" Binding="{Binding DateText}" Width="105"/>
+                        <DataGridTextColumn Header="Payee" Binding="{Binding PayeeText}" Width="*"/>
+                        <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="130"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="85"/>
+                        <DataGridTextColumn Header="Bank account" Binding="{Binding BankText}" Width="180"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock x:Name="EmptyText" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           TextWrapping="Wrap" Text="Fill in what you know and click Find."/>
+            </Grid>
+        </Border>
+    </DockPanel>
+</Window>

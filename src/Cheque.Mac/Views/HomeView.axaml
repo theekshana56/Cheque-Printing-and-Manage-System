@@ -1,0 +1,27 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Cheque.Mac.Views.HomeView">
+    <StackPanel Spacing="16">
+        <Border CornerRadius="12" Padding="24,20">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                    <GradientStop Color="#0F4C81" Offset="0"/>
+                    <GradientStop Color="#1D6FB8" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+            <StackPanel>
+                <TextBlock x:Name="GreetingText" FontSize="22" FontWeight="SemiBold" Foreground="White"/>
+                <TextBlock x:Name="DateText" Foreground="#C9DDF2" Margin="0,4,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Cheque System for Mac (early version)" Classes="subtitle"/>
+                <TextBlock Classes="hint" Text="This early version opens and creates company files, sets up a new company and signs you in, using the same encrypted company files as the Windows version."/>
+                <TextBlock Classes="hint" Text="Use Printer test (on the left) to check that your printer prints at the exact size. That is the base for printing cheques on a Mac."/>
+                <TextBlock x:Name="CountsText" Margin="0,8,0,0"/>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

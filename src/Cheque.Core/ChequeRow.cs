@@ -29,6 +29,9 @@ public class ChequeRow
     public string PayeeText => PayeeName ?? "\u2014";
     public string AmountText => AmountCents is long c ? Money.Format(c) : "\u2014";
     public string DateText => ChequeDate ?? "\u2014";
+    public bool IsDraft => Status == "DRAFT";
+    public bool IsPrinted => Status == "PRINTED";
+    public bool IsVoid => Status == "VOID";
     public string StatusText => Status switch { "DRAFT" => "Draft", "PRINTED" => "Printed", "VOID" => "Void", _ => Status };
     public string ReasonText => ChequeRules.FindVoidReason(VoidReason)?.Text ?? "";
     public long BankAccountId { get; set; }

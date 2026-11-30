@@ -1,0 +1,87 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.ChequeBooksWindow"
+        Title="Cheque books" Width="820" Height="620" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="28,24">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Cheque books" Classes="title"/>
+            <TextBlock x:Name="AccountText" Classes="hint" Margin="0,4,0,0"/>
+
+            <Border Classes="card" Margin="0,16,0,0" Padding="18,14">
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="CancelEditButton" DockPanel.Dock="Right" Classes="link" IsVisible="False"
+                                Click="CancelEdit_Click">Cancel editing</Button>
+                        <TextBlock x:Name="FormTitle" Text="Add a new cheque book" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock x:Name="FormHint" Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="Enter the first and last numbers printed on the cheque book, for example 000101 and 000150."/>
+                    <Grid ColumnDefinitions="*,12,*,12,*,16,Auto" Margin="0,4,0,0">
+                        <StackPanel>
+                            <TextBlock Text="First number" Classes="label"/>
+                            <TextBox x:Name="FirstBox" MaxLength="9"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Last number" Classes="label"/>
+                            <TextBox x:Name="LastBox" MaxLength="9"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="First leaf to use (optional)" Classes="label"/>
+                            <TextBox x:Name="StartBox" MaxLength="9"/>
+                        </StackPanel>
+                        <Button x:Name="SaveButton" Grid.Column="6" Classes="primary" VerticalAlignment="Bottom"
+                                IsDefault="True" Click="Save_Click">Add cheque book</Button>
+                    </Grid>
+                    <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Text="Already used some leaves of this book before this system? Enter the first unused leaf. For example, a book of 000001 to 000050 where 000001 to 000005 are used: enter 000006. The system will start from there."/>
+                    <Border x:Name="ErrorBanner" Classes="error" Margin="0,10,0,0" IsVisible="False">
+                        <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <CheckBox x:Name="InactiveCheck" Content="Show inactive" Margin="0,12,0,8" IsCheckedChanged="Filter_Changed"/>
+        </StackPanel>
+
+        <Button DockPanel.Dock="Bottom" Classes="secondary" HorizontalAlignment="Right" Margin="0,14,0,0"
+                IsCancel="True" Click="Close_Click">Close</Button>
+
+        <Border Classes="card" Padding="0">
+            <Grid>
+                <DataGrid x:Name="BookGrid">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="Numbers" Width="1.8*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center" Margin="12,4">
+                                        <TextBlock Text="{Binding RangeText}"/>
+                                        <TextBlock Text="{Binding EarlierText}" FontSize="11" Foreground="{StaticResource TextMutedBrush}"
+                                                   IsVisible="{Binding HasEarlierLeaves}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Next cheque" Binding="{Binding NextText}" Width="*"/>
+                        <DataGridTextColumn Header="Leaves left" Binding="{Binding Left}" Width="100"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90"/>
+                        <DataGridTemplateColumn Header="" Width="210">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                                        <Button Classes="link" Content="Edit" Click="Edit_Click"/>
+                                        <Button Classes="link" Content="Delete" Click="Delete_Click" IsVisible="{Binding CanDelete}"
+                                                Foreground="{StaticResource DangerBrush}"/>
+                                        <Button Classes="link" Content="{Binding ToggleText}" Click="Toggle_Click"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock x:Name="EmptyText" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False"
+                           Text="No cheque books yet. Add the first one above."/>
+            </Grid>
+        </Border>
+    </DockPanel>
+</Window>

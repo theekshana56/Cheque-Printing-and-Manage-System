@@ -1,0 +1,47 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.MainWindow"
+        Title="Cheque System" Width="1180" Height="720" CanResize="False"
+        WindowStartupLocation="CenterScreen">
+    <Grid ColumnDefinitions="240,*">
+
+        <!-- Menu -->
+        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="14,20,14,16">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="6,0,0,22">
+                    <Image Source="avares://ChequeSystem/Assets/logo.png" Width="40" Height="40"/>
+                    <TextBlock Text="Cheque System" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" Spacing="4">
+                    <TextBlock x:Name="UserText" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                    <TextBlock x:Name="RoleText" Classes="hint" Margin="8,0,0,6"/>
+                    <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Click="SignOut_Click">Sign out</Button>
+                </StackPanel>
+
+                <StackPanel Spacing="2">
+                    <Button x:Name="HomeNav" Classes="nav" Tag="home" Click="Nav_Click">Home</Button>
+                    <Button x:Name="ChequesNav" Classes="nav" Tag="cheques" Click="Nav_Click">Cheques</Button>
+                    <Button x:Name="PayeesNav" Classes="nav" Tag="payees" Click="Nav_Click">Payees</Button>
+                    <Button x:Name="BanksNav" Classes="nav" Tag="banks" Click="Nav_Click">Bank accounts</Button>
+                    <Button x:Name="PrintTestNav" Classes="nav" Tag="printtest" Click="Nav_Click">Printer test</Button>
+                    <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Margin="0,14,0,0" Click="Find_Click" ToolTip.Tip="Find cheques (⌘F)">Find cheques…</Button>
+                    <TextBlock Classes="hint" Margin="14,18,8,0" TextWrapping="Wrap"
+                               Text="Calendar, reports, activity log, backups, users and settings come in the next phase."/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
+            <StackPanel Margin="32,20,32,0">
+                <TextBlock x:Name="CompanyTopText" FontSize="17" FontWeight="SemiBold"/>
+                <TextBlock x:Name="WhereTopText" Classes="hint"/>
+            </StackPanel>
+            <ContentControl x:Name="PageHost" Grid.Row="1" Margin="32,16,32,8"/>
+            <TextBlock x:Name="VersionText" Grid.Row="2" Classes="hint" FontSize="11"
+                       HorizontalAlignment="Right" Margin="0,0,20,10"/>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,51 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Cheque.Mac.Views.PrintTestView">
+    <ScrollViewer>
+        <StackPanel Spacing="16">
+            <StackPanel>
+                <TextBlock Text="Printer test" Classes="title"/>
+                <TextBlock Classes="hint" Margin="0,4,0,0"
+                           Text="Prints a measuring page at the exact size of a cheque leaf. Use it to check that this Mac and its printer print at 100 %, in the right place."/>
+            </StackPanel>
+
+            <Border Classes="card">
+                <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                    <TextBlock Text="Cheque size" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <TextBox x:Name="WidthBox" Width="90" Text="177.8"/>
+                        <TextBlock Text="x" VerticalAlignment="Center"/>
+                        <TextBox x:Name="HeightBox" Width="90" Text="88.9"/>
+                        <TextBlock Text="mm (Sampath Bank: 177.8 x 88.9)" Classes="hint" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="1" Text="Paper" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,14,0,0"/>
+                    <ComboBox x:Name="PaperBox" Grid.Row="1" Grid.Column="1" Width="360" Margin="0,14,0,0" SelectedIndex="0">
+                        <ComboBoxItem>A single cheque leaf (page = cheque size)</ComboBoxItem>
+                        <ComboBoxItem>A4 paper (cheque at the top, centred)</ComboBoxItem>
+                    </ComboBox>
+
+                    <TextBlock Grid.Row="2" Text="Printer" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,14,0,0"/>
+                    <ComboBox x:Name="PrinterBox" Grid.Row="2" Grid.Column="1" Width="360" Margin="0,14,0,0"/>
+
+                    <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="0,20,0,0">
+                        <Button Classes="primary" Click="Print_Click">Print test page</Button>
+                        <Button Classes="secondary" Click="Pdf_Click">Open as PDF</Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="How to check" Classes="subtitle"/>
+                    <TextBlock Classes="hint" Text="1. Hold the printed page against a real cheque leaf. The blue frame must match the edges of the leaf."/>
+                    <TextBlock Classes="hint" Text="2. Measure the long black line with a ruler. It must be exactly 100 mm."/>
+                    <TextBlock Classes="hint" Text="3. Print it twice. Both prints must land in the same place."/>
+                    <TextBlock Classes="hint" Text="Send a photo of the result, with what was shown below, to your developer."/>
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Name="StatusText" TextWrapping="Wrap" FontFamily="Menlo, Consolas, monospace" FontSize="12"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

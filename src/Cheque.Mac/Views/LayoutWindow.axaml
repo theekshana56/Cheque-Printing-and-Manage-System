@@ -1,0 +1,208 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Cheque.Mac.Views"
+        x:Class="Cheque.Mac.Views.LayoutWindow"
+        Title="Cheque layout" Width="1180" Height="740" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="24,20">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <StackPanel DockPanel.Dock="Left">
+                <TextBlock Text="Cheque layout" Classes="title"/>
+                <TextBlock x:Name="AccountText" Classes="hint"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Right">
+                <Button Classes="secondary" Click="TestPage_Click">Test print on plain paper</Button>
+                <Button Classes="secondary" Click="Cancel_Click">Cancel</Button>
+                <Button Classes="primary" Click="Save_Click">Save layout</Button>
+            </StackPanel>
+        </DockPanel>
+
+        <Border x:Name="ErrorBanner" DockPanel.Dock="Bottom" Classes="error" Margin="0,10,0,0" IsVisible="False">
+            <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+        </Border>
+
+        <Grid ColumnDefinitions="*,340">
+            <!-- The cheque with draggable fields, and the selected field's numbers -->
+            <Grid RowDefinitions="Auto,Auto,*" Margin="0,0,20,0">
+                <Border Background="#EEF1F5" CornerRadius="10" Padding="12">
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <Canvas x:Name="PreviewCanvas" Background="White">
+                            <Image x:Name="ScanImage" Stretch="Fill" IsVisible="False" IsHitTestVisible="False"/>
+                            <local:ChequePreviewControl x:Name="Preview" IsHitTestVisible="False"/>
+                        </Canvas>
+                    </ScrollViewer>
+                </Border>
+                <TextBlock Grid.Row="1" Classes="hint" Margin="0,6,0,0"
+                           Text="Drag a field, or select it and use the arrow keys (0.5 mm; with Shift 2 mm). Positions are from the top-left corner of the cheque."/>
+
+                <Grid Grid.Row="2" ColumnDefinitions="220,16,*" Margin="0,12,0,0">
+                    <Border Classes="card" Padding="4">
+                        <ListBox x:Name="FieldList" SelectionChanged="FieldList_Changed" Background="Transparent">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Label}"/>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                    <Border Grid.Column="2" Classes="card" Padding="16,6,16,12">
+                        <StackPanel x:Name="FieldPanel">
+                            <StackPanel Orientation="Horizontal" Spacing="18" Margin="0,8,0,0">
+                                <CheckBox x:Name="EnabledCheck" Content="Print this field" IsCheckedChanged="FieldEdit_Changed"/>
+                                <CheckBox x:Name="BoldCheck" Content="Bold" IsCheckedChanged="FieldEdit_Changed"/>
+                            </StackPanel>
+                            <Grid ColumnDefinitions="*,10,*,10,*,10,*,10,*">
+                                <StackPanel>
+                                    <TextBlock Text="Across (mm)" Classes="label"/>
+                                    <TextBox x:Name="XBox" TextChanged="FieldText_Changed"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Down (mm)" Classes="label"/>
+                                    <TextBox x:Name="YBox" TextChanged="FieldText_Changed"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="Width (mm)" Classes="label"/>
+                                    <TextBox x:Name="WidthFieldBox" TextChanged="FieldText_Changed"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="6">
+                                    <TextBlock Text="Font size" Classes="label"/>
+                                    <TextBox x:Name="FontBox" TextChanged="FieldText_Changed"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="8">
+                                    <TextBlock Text="Align" Classes="label"/>
+                                    <ComboBox x:Name="AlignCombo" HorizontalAlignment="Stretch" SelectionChanged="FieldSelection_Changed">
+                                        <ComboBoxItem>Left</ComboBoxItem>
+                                        <ComboBoxItem>Center</ComboBoxItem>
+                                        <ComboBoxItem>Right</ComboBoxItem>
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
+                            <StackPanel x:Name="FixedTextPanel" IsVisible="False">
+                                <TextBlock Text="Crossing words" Classes="label"/>
+                                <TextBox x:Name="FixedTextBox" MaxLength="60" TextChanged="FieldText_Changed"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- Settings for the whole cheque -->
+            <TabControl Grid.Column="1" Padding="0,8,0,0">
+                <TabItem Header="Cheque" FontSize="14">
+                    <ScrollViewer>
+                        <StackPanel>
+                            <Grid ColumnDefinitions="*,10,*">
+                                <StackPanel>
+                                    <TextBlock Text="Cheque width (mm)" Classes="label"/>
+                                    <TextBox x:Name="WidthBox" TextChanged="Size_Changed"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Cheque height (mm)" Classes="label"/>
+                                    <TextBox x:Name="HeightBox" TextChanged="Size_Changed"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="Date format" Classes="label"/>
+                            <ComboBox x:Name="DateFormatCombo" HorizontalAlignment="Stretch" SelectionChanged="OptionsSelection_Changed"/>
+                            <CheckBox x:Name="DateSpacedCheck" Margin="0,8,0,0" Content="Spaces between the date digits" IsCheckedChanged="Options_Changed"/>
+                            <TextBlock Text="Date boxes: distance between boxes (mm, 0 = no boxes)" Classes="label" TextWrapping="Wrap"/>
+                            <TextBox x:Name="PitchBox" TextChanged="OptionsText_Changed"/>
+                            <CheckBox x:Name="SkipCenturyCheck" Margin="0,8,0,0" Content="&quot;20&quot; is printed in the year boxes" IsCheckedChanged="Options_Changed"/>
+                            <CheckBox x:Name="StarsCheck" Margin="0,8,0,0" Content="Stars around the amount (**1,250.00**)" IsCheckedChanged="Options_Changed"/>
+                            <CheckBox x:Name="TextStarsCheck" Margin="0,4,0,0" Content="Stars around the payee and the words" IsCheckedChanged="Options_Changed"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Crossing &amp; feed" FontSize="14">
+                    <ScrollViewer>
+                        <StackPanel>
+                            <TextBlock Text="Usual crossing" Classes="label"/>
+                            <ComboBox x:Name="DefaultCrossingCombo" HorizontalAlignment="Stretch" SelectionChanged="OptionsSelection_Changed"/>
+                            <CheckBox x:Name="DefaultBearerCheck" Margin="0,8,0,0" Content="Cancel &quot;or Bearer&quot; by default" IsCheckedChanged="Options_Changed"/>
+                            <Grid ColumnDefinitions="*,10,*">
+                                <StackPanel>
+                                    <TextBlock Text="Crossing angle (°)" Classes="label"/>
+                                    <TextBox x:Name="AngleBox" TextChanged="OptionsText_Changed"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Gap between lines (mm)" Classes="label"/>
+                                    <TextBox x:Name="GapBox" TextChanged="OptionsText_Changed"/>
+                                </StackPanel>
+                            </Grid>
+                            <CheckBox x:Name="EdgesCheck" Margin="0,8,0,0" Content="Lines run on to the cheque's edges" IsCheckedChanged="Options_Changed"/>
+                            <TextBlock Text="How the cheque goes into the printer" Classes="label"/>
+                            <ComboBox x:Name="FeedCombo" HorizontalAlignment="Stretch" SelectionChanged="OptionsSelection_Changed"/>
+                            <TextBlock Text="Paper guide (A4 printing)" Classes="label"/>
+                            <ComboBox x:Name="GuideCombo" HorizontalAlignment="Stretch" SelectionChanged="OptionsSelection_Changed"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Load / save" FontSize="14">
+                    <ScrollViewer>
+                        <StackPanel>
+                            <TextBlock Text="Start from a bank's layout" Classes="label"/>
+                            <ComboBox x:Name="BankCombo" HorizontalAlignment="Stretch"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                                <Button Classes="secondary" Click="LoadBank_Click">Use this layout</Button>
+                                <Button Classes="secondary" Click="SaveBank_Click">Save as this bank's layout</Button>
+                            </StackPanel>
+                            <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="Your printer shift and the way the cheque goes into the printer are kept. Nothing is saved until you click Save layout."/>
+                            <TextBlock Text="Layout file" Classes="label"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="secondary" Click="Import_Click">Import…</Button>
+                                <Button Classes="secondary" Click="Export_Click">Export…</Button>
+                            </StackPanel>
+                            <Button Classes="link" Margin="0,14,0,0" Click="ResetDefault_Click">Reset to the standard layout</Button>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Scan" FontSize="14">
+                    <ScrollViewer>
+                        <StackPanel>
+                            <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Text="Put a scan or photo of a blank cheque behind the layout to line the fields up with its boxes. Use a picture that is the right way up. It is a guide only and is not saved."/>
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
+                                <Button Classes="secondary" Click="LoadScan_Click">Choose picture…</Button>
+                                <Button Classes="secondary" Click="RemoveScan_Click">Remove</Button>
+                            </StackPanel>
+                            <Grid ColumnDefinitions="*,10,*">
+                                <StackPanel>
+                                    <TextBlock Text="Across (mm)" Classes="label"/>
+                                    <TextBox x:Name="BgXBox" TextChanged="Scan_Changed"/>
+                                    <TextBlock Text="Width (mm)" Classes="label"/>
+                                    <TextBox x:Name="BgWBox" TextChanged="Scan_Changed"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Down (mm)" Classes="label"/>
+                                    <TextBox x:Name="BgYBox" TextChanged="Scan_Changed"/>
+                                    <TextBlock Text="Height (mm)" Classes="label"/>
+                                    <TextBox x:Name="BgHBox" TextChanged="Scan_Changed"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="See-through" Classes="label"/>
+                            <Slider x:Name="BgOpacity" Minimum="0.1" Maximum="1" Value="0.6" ValueChanged="Opacity_Changed"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Shift" FontSize="14">
+                    <StackPanel>
+                        <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="The printer shift saved with the layout moves everything on every computer. For a correction on this Mac only, use the alignment buttons on the print screen."/>
+                        <Grid ColumnDefinitions="Auto,*" Margin="0,12,0,0">
+                            <Grid ColumnDefinitions="34,34,34" RowDefinitions="30,30">
+                                <Button Grid.Column="1" Content="▲" Tag="U" Click="Shift_Click" Padding="0" HorizontalContentAlignment="Center"/>
+                                <Button Grid.Row="1" Content="◀" Tag="L" Click="Shift_Click" Padding="0" HorizontalContentAlignment="Center"/>
+                                <Button Grid.Row="1" Grid.Column="1" Content="▼" Tag="D" Click="Shift_Click" Padding="0" HorizontalContentAlignment="Center"/>
+                                <Button Grid.Row="1" Grid.Column="2" Content="▶" Tag="R" Click="Shift_Click" Padding="0" HorizontalContentAlignment="Center"/>
+                            </Grid>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="ShiftText" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <Button Classes="link" Padding="0" Click="ShiftReset_Click">Reset</Button>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </TabItem>
+            </TabControl>
+        </Grid>
+    </DockPanel>
+</Window>

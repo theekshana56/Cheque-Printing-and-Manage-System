@@ -1,0 +1,43 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Cheque.Mac.Views.BankAccountsView">
+    <Grid RowDefinitions="Auto,Auto,*">
+        <DockPanel LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left">
+                <TextBlock Text="Bank accounts" Classes="title"/>
+                <TextBlock Classes="hint" Text="The company's bank accounts and their cheque books. Account numbers are stored encrypted."/>
+            </StackPanel>
+            <Button DockPanel.Dock="Right" Classes="primary" VerticalAlignment="Center" Click="Add_Click">+ Add bank account</Button>
+        </DockPanel>
+
+        <CheckBox x:Name="InactiveCheck" Grid.Row="1" Margin="0,16,0,10" Content="Show inactive" IsCheckedChanged="Filter_Changed"/>
+
+        <Border Grid.Row="2" Classes="card" Padding="0">
+            <Grid>
+                <DataGrid x:Name="AccountGrid" DoubleTapped="Grid_DoubleTapped">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Bank" Binding="{Binding BankName}" Width="1.5*"/>
+                        <DataGridTextColumn Header="Branch" Binding="{Binding Branch}" Width="*"/>
+                        <DataGridTextColumn Header="Account name" Binding="{Binding AccountName}" Width="1.5*"/>
+                        <DataGridTextColumn Header="Number" Binding="{Binding NumberMasked}" Width="100"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="80"/>
+                        <DataGridTemplateColumn Header="" Width="300">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                                        <Button Classes="link" Content="Edit" Click="Edit_Click"/>
+                                        <Button Classes="link" Content="Cheque books" Click="Books_Click"/>
+                                        <Button Classes="link" Content="Layout" Click="Layout_Click"/>
+                                        <Button Classes="link" Content="{Binding ToggleText}" Click="Toggle_Click"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock x:Name="EmptyText" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False"
+                           Text="No bank accounts yet. Click &quot;Add bank account&quot; to create the first one."/>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,67 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Cheque.Mac.Views.ChequesView">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <DockPanel LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left">
+                <TextBlock Text="Cheques" Classes="title"/>
+                <TextBlock Classes="hint" Text="Every cheque ever written. Cheques are never deleted; a wrong one is voided."/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Button Classes="secondary" Click="Spoil_Click">Skip a damaged leaf</Button>
+                <Button Classes="primary" Click="Write_Click">+ Write cheque</Button>
+            </StackPanel>
+        </DockPanel>
+
+        <DockPanel Grid.Row="1" Margin="0,16,0,10" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                <RadioButton x:Name="ChipAll" Classes="chip" GroupName="status" IsChecked="True" Content="All" IsCheckedChanged="Filter_Changed"/>
+                <RadioButton x:Name="ChipDraft" Classes="chip" GroupName="status" Content="Draft" IsCheckedChanged="Filter_Changed"/>
+                <RadioButton x:Name="ChipPrinted" Classes="chip" GroupName="status" Content="Printed" IsCheckedChanged="Filter_Changed"/>
+                <RadioButton x:Name="ChipVoid" Classes="chip" GroupName="status" Content="Void" IsCheckedChanged="Filter_Changed"/>
+            </StackPanel>
+            <TextBox x:Name="SearchBox" DockPanel.Dock="Right" Width="280" Watermark="Search payee or cheque number"
+                     TextChanged="Search_Changed"/>
+        </DockPanel>
+
+        <Border Grid.Row="2" Classes="card" Padding="0">
+            <Grid>
+                <DataGrid x:Name="ChequeGrid" DoubleTapped="Grid_DoubleTapped">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="No." Binding="{Binding NumberText}" Width="90"/>
+                        <DataGridTextColumn Header="Date" Binding="{Binding DateText}" Width="105"/>
+                        <DataGridTextColumn Header="Payee" Binding="{Binding PayeeText}" Width="*"/>
+                        <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="120"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="85"/>
+                        <DataGridTextColumn Header="Bank account" Binding="{Binding BankText}" Width="150"/>
+                        <DataGridTemplateColumn Header="" Width="230">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                                        <Button Classes="link" Content="Print" Click="Print_Click" IsVisible="{Binding IsDraft}"/>
+                                        <Button Classes="link" Content="View" Click="Print_Click" IsVisible="{Binding !IsDraft}"/>
+                                        <Button Classes="link" Content="Edit" Click="Edit_Click" IsVisible="{Binding CanEdit}"/>
+                                        <!-- Admin only, and only an unprinted draft -->
+                                        <Button Classes="link" Content="Delete" Click="Delete_Click" Foreground="{StaticResource DangerBrush}">
+                                            <Button.IsVisible>
+                                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                    <Binding Path="CanEdit"/>
+                                                    <Binding Path="IsAdmin" RelativeSource="{RelativeSource AncestorType=UserControl}"/>
+                                                </MultiBinding>
+                                            </Button.IsVisible>
+                                        </Button>
+                                        <Button Classes="link" Content="Reprint" Click="Reprint_Click" IsVisible="{Binding IsPrinted}"/>
+                                        <Button Classes="link" Content="Void" Click="Void_Click" IsVisible="{Binding !IsVoid}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock x:Name="EmptyText" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False"/>
+            </Grid>
+        </Border>
+
+        <TextBlock x:Name="SummaryText" Grid.Row="3" Margin="0,10,0,0" FontWeight="SemiBold"/>
+    </Grid>
+</UserControl>

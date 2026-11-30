@@ -1,0 +1,56 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.ChequeEditWindow"
+        Title="Write cheque" Width="560" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="28,24">
+        <TextBlock x:Name="HeadingText" Text="Write cheque" Classes="title"/>
+        <TextBlock x:Name="NumberText" Classes="hint" Margin="0,4,0,0"/>
+
+        <StackPanel x:Name="BookPanel">
+            <TextBlock Text="Bank account and cheque book" Classes="label"/>
+            <ComboBox x:Name="BookCombo" HorizontalAlignment="Stretch" SelectionChanged="Book_Changed">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Text}"/>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock x:Name="NoBooksNote" Classes="hint" Foreground="{StaticResource DangerBrush}" Margin="0,6,0,0" IsVisible="False"
+                       Text="There is no cheque book with unused numbers. Add one under Bank accounts › Cheque books."/>
+        </StackPanel>
+        <TextBlock x:Name="InfoText" Classes="hint" Margin="0,8,0,0" IsVisible="False"/>
+
+        <TextBlock Text="Payee" Classes="label"/>
+        <Grid ColumnDefinitions="*,Auto">
+            <AutoCompleteBox x:Name="PayeeBox" FilterMode="Contains" MinimumPrefixLength="0"
+                             Watermark="Type or choose the payee"/>
+            <Button Grid.Column="1" Classes="link" Margin="8,0,0,0" Click="NewPayee_Click">+ New payee</Button>
+        </Grid>
+
+        <Grid ColumnDefinitions="*,16,200">
+            <StackPanel>
+                <TextBlock Text="Amount (LKR)" Classes="label"/>
+                <TextBox x:Name="AmountBox" Watermark="e.g. 25,000.00" TextChanged="Amount_Changed"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="Date" Classes="label"/>
+                <CalendarDatePicker x:Name="DatePick" HorizontalAlignment="Stretch" SelectedDateFormat="Long"/>
+            </StackPanel>
+        </Grid>
+
+        <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="8" Padding="12,10" Margin="0,14,0,0">
+            <TextBlock x:Name="WordsText" TextWrapping="Wrap" FontStyle="Italic"/>
+        </Border>
+
+        <Border x:Name="ErrorBanner" Classes="error" Margin="0,14,0,0" IsVisible="False">
+            <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,22,0,0">
+            <Button Classes="secondary" IsCancel="True" Click="Cancel_Click">Cancel</Button>
+            <Button x:Name="SaveButton" Classes="secondary" Click="Save_Click">Save as draft</Button>
+            <Button x:Name="SavePrintButton" Classes="primary" IsDefault="True" Click="SavePrint_Click">Save and print</Button>
+        </StackPanel>
+    </StackPanel>
+</Window>

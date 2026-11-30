@@ -1,0 +1,72 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.SetupWindow"
+        Title="Set up a new company" Width="760" Height="600" CanResize="False"
+        WindowStartupLocation="CenterScreen">
+    <Grid ColumnDefinitions="230,*">
+
+        <!-- The steps, on the blue side -->
+        <Border Background="{StaticResource AccentBrush}" Padding="24,28">
+            <StackPanel Spacing="22">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Image Source="avares://ChequeSystem/Assets/logo.png" Width="34" Height="34"/>
+                    <TextBlock Text="Cheque System" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock x:Name="Step1Title" Text="1   Your company" Foreground="White"/>
+                <TextBlock x:Name="Step2Title" Text="2   Admin password" Foreground="White"/>
+                <TextBlock x:Name="Step3Title" Text="3   Recovery key" Foreground="White"/>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto,Auto" Margin="32,28,32,24">
+            <StackPanel>
+                <TextBlock x:Name="StepLabel" Text="STEP 1 OF 3" Classes="hint" FontWeight="SemiBold"/>
+                <TextBlock x:Name="TitleText" Text="Welcome" Classes="title" Margin="0,4,0,0"/>
+                <TextBlock x:Name="SubtitleText" Classes="hint" Margin="0,4,0,0"/>
+            </StackPanel>
+
+            <!-- Step 1: company -->
+            <StackPanel x:Name="Step1Panel" Grid.Row="1" Margin="0,18,0,0">
+                <TextBlock Text="Company name" Classes="label"/>
+                <TextBox x:Name="CompanyBox" MaxLength="80" TextChanged="Field_Changed"/>
+                <TextBlock Classes="hint" Margin="0,8,0,0"
+                           Text="Shown on reports and at the top of the program."/>
+                <Button Classes="link" Margin="0,24,0,0" Click="RestoreBackup_Click">Moving from another computer? Restore a backup…</Button>
+            </StackPanel>
+
+            <!-- Step 2: Admin password -->
+            <StackPanel x:Name="Step2Panel" Grid.Row="1" Margin="0,18,0,0" IsVisible="False">
+                <TextBlock Text="Admin password" Classes="label"/>
+                <TextBox x:Name="AdminPw" PasswordChar="●" TextChanged="Field_Changed"/>
+                <TextBlock Text="Type it again" Classes="label"/>
+                <TextBox x:Name="AdminPw2" PasswordChar="●" TextChanged="Field_Changed"/>
+                <ProgressBar x:Name="StrengthBar" Minimum="0" Maximum="4" Height="6" Margin="0,12,0,0"/>
+                <TextBlock x:Name="StrengthText" Classes="hint" Margin="0,4,0,0"/>
+                <TextBlock x:Name="RuleLength" Classes="hint" Margin="0,8,0,0" Text="○  At least 10 characters"/>
+                <TextBlock x:Name="RuleMatch" Classes="hint" Text="○  The repeated password matches"/>
+            </StackPanel>
+
+            <!-- Step 3: recovery key -->
+            <StackPanel x:Name="Step3Panel" Grid.Row="1" Margin="0,18,0,0" IsVisible="False">
+                <TextBlock Classes="hint" Text="If the Admin password is ever forgotten, this key is the only way back in. Save it to a file, keep the file on a USB drive in a safe place, then check it below."/>
+                <TextBox x:Name="KeyBox" IsReadOnly="True" FontFamily="Menlo, Consolas, monospace" Margin="0,12,0,0"/>
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,10,0,0">
+                    <Button Classes="secondary" Click="Save_Click">Save to file…</Button>
+                    <Button x:Name="CopyButton" Classes="secondary" Click="Copy_Click">Copy</Button>
+                </StackPanel>
+                <TextBlock Text="Check that your saved copy works: open the file and paste the key here" Classes="label"/>
+                <TextBox x:Name="ConfirmBox" TextChanged="Confirm_Changed"/>
+                <TextBlock x:Name="ConfirmStatus" Classes="hint" Margin="0,6,0,0"/>
+            </StackPanel>
+
+            <Border x:Name="ErrorBanner" Grid.Row="2" Classes="error" Margin="0,12,0,0" IsVisible="False">
+                <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+            </Border>
+
+            <DockPanel Grid.Row="3" Margin="0,16,0,0" LastChildFill="False">
+                <Button x:Name="BackButton" DockPanel.Dock="Left" Classes="secondary" Click="Back_Click" IsVisible="False">Back</Button>
+                <Button x:Name="NextButton" DockPanel.Dock="Right" Classes="primary" IsDefault="True" Click="Next_Click">Continue</Button>
+            </DockPanel>
+        </Grid>
+    </Grid>
+</Window>

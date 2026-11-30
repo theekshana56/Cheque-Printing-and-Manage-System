@@ -1,0 +1,142 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Cheque.Mac.Views"
+        x:Class="Cheque.Mac.Views.PrintChequeWindow"
+        Title="Print cheque" Width="1120" Height="700" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <Grid>
+        <Grid ColumnDefinitions="*,350" Margin="28,22">
+            <!-- The cheque -->
+            <DockPanel Margin="0,0,24,0">
+                <StackPanel DockPanel.Dock="Top">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock x:Name="TitleText" Text="Print cheque" Classes="title"/>
+                        <Border x:Name="StatusChip" CornerRadius="10" Padding="10,2" VerticalAlignment="Center"
+                                Background="{StaticResource AccentSoftBrush}">
+                            <TextBlock x:Name="StatusChipText" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="SummaryText" Classes="hint" Margin="0,4,0,14" TextWrapping="Wrap"/>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+                    <Border x:Name="NoLayoutBanner" Classes="error" IsVisible="False">
+                        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"
+                                   Text="No cheque layout has been saved for this bank account yet, so the positions are only a starting guess. Open Bank accounts › Layout, check it and click Save layout before printing on a real cheque."/>
+                    </Border>
+                    <Border x:Name="WarningBanner" Background="#FFFAEB" BorderBrush="#FEDF89" BorderThickness="1"
+                            CornerRadius="8" Padding="12,10" IsVisible="False">
+                        <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="#93370D"/>
+                    </Border>
+                    <TextBlock x:Name="StatusText" TextWrapping="Wrap" IsVisible="False" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <Border x:Name="ErrorBanner" Classes="error" IsVisible="False">
+                        <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+                    </Border>
+                </StackPanel>
+
+                <Border Background="#EEF1F5" CornerRadius="10" Padding="18">
+                    <local:ChequePreviewControl x:Name="Preview" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+            </DockPanel>
+
+            <!-- Choices and buttons -->
+            <DockPanel Grid.Column="1">
+                <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+                    <TextBlock x:Name="LeafHint" Classes="hint" TextWrapping="Wrap"/>
+                    <Button x:Name="PrintButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Click="Print_Click">Print on cheque</Button>
+                    <Grid ColumnDefinitions="*,8,*">
+                        <Button x:Name="TestButton" Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Click="Test_Click" ToolTip.Tip="Prints the cheque outline and sample text on plain paper">Test on plain paper</Button>
+                        <Button x:Name="RulerButton" Grid.Column="2" Classes="secondary" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center" Click="Ruler_Click">Alignment ruler</Button>
+                    </Grid>
+                    <DockPanel>
+                        <Button x:Name="EditButton" DockPanel.Dock="Left" Classes="link" Click="Edit_Click">Edit draft</Button>
+                        <Button DockPanel.Dock="Right" Classes="secondary" HorizontalAlignment="Right" Click="Close_Click">Close</Button>
+                    </DockPanel>
+                </StackPanel>
+
+                <ScrollViewer>
+                    <StackPanel x:Name="ChoicesPanel">
+                        <TextBlock Text="Printer" Classes="label" Margin="0,0,0,4"/>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <ComboBox x:Name="PrinterBox" HorizontalAlignment="Stretch" SelectionChanged="Printer_Changed"/>
+                            <Button Grid.Column="1" Classes="link" Margin="6,0,0,0" Click="RefreshPrinters_Click">Refresh</Button>
+                        </Grid>
+
+                        <TextBlock Text="Paper" Classes="label"/>
+                        <RadioButton x:Name="ExactRadio" GroupName="paper" IsCheckedChanged="Paper_Changed"
+                                     Content="One cheque leaf (page = cheque size)"/>
+                        <RadioButton x:Name="A4Radio" GroupName="paper" IsCheckedChanged="Paper_Changed"
+                                     Content="A4 page, cheque at the top"/>
+                        <TextBlock x:Name="FeedText" Classes="hint" TextWrapping="Wrap" Margin="0,2,0,0"/>
+
+                        <StackPanel x:Name="OptionsPanel">
+                            <StackPanel x:Name="CrossingPanel">
+                                <TextBlock Text="Crossing" Classes="label"/>
+                                <ComboBox x:Name="CrossingCombo" HorizontalAlignment="Stretch" SelectionChanged="Options_Changed"/>
+                            </StackPanel>
+                            <CheckBox x:Name="BearerCheck" Margin="0,10,0,0" Content="Cancel &quot;or Bearer&quot;"
+                                      IsCheckedChanged="Options_Changed"/>
+                            <TextBlock x:Name="WordsNote" Classes="hint" TextWrapping="Wrap" Margin="0,8,0,0"
+                                       Text="The amount in words is printed in English on a Mac. Sinhala and Tamil words can be printed from a Windows PC."/>
+                        </StackPanel>
+
+                        <StackPanel x:Name="AlignSection">
+                            <TextBlock Text="Alignment on this Mac" Classes="label"/>
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Grid ColumnDefinitions="34,34,34" RowDefinitions="30,30">
+                                    <Button Grid.Column="1" Content="▲" Click="NudgeUp_Click" Padding="0" HorizontalContentAlignment="Center"/>
+                                    <Button Grid.Row="1" Content="◀" Click="NudgeLeft_Click" Padding="0" HorizontalContentAlignment="Center"/>
+                                    <Button Grid.Row="1" Grid.Column="1" Content="▼" Click="NudgeDown_Click" Padding="0" HorizontalContentAlignment="Center"/>
+                                    <Button Grid.Row="1" Grid.Column="2" Content="▶" Click="NudgeRight_Click" Padding="0" HorizontalContentAlignment="Center"/>
+                                </Grid>
+                                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="ShiftText" FontWeight="SemiBold"/>
+                                    <Button Classes="link" Click="NudgeReset_Click" Padding="0">Reset</Button>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="Each press moves the print 0.5 mm. It is kept for this bank account on this Mac."/>
+                        </StackPanel>
+
+                        <StackPanel x:Name="ReprintPanel" IsVisible="False">
+                            <TextBlock Text="Why print it again?" Classes="label"/>
+                            <TextBox x:Name="ReasonBox" MaxLength="200" Watermark="e.g. paper jam, blank print"/>
+                            <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Text="A reprint is recorded in the activity log and highlighted for the Admin."/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+
+        <!-- After a real print: did it come out right? -->
+        <Grid x:Name="AskOverlay" Background="#80101828" IsVisible="False">
+            <Border Background="White" CornerRadius="12" Padding="28,24" Width="480" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel>
+                    <StackPanel x:Name="PanelAsk" Spacing="10">
+                        <TextBlock x:Name="AskTitle" Classes="title" FontSize="20" Text="Did the cheque print correctly?"/>
+                        <TextBlock x:Name="AskHint" TextWrapping="Wrap"
+                                   Text="Check the paper cheque: payee, amount, words and date are clear and inside their places. Only Yes marks the cheque as printed."/>
+                        <TextBlock x:Name="SentText" Classes="hint" TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,8,0,0">
+                            <Button Classes="secondary" Click="No_Click">No</Button>
+                            <Button Classes="primary" Click="Yes_Click">Yes, it is correct</Button>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="PanelNo" Spacing="10" IsVisible="False">
+                        <TextBlock Classes="title" FontSize="20" Text="What happened?"/>
+                        <TextBlock TextWrapping="Wrap"
+                                   Text="If nothing printed on the leaf (or it jammed before printing), put it back and try again. If the leaf has wrong or misplaced printing on it, it must be voided."/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,8,0,0">
+                            <Button Classes="secondary" Click="Retry_Click">Nothing printed: try again</Button>
+                            <Button Classes="primary" Background="{StaticResource DangerBrush}" Click="Spoiled_Click">The leaf is spoiled: void it</Button>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
