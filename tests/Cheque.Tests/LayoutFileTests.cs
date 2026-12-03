@@ -32,9 +32,9 @@ public class LayoutFileTests
         => Assert.Throws<InvalidOperationException>(() => LayoutFile.Import(text));
 
     [Fact]
-    public void A_layout_from_a_different_version_is_refused()
+    public void A_layout_from_a_newer_version_is_refused()
     {
-        var text = LayoutFile.Export(TemplateDefaults.Create(1)).Replace("\"Version\": 1", "\"Version\": 2");
+        var text = LayoutFile.Export(TemplateDefaults.Create(1)).Replace("\"Version\": 1", "\"Version\": 3");
         Assert.Throws<InvalidOperationException>(() => LayoutFile.Import(text));
     }
 }

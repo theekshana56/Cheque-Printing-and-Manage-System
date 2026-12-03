@@ -109,6 +109,10 @@
                                 <DataTrigger Binding="{Binding Kind}" Value="SYSTEM">
                                     <Setter TargetName="ActionButton" Property="Visibility" Value="Collapsed"/>
                                 </DataTrigger>
+                                <DataTrigger Binding="{Binding IsAboutCheque}" Value="True">
+                                    <Setter TargetName="ActionButton" Property="Visibility" Value="Visible"/>
+                                    <Setter TargetName="ActionButton" Property="Content" Value="Open cheque"/>
+                                </DataTrigger>
                                 <MultiDataTrigger>
                                     <MultiDataTrigger.Conditions>
                                         <Condition Binding="{Binding Kind}" Value="UPDATE"/>

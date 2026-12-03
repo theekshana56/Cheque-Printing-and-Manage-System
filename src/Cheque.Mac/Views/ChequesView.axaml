@@ -1,57 +1,149 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Cheque.Mac.Views.ChequesView">
-    <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <UserControl.Styles>
+        <!-- The status badge: grey for a draft, green printed (waiting at the bank), blue cleared, red returned or void -->
+        <Style Selector="Border.badge">
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="8,1"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Background" Value="#F2F4F7"/>
+        </Style>
+        <Style Selector="Border.badge > TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#344054"/>
+        </Style>
+        <Style Selector="Border.badge.printed"><Setter Property="Background" Value="#ECFDF3"/></Style>
+        <Style Selector="Border.badge.printed > TextBlock"><Setter Property="Foreground" Value="#027A48"/></Style>
+        <Style Selector="Border.badge.stale"><Setter Property="Background" Value="#FFF4E5"/></Style>
+        <Style Selector="Border.badge.stale > TextBlock"><Setter Property="Foreground" Value="#B54708"/></Style>
+        <Style Selector="Border.badge.outofdate"><Setter Property="Background" Value="#FEF3F2"/></Style>
+        <Style Selector="Border.badge.outofdate > TextBlock"><Setter Property="Foreground" Value="#B42318"/></Style>
+        <Style Selector="Border.badge.cleared"><Setter Property="Background" Value="#EFF8FF"/></Style>
+        <Style Selector="Border.badge.cleared > TextBlock"><Setter Property="Foreground" Value="#175CD3"/></Style>
+        <Style Selector="Border.badge.auto"><Setter Property="Background" Value="#F5FAFF"/><Setter Property="BorderBrush" Value="#B2DDFF"/><Setter Property="BorderThickness" Value="1"/></Style>
+        <Style Selector="Border.badge.auto > TextBlock"><Setter Property="Foreground" Value="#2E90FA"/></Style>
+        <Style Selector="Border.badge.returned"><Setter Property="Background" Value="#FEF3F2"/></Style>
+        <Style Selector="Border.badge.returned > TextBlock"><Setter Property="Foreground" Value="#B42318"/></Style>
+        <Style Selector="Border.badge.approve"><Setter Property="Background" Value="#FEF0C7"/></Style>
+        <Style Selector="Border.badge.approve > TextBlock"><Setter Property="Foreground" Value="#93370D"/></Style>
+        <Style Selector="Border.badge.void"><Setter Property="Background" Value="#F2F4F7"/></Style>
+        <Style Selector="Border.badge.void > TextBlock"><Setter Property="Foreground" Value="#98A2B3"/></Style>
+
+        <!-- The Admin's bar for what the bank did -->
+        <Style Selector="Border.bankbar Button">
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
         <DockPanel LastChildFill="False">
             <StackPanel DockPanel.Dock="Left">
                 <TextBlock Text="Cheques" Classes="title"/>
                 <TextBlock Classes="hint" Text="Every cheque ever written. Cheques are never deleted; a wrong one is voided."/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <Button Classes="secondary" Click="Spoil_Click">Skip a damaged leaf</Button>
+                <Button Classes="secondary" Click="HeaderMore_Click">More ▾</Button>
                 <Button Classes="primary" Click="Write_Click">+ Write cheque</Button>
             </StackPanel>
         </DockPanel>
 
-        <DockPanel Grid.Row="1" Margin="0,16,0,10" LastChildFill="False">
+        <DockPanel Grid.Row="1" Margin="0,14,0,8" LastChildFill="False">
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
                 <RadioButton x:Name="ChipAll" Classes="chip" GroupName="status" IsChecked="True" Content="All" IsCheckedChanged="Filter_Changed"/>
                 <RadioButton x:Name="ChipDraft" Classes="chip" GroupName="status" Content="Draft" IsCheckedChanged="Filter_Changed"/>
-                <RadioButton x:Name="ChipPrinted" Classes="chip" GroupName="status" Content="Printed" IsCheckedChanged="Filter_Changed"/>
+                <RadioButton x:Name="ChipWaiting" Classes="chip" GroupName="status" Content="Waiting to clear" IsCheckedChanged="Filter_Changed"
+                             ToolTip.Tip="Printed cheques the bank has not paid or returned yet"/>
+                <RadioButton x:Name="ChipCleared" Classes="chip" GroupName="status" Content="Cleared" IsCheckedChanged="Filter_Changed"/>
+                <RadioButton x:Name="ChipReturned" Classes="chip" GroupName="status" Content="Returned" IsCheckedChanged="Filter_Changed"/>
                 <RadioButton x:Name="ChipVoid" Classes="chip" GroupName="status" Content="Void" IsCheckedChanged="Filter_Changed"/>
             </StackPanel>
-            <TextBox x:Name="SearchBox" DockPanel.Dock="Right" Width="280" Watermark="Search payee or cheque number"
+            <TextBox x:Name="SearchBox" DockPanel.Dock="Right" Width="240" Watermark="Search payee or cheque number"
                      TextChanged="Search_Changed"/>
         </DockPanel>
 
-        <Border Grid.Row="2" Classes="card" Padding="0">
+        <!-- Admin only: tick cheques, then record what the bank did with them -->
+        <Border x:Name="BankBar" Grid.Row="2" Classes="bankbar" Background="#F9FAFB" BorderBrush="#EAECF0" BorderThickness="1"
+                CornerRadius="8" Padding="10,6" Margin="0,0,0,8" IsVisible="False">
+            <DockPanel LastChildFill="False">
+                <CheckBox x:Name="AllTick" DockPanel.Dock="Left" VerticalAlignment="Center" Content="All shown"
+                          ToolTip.Tip="Tick all the cheques shown, or none" Click="AllTick_Click"/>
+                <TextBlock x:Name="ChosenText" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="12,0,0,0"
+                           Foreground="{StaticResource TextMutedBrush}" FontSize="13"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                    <Button Classes="secondary" Click="ImportStatement_Click"
+                            ToolTip.Tip="Read the bank statement (CSV or Excel) and mark the cheques it shows">Import bank statement…</Button>
+                    <Button x:Name="ClearedButton" Classes="secondary" Click="MarkCleared_Click" IsEnabled="False">Mark cleared</Button>
+                    <Button x:Name="ReturnedButton" Classes="secondary" Click="MarkReturned_Click" IsEnabled="False">Mark returned</Button>
+                    <Button x:Name="UndoBankButton" Classes="secondary" Click="UndoBank_Click" IsEnabled="False">Undo cleared/returned</Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Row="3" Classes="card" Padding="0">
             <Grid>
-                <DataGrid x:Name="ChequeGrid" DoubleTapped="Grid_DoubleTapped">
+                <DataGrid x:Name="ChequeGrid" DoubleTapped="Grid_DoubleTapped" RowHeight="42">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="No." Binding="{Binding NumberText}" Width="90"/>
-                        <DataGridTextColumn Header="Date" Binding="{Binding DateText}" Width="105"/>
-                        <DataGridTextColumn Header="Payee" Binding="{Binding PayeeText}" Width="*"/>
-                        <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="120"/>
-                        <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="85"/>
-                        <DataGridTextColumn Header="Bank account" Binding="{Binding BankText}" Width="150"/>
-                        <DataGridTemplateColumn Header="" Width="230">
+                        <!-- Admin only: a tick box to choose several cheques -->
+                        <DataGridTemplateColumn Header="" Width="40" IsVisible="False">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,0,0,0"
+                                              Loaded="RowTick_Loaded" Unloaded="RowTick_Unloaded" IsCheckedChanged="RowTick_Changed"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="No." Binding="{Binding NumberText}" Width="72"/>
+                        <DataGridTextColumn Header="Date" Binding="{Binding DateText}" Width="90"/>
+                        <!-- The payee, and under it what the cheque pays for: invoice number, attached files, memo -->
+                        <DataGridTemplateColumn Header="Payee" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center" Margin="10,0">
+                                        <TextBlock Text="{Binding PayeeText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PayeeText}"/>
+                                        <TextBlock Text="{Binding PaysForText}" FontSize="10" Foreground="#667085" Margin="0,1,0,0"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PaysForText}"
+                                                   IsVisible="{Binding HasPaysFor}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="110"/>
+                        <DataGridTextColumn Header="Bank" Binding="{Binding BankText}" Width="0.8*"/>
+
+                        <!-- The status badge, and under it the details: why it was voided, when it cleared, why it came back -->
+                        <DataGridTemplateColumn Header="Status" Width="160">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center" Margin="6,0" ToolTip.Tip="{Binding ReasonText}">
+                                        <Border Classes="badge"
+                                                Classes.printed="{Binding IsPrinted}"
+                                                Classes.stale="{Binding IsStale}"
+                                                Classes.outofdate="{Binding IsOutOfDate}"
+                                                Classes.cleared="{Binding IsCleared}"
+                                                Classes.auto="{Binding IsAutoCleared}"
+                                                Classes.returned="{Binding IsReturned}"
+                                                Classes.approve="{Binding NeedsApproval}"
+                                                Classes.void="{Binding IsVoid}">
+                                            <TextBlock Text="{Binding StatusText}"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding ReasonText}" FontSize="10" Foreground="#667085" Margin="4,1,0,0"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   IsVisible="{Binding ReasonText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <DataGridTemplateColumn Header="" Width="140">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                                         <Button Classes="link" Content="Print" Click="Print_Click" IsVisible="{Binding IsDraft}"/>
                                         <Button Classes="link" Content="View" Click="Print_Click" IsVisible="{Binding !IsDraft}"/>
-                                        <Button Classes="link" Content="Edit" Click="Edit_Click" IsVisible="{Binding CanEdit}"/>
-                                        <!-- Admin only, and only an unprinted draft -->
-                                        <Button Classes="link" Content="Delete" Click="Delete_Click" Foreground="{StaticResource DangerBrush}">
-                                            <Button.IsVisible>
-                                                <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                                    <Binding Path="CanEdit"/>
-                                                    <Binding Path="IsAdmin" RelativeSource="{RelativeSource AncestorType=UserControl}"/>
-                                                </MultiBinding>
-                                            </Button.IsVisible>
-                                        </Button>
-                                        <Button Classes="link" Content="Reprint" Click="Reprint_Click" IsVisible="{Binding IsPrinted}"/>
-                                        <Button Classes="link" Content="Void" Click="Void_Click" IsVisible="{Binding !IsVoid}"/>
+                                        <Button Classes="link" Content="More ▾" Click="More_Click"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
@@ -62,6 +154,6 @@
             </Grid>
         </Border>
 
-        <TextBlock x:Name="SummaryText" Grid.Row="3" Margin="0,10,0,0" FontWeight="SemiBold"/>
+        <TextBlock x:Name="SummaryText" Grid.Row="4" Margin="0,10,0,0" FontWeight="SemiBold" FontSize="13"/>
     </Grid>
 </UserControl>

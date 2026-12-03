@@ -35,11 +35,18 @@ public partial class MainWindow : Window
                 (ServerConnection.IsOn ? $"  ·  data on {ServerConnection.ServerName}" : "");
 
         var isAdmin = Session.Role == "admin";
+        // What this person's role allows (an older main PC without roles: what an accountant could always do)
+        if (!isAdmin)
+        {
+            try { Session.Access = AppDb.Roles().AccessFor(Session.UserName); }
+            catch { Session.Access = UserAccess.Standard; }
+        }
         ShowMe();
         VersionText.Text = "Version " + UpdateService.CurrentVersion;
 
         // Top bar: the open company, and where its data is
         CompanyTopText.Text = AppPaths.CompanyName;
+        Cheque.Core.ChequePrintText.CompanyName = AppPaths.CompanyName;      // for a "Company name" data field on the cheque
         WhereTopText.Text = ServerConnection.IsOn ? $"Data on the main PC ({ServerConnection.ServerName})" : "On this PC";
 
         // The account menu opens under the photo, lined up with its right edge (like other apps)
@@ -50,10 +57,11 @@ public partial class MainWindow : Window
                 System.Windows.Controls.Primitives.PopupPrimaryAxis.Horizontal)
         };
 
-        // Pages only the Admin can use are not shown to the Accountant at all
+        // Pages only the Admin can use are not shown to anyone else at all; reports and the activity log
+        // are shown when the person's role allows looking at them
         var adminOnly = isAdmin ? Visibility.Visible : Visibility.Collapsed;
-        NavActivity.Visibility = adminOnly;
-        NavReports.Visibility = adminOnly;
+        NavActivity.Visibility = Perms.Show(Permissions.ActivityView);
+        NavReports.Visibility = Perms.Show(Permissions.ReportsView);
         NavSettings.Visibility = adminOnly;
         NavUsers.Visibility = adminOnly;
 
@@ -110,7 +118,7 @@ public partial class MainWindow : Window
 
         if (ctrl && e.Key == Key.N)
         {
-            GoTo("cheques", writeNew: true);
+            if (Perms.Can(Permissions.ChequeWrite)) GoTo("cheques", writeNew: true);
             e.Handled = true;
         }
         else if (ctrl && e.Key == Key.F)
@@ -143,9 +151,9 @@ public partial class MainWindow : Window
             "cheques" => new ChequesPage(status, writeNew, request),
             "calendar" => new CalendarPage(request?.Day),
             "notifications" => new NotificationsPage(),
-            "activity" when Session.Role == "admin" => new ActivityLogPage(),
-            "activity" => new PlaceholderPage("Not available", "Only the Admin can view the activity log."),
-            "reports" when Session.Role == "admin" => new ReportsPage(),
+            "activity" when Perms.Can(Permissions.ActivityView) => new ActivityLogPage(),
+            "activity" => new PlaceholderPage("Not available", "Your role does not include the activity log. Ask the Admin if you need it."),
+            "reports" when Perms.Can(Permissions.ReportsView) => new ReportsPage(),
             "settings" when Session.Role == "admin" => new SettingsPage(),
             "users" when Session.Role == "admin" => new UsersPage(),
             "reports" or "settings" => new PlaceholderPage("Not available", "Only the Admin can use this page."),
@@ -161,7 +169,7 @@ public partial class MainWindow : Window
 
     private void ShowMe()
     {
-        var role = Session.Role == "admin" ? "Admin" : "Accountant";
+        var role = Perms.RoleName;
         MyNameText.Text = Session.DisplayName;
         MyRoleText.Text = string.IsNullOrWhiteSpace(_myTitle) ? role : $"{role}  \u00B7  {_myTitle}";
         MyAvatarHost.Child = Avatar.Make(38, Session.DisplayName, Session.UserName, _myPhoto);
@@ -311,16 +319,18 @@ public partial class MainWindow : Window
                 () => NavBackup, "backup"),
         };
 
-        if (Session.Role == "admin")
-        {
+        if (Perms.Can(Permissions.ActivityView))
             steps.Add(new("Activity log",
                 "Every action by every person is recorded here and cannot be changed afterwards. Risky actions, such as voiding a printed cheque, are highlighted.",
                 () => NavActivity, "activity"));
+        if (Perms.Can(Permissions.ReportsView))
             steps.Add(new("Reports",
                 "The cheque register, the daily report and the list of things worth checking, ready to save as PDF or Excel.",
                 () => NavReports, "reports"));
+        if (Session.Role == "admin")
+        {
             steps.Add(new("Users",
-                "Add each accountant here, with their own sign-in name and a temporary password. They choose their own password the first time they sign in.",
+                "Add each person here, with their own sign-in name and a temporary password, and choose their role: what they may do. They choose their own password the first time they sign in.",
                 () => NavUsers, "users"));
             steps.Add(new("Settings",
                 "Working hours and limits that flag unusual activity, program updates and your company details.",

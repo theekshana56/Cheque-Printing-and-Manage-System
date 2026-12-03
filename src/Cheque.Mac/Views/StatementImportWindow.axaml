@@ -1,0 +1,106 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Cheque.Mac.Views"
+        x:Class="Cheque.Mac.Views.StatementImportWindow"
+        Title="Import bank statement" Width="1000" Height="680" MinWidth="820" MinHeight="520"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="24,20">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Import bank statement" Classes="title"/>
+            <TextBlock Classes="hint" Margin="0,4,0,0"
+                       Text="Download the account statement from online banking as Excel (.xlsx) or CSV, choose it here, and check what will be marked. Nothing changes until you click Apply."/>
+
+            <Grid ColumnDefinitions="280,16,*" Margin="0,6,0,0">
+                <StackPanel>
+                    <TextBlock Text="Bank account" Classes="label"/>
+                    <ComboBox x:Name="AccountCombo" HorizontalAlignment="Stretch" SelectionChanged="Account_Changed">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Text}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Statement file" Classes="label"/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Classes="secondary" Margin="10,0,0,0" Click="Choose_Click">Choose file…</Button>
+                        <TextBox x:Name="FileBox" IsReadOnly="True"/>
+                    </DockPanel>
+                </StackPanel>
+            </Grid>
+
+            <!-- Which column is which: guessed from the headings, can be changed -->
+            <Grid x:Name="MappingPanel" ColumnDefinitions="*,10,*,10,*,10,*,10,*" IsEnabled="False">
+                <StackPanel>
+                    <TextBlock Text="Date column" Classes="label"/>
+                    <ComboBox x:Name="DateCombo" HorizontalAlignment="Stretch" SelectionChanged="Mapping_Changed"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Cheque number column" Classes="label"/>
+                    <ComboBox x:Name="ChequeCombo" HorizontalAlignment="Stretch" SelectionChanged="Mapping_Changed"/>
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Text="Description column" Classes="label"/>
+                    <ComboBox x:Name="DescCombo" HorizontalAlignment="Stretch" SelectionChanged="Mapping_Changed"/>
+                </StackPanel>
+                <StackPanel Grid.Column="6">
+                    <TextBlock Text="Debit / withdrawal" Classes="label"/>
+                    <ComboBox x:Name="DebitCombo" HorizontalAlignment="Stretch" SelectionChanged="Mapping_Changed"/>
+                </StackPanel>
+                <StackPanel Grid.Column="8">
+                    <TextBlock Text="Credit / deposit" Classes="label"/>
+                    <ComboBox x:Name="CreditCombo" HorizontalAlignment="Stretch" SelectionChanged="Mapping_Changed"/>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock x:Name="SummaryText" Classes="hint" Margin="0,12,0,8"/>
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Bottom">
+            <Border x:Name="ErrorBanner" Classes="error" Margin="0,10,0,0" IsVisible="False">
+                <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+            </Border>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,14,0,0">
+                <Button Classes="secondary" IsCancel="True" Click="Cancel_Click">Cancel</Button>
+                <Button x:Name="ApplyButton" Classes="primary" IsEnabled="False" Click="Apply_Click">Apply</Button>
+            </StackPanel>
+        </StackPanel>
+
+        <Border Classes="card" Padding="0">
+            <DataGrid x:Name="LinesGrid" RowHeight="34">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Use" Width="50">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding Include, Mode=TwoWay}" IsEnabled="{Binding CanApply}"
+                                          Click="Include_Click" HorizontalAlignment="Center" Margin="8,0,0,0"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Date" Binding="{Binding DateText}" Width="92"/>
+                    <DataGridTextColumn Header="Cheque" Binding="{Binding NumberText}" Width="76"/>
+                    <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="105"/>
+                    <DataGridTemplateColumn Header="Description" Width="*">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Line.Description}" ToolTip.Tip="{Binding Line.Description}"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="10,0"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="What will happen" Width="1.3*">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Result}" ToolTip.Tip="{Binding Result}"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="10,0"
+                                           Foreground="{Binding Action, Converter={x:Static local:StatementImportWindow.ActionBrush}}"
+                                           FontWeight="{Binding Action, Converter={x:Static local:StatementImportWindow.ActionWeight}}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+    </DockPanel>
+</Window>

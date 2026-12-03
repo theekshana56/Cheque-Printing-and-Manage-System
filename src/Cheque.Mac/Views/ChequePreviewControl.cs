@@ -109,6 +109,31 @@ public sealed class ScreenCanvas : IChequeCanvas
     public void Rect(double x, double y, double w, double h, double widthPt, byte gray = 0)
         => _dc.DrawRectangle(null, new Pen(Brush(gray), Math.Max(0.6, widthPt * PtToMm * _s)), new Rect(x * _s, y * _s, w * _s, h * _s));
 
+    // A picture is read once and kept, so the preview redraws quickly
+    private static readonly Dictionary<string, Avalonia.Media.Imaging.Bitmap?> Pictures = new();
+
+    public void Picture(string base64, double x, double y, double w, double h)
+    {
+        Avalonia.Media.Imaging.Bitmap? bitmap;
+        lock (Pictures)
+        {
+            if (!Pictures.TryGetValue(base64, out bitmap))
+            {
+                try
+                {
+                    var bytes = Convert.FromBase64String(base64);
+                    bitmap = CustomFields.IsPicture(bytes) ? new Avalonia.Media.Imaging.Bitmap(new MemoryStream(bytes)) : null;
+                }
+                catch (Exception) { bitmap = null; }
+                if (Pictures.Count > 30) Pictures.Clear();
+                Pictures[base64] = bitmap;
+            }
+        }
+        if (bitmap == null) return;
+        var (px, py, pw, ph) = CustomFields.Fit(x, y, w, h, bitmap.PixelSize.Width, bitmap.PixelSize.Height);
+        _dc.DrawImage(bitmap, new Rect(px * _s, py * _s, pw * _s, ph * _s));
+    }
+
     public void PushClip(double x, double y, double w, double h)
         => _states.Push(_dc.PushClip(new Rect(x * _s, y * _s, w * _s, h * _s)));
 

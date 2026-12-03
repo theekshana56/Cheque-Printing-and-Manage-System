@@ -1,0 +1,58 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Cheque.Mac.Views.BankStatusWindow"
+        Title="Bank status" Width="540" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="28,24">
+        <TextBlock x:Name="HeadingText" Classes="title"/>
+        <TextBlock x:Name="SummaryText" Classes="hint" Margin="0,6,0,0"/>
+
+        <!-- The cheques this is for (several when marking cleared together) -->
+        <Border Margin="0,14,0,0" Padding="12,8" CornerRadius="8" Background="#F9FAFB" BorderBrush="#EAECF0" BorderThickness="1">
+            <ScrollViewer MaxHeight="150">
+                <ItemsControl x:Name="ChequeList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,2">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" FontWeight="SemiBold" Margin="12,0,0,0"/>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="{Binding NumberText}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding PayeeText}" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
+                                    <TextBlock Text="{Binding DateText}" Foreground="#667085"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+
+        <TextBlock x:Name="DateLabel" Classes="label"/>
+        <CalendarDatePicker x:Name="DatePick" Width="220" HorizontalAlignment="Left" SelectedDateFormat="Long"/>
+
+        <StackPanel x:Name="ReasonPanel" IsVisible="False">
+            <TextBlock Text="Why the bank returned it" Classes="label"/>
+            <ComboBox x:Name="ReasonCombo" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Text}"/>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
+
+        <TextBlock x:Name="NoteLabel" Text="Note (optional)" Classes="label"/>
+        <TextBox x:Name="NoteBox" MaxLength="200" Height="60" AcceptsReturn="True" TextWrapping="Wrap"/>
+        <TextBlock Classes="hint" Margin="0,6,0,0"
+                   Text="Recorded in the activity log. If it was a mistake, you can undo it later."/>
+
+        <Border x:Name="ErrorBanner" Classes="error" Margin="0,14,0,0" IsVisible="False">
+            <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,22,0,0">
+            <Button Classes="secondary" IsCancel="True" Click="Cancel_Click">Cancel</Button>
+            <Button x:Name="ConfirmButton" Classes="primary" Click="Confirm_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

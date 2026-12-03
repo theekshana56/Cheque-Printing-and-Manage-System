@@ -177,6 +177,14 @@ public static class Reminders
                 }
                 svc.ResolvePayments(keys);                 // the ones no longer due become "Done"
 
+                // Cheques not cleared after 5 months, and notices about cheques that are dealt with
+                try
+                {
+                    AppDb.Cheques().AutoClear();       // printed cheques taken as cleared after the days the Admin set
+                    AppDb.Cheques().RefreshFollowUps();
+                }
+                catch { /* follow-ups are extra */ }
+
                 // Payment reminders by email to each Admin and accountant, a few days before the due date
                 try { if (EmailPeople.QueueDueReminders() > 0) SendEmailSoon(); }
                 catch { /* email is extra */ }

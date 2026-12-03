@@ -21,6 +21,8 @@ public static class Db
     public static CalendarService Calendar() => new(Open, Session.UserName);
     public static NotificationService Notifications() => new(Open, Session.UserName);
     public static ProfileService Profiles() => new(Open, Session.UserName);
+    public static RoleService Roles() => new(Open, Session.UserName);
+    public static PhotoReadingService PhotoReading() => new(Open, Session.UserName, Session.Cipher);
     public static SettingsService Settings() => new(Open, Session.UserName);
     public static EmailService Email() => new(Open, Session.UserName, Session.Cipher);
 

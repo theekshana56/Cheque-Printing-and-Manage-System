@@ -21,6 +21,10 @@ public class UpdateManifest
 
 public static class UpdateRules
 {
+    // Where C-Range publishes the newest version (the PCs and the main PC's automatic update read it)
+    public const string ReleaseAddress =
+        "https://github.com/theekshana56/Cheque-System-Releases/releases/latest/download/update.json";
+
     public const long MaxInstallerBytes = 600L * 1024 * 1024;
     public const int MaxManifestChars = 65536;
 

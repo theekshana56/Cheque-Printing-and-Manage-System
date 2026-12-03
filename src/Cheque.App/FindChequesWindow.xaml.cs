@@ -21,6 +21,10 @@ public partial class FindChequesWindow : Window
     private static readonly (string Text, string? Status)[] Statuses =
         { ("Any status", null), ("Draft", "DRAFT"), ("Printed", "PRINTED"), ("Void", "VOID") };
 
+    // What the bank did (the database's words: ChequeQuery.BankStatus)
+    private static readonly (string Text, string? Status)[] BankStatuses =
+        { ("Anything", null), ("Waiting to clear", "WAITING"), ("Cleared", "CLEARED"), ("Cleared (auto) only", "AUTO"), ("Returned", "RETURNED") };
+
     private bool _settingDates;
 
     // The cheque chosen to open, or null
@@ -39,6 +43,10 @@ public partial class FindChequesWindow : Window
         StatusBox.SelectedIndex = 0;
         BankBox.ItemsSource = new List<Choice> { new("Any account", null) };
         BankBox.SelectedIndex = 0;
+        ReasonBox.ItemsSource = new[] { "Any reason" }.Concat(ChequeRules.ReturnReasons.Select(r => r.Text)).ToList();
+        ReasonBox.SelectedIndex = 0;
+        BankStatusBox.ItemsSource = BankStatuses.Select(s => s.Text).ToList();
+        BankStatusBox.SelectedIndex = 0;
         Loaded += async (_, _) =>
         {
             PayeeBox.Focus();
@@ -61,6 +69,19 @@ public partial class FindChequesWindow : Window
             BankBox.SelectedIndex = 0;
         }
         catch { /* the boxes can still be typed in */ }
+    }
+
+    private string? ChosenBankStatus => BankStatuses[Math.Max(0, BankStatusBox.SelectedIndex)].Status;
+
+    // The bank date and the reason only matter once it is cleared or returned
+    private void BankStatus_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        var s = ChosenBankStatus;
+        var dated = s is "CLEARED" or "AUTO" or "RETURNED";
+        BankDateLabel.Visibility = BankDatePanel.Visibility = dated ? Visibility.Visible : Visibility.Collapsed;
+        ReasonLabel.Visibility = ReasonBox.Visibility = s == "RETURNED" ? Visibility.Visible : Visibility.Collapsed;
+        if (!dated) { ClearFromDate.SelectedDate = null; ClearToDate.SelectedDate = null; }
+        if (s != "RETURNED") ReasonBox.SelectedIndex = 0;
     }
 
     // A quick range fills in the two dates
@@ -124,10 +145,19 @@ public partial class FindChequesWindow : Window
         var to = ToDate.SelectedDate;
         if (from > to) (from, to) = (to, from);
 
+        var clearFrom = ClearFromDate.SelectedDate;
+        var clearTo = ClearToDate.SelectedDate;
+        if (clearFrom > clearTo) (clearFrom, clearTo) = (clearTo, clearFrom);
+
         var query = new ChequeQuery
         {
             Payee = PayeeBox.Text,
             Number = NumberBox.Text,
+            Invoice = InvoiceBox.Text,
+            BankStatus = ChosenBankStatus,
+            ClearFrom = clearFrom,
+            ClearTo = clearTo,
+            ReturnReason = ReasonBox.SelectedIndex > 0 ? ChequeRules.ReturnReasons[ReasonBox.SelectedIndex - 1].Code : null,
             From = from,
             To = to,
             MinCents = min,
@@ -168,6 +198,8 @@ public partial class FindChequesWindow : Window
         DateRangeBox.SelectedIndex = 0;
         StatusBox.SelectedIndex = 0;
         BankBox.SelectedIndex = 0;
+        InvoiceBox.Text = "";
+        BankStatusBox.SelectedIndex = 0;
         ResultGrid.ItemsSource = null;
         EmptyText.Text = "Fill in what you know and click Find.";
         EmptyText.Visibility = Visibility.Visible;

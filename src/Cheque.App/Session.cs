@@ -12,6 +12,10 @@ public static class Session
     // Reads and writes protected values (account numbers, the mail password)
     public static Cheque.Security.FieldCipher? Cipher { get; private set; }
 
+    // What this person's role allows (user roles, like QuickBooks). The Admin is never limited by it.
+    public static Cheque.Core.UserAccess Access { get; set; } = Cheque.Core.UserAccess.Standard;
+    public static bool IsAdmin => Role == "admin";
+
     public static string KeyHex =>
         Convert.ToHexString(MasterKey ?? throw new InvalidOperationException("Not logged in"));
 
@@ -20,6 +24,8 @@ public static class Session
         UserName = user; Role = role; MasterKey = master;
         Cipher = Cheque.Security.FieldCipher.FromMaster(master);
         DisplayName = string.IsNullOrWhiteSpace(displayName) ? (role == "admin" ? "Admin" : user) : displayName;
+        // Signed in on this PC itself: the server and the other PCs can see it (one computer per person)
+        if (AppPaths.Company is { } company) Cheque.Data.LocalSignIn.Begin(company, user, DisplayName);
     }
 
     // Signed in on the shared server: only the value key comes to this PC
@@ -37,9 +43,11 @@ public static class Session
 
     public static void Clear()
     {
+        Cheque.Data.LocalSignIn.End();
         if (MasterKey != null) CryptographicOperations.ZeroMemory(MasterKey);
         Cipher?.Wipe();
         if (ServerConnection.Client?.Ticket != null) ServerConnection.Client.Logout();
         MasterKey = null; Cipher = null; UserName = ""; Role = ""; DisplayName = "";
+        Access = Cheque.Core.UserAccess.Standard;
     }
 }

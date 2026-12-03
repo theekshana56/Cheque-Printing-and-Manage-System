@@ -13,8 +13,7 @@ public static class UpdateService
 
 {
 
-    public const string UpdateAddress =
-    "https://github.com/theekshana56/Cheque-System-Releases/releases/latest/download/update.json";
+    public const string UpdateAddress = UpdateRules.ReleaseAddress;
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(30) };
 

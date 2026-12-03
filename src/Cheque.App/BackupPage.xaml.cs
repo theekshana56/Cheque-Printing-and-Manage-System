@@ -158,6 +158,7 @@ public partial class BackupPage : UserControl
 
     private async void Backup_Click(object sender, RoutedEventArgs e)
     {
+        if (!Perms.Check(Cheque.Core.Permissions.BackupMake, this)) return;
         var dialog = new SaveFileDialog
         {
             FileName = $"ChequeBackup-{DateTime.Now:yyyy-MM-dd-HHmm}.cqb",

@@ -14,7 +14,8 @@ public static class RemoteProtocol
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 }
 
-public record HelloReply(string Product, int Protocol, string Schema, string Machine);
+// Version: the server program's version (empty from servers older than 1.3.10)
+public record HelloReply(string Product, int Protocol, string Schema, string Machine, string? Version = null);
 
 public record UserInfo(string Name, string DisplayName, string Role, bool MustChange);
 
@@ -30,6 +31,9 @@ public record ChangePasswordRequest(string Current, string New);
 public record AddUserRequest(string SignInName, string DisplayName, string TempPassword);
 public record UserRequest(string Name, string? Value);      // reset: Value = temporary password; rename: Value = new name
 public record RecoveryReply(string RecoveryKey);
+
+// The main PC's automatic update: on or off (also the answer to "please update")
+public record AutoUpdateReply(bool On);
 
 public record OpenReply(string Cid);
 public record CidRequest(string Cid);

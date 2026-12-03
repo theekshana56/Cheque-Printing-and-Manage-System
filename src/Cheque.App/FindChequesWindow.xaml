@@ -1,7 +1,7 @@
 ﻿<Window x:Class="Cheque.App.FindChequesWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Find" Width="920" Height="660" MinWidth="760" MinHeight="520"
+        Title="Find" Width="920" Height="740" MinWidth="760" MinHeight="560"
         WindowStartupLocation="CenterOwner" Style="{StaticResource AppWindow}">
     <Grid Margin="22,18,22,18">
         <Grid.RowDefinitions>
@@ -29,6 +29,8 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
@@ -81,6 +83,34 @@
                 <TextBlock Grid.Row="3" Text="Bank account" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,12,0,0"/>
                 <ComboBox x:Name="BankBox" Grid.Row="3" Grid.Column="1" Height="36" Margin="0,12,0,0" DisplayMemberPath="Text"
                           VerticalContentAlignment="Center" AutomationProperties.Name="Bank account"/>
+
+                <!-- What the bank did: waiting, cleared (confirmed or automatic), returned -->
+                <TextBlock Grid.Row="3" Grid.Column="3" Text="At the bank" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,12,0,0"/>
+                <ComboBox x:Name="BankStatusBox" Grid.Row="3" Grid.Column="4" Height="36" Margin="0,12,0,0"
+                          VerticalContentAlignment="Center" SelectionChanged="BankStatus_Changed" AutomationProperties.Name="At the bank"/>
+
+                <TextBlock Grid.Row="4" Text="Invoice / memo" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,12,0,0"/>
+                <TextBox x:Name="InvoiceBox" Grid.Row="4" Grid.Column="1" Height="36" Margin="0,12,0,0" VerticalContentAlignment="Center"
+                         AutomationProperties.Name="Invoice or memo" ToolTip="All or part of the invoice number or the memo"/>
+
+                <TextBlock x:Name="BankDateLabel" Grid.Row="4" Grid.Column="3" Text="Bank date" VerticalAlignment="Center"
+                           FontWeight="SemiBold" Margin="0,12,0,0" Visibility="Collapsed"/>
+                <Grid x:Name="BankDatePanel" Grid.Row="4" Grid.Column="4" Margin="0,12,0,0" Visibility="Collapsed"
+                      ToolTip="The day it cleared or came back">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <DatePicker x:Name="ClearFromDate" Height="36" VerticalContentAlignment="Center" AutomationProperties.Name="Bank date from"/>
+                    <TextBlock Grid.Column="1" Text="to" VerticalAlignment="Center" Margin="10,0"/>
+                    <DatePicker x:Name="ClearToDate" Grid.Column="2" Height="36" VerticalContentAlignment="Center" AutomationProperties.Name="Bank date to"/>
+                </Grid>
+
+                <TextBlock x:Name="ReasonLabel" Grid.Row="5" Grid.Column="3" Text="Returned for" VerticalAlignment="Center"
+                           FontWeight="SemiBold" Margin="0,12,0,0" Visibility="Collapsed"/>
+                <ComboBox x:Name="ReasonBox" Grid.Row="5" Grid.Column="4" Height="36" Margin="0,12,0,0" Visibility="Collapsed"
+                          VerticalContentAlignment="Center" AutomationProperties.Name="Returned for"/>
             </Grid>
         </Border>
 
@@ -116,8 +146,9 @@
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="90"/>
-                        <DataGridTextColumn Header="Bank account" Binding="{Binding BankText}" Width="180"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="110"/>
+                        <DataGridTextColumn Header="At the bank" Binding="{Binding ReasonText}" Width="190"/>
+                        <DataGridTextColumn Header="Bank account" Binding="{Binding BankText}" Width="160"/>
                     </DataGrid.Columns>
                 </DataGrid>
                 <TextBlock x:Name="EmptyText" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"

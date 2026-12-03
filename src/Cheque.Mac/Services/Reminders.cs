@@ -14,7 +14,12 @@ public static class Reminders
     private static MainWindow? _main;
     private static bool _first;
     private static bool _busy;
-    private static DateTime _next, _nextEmail, _nextDaily;
+    private static DateTime _next, _nextEmail, _nextDaily, _nextUpdate;
+    private static string? _shownVersion;
+    private static bool _busyUpdate;
+
+    // The newest Mac version found by the quiet check (Settings > Program updates shows it too)
+    public static Cheque.Core.UpdateManifest? LatestOffer { get; private set; }
 
     public static void Start(MainWindow main)
     {
@@ -24,6 +29,8 @@ public static class Reminders
         _next = DateTime.Now.AddSeconds(4);
         _nextEmail = DateTime.Now.AddSeconds(30);          // emails waiting from before (e.g. queued at sign-out)
         _nextDaily = DateTime.Now.AddSeconds(60);
+        _nextUpdate = DateTime.Now.AddSeconds(90);         // a quiet look for a newer Mac version
+        _shownVersion = null;                              // the update notice once per sign-in
         _ = Task.Run(() =>
         {
             try { Db.Notifications().Tidy(); }
@@ -62,9 +69,41 @@ public static class Reminders
             _nextDaily = now.AddMinutes(5);
             _ = EmailJobs.CheckDailyAsync();
         }
+        if (!_busyUpdate && now >= _nextUpdate)
+        {
+            _nextUpdate = now.AddHours(6);
+            _ = CheckUpdateAsync();
+        }
         if (_busy || now < _next) return;
         _next = now + PaymentEvery;
         _ = CheckPaymentsAsync();
+    }
+
+    // Asks the update server quietly; says something only when there is a newer Mac version.
+    // Nothing goes into the company's notifications list: Windows PCs share it, and this update is for Macs only.
+    private static async Task CheckUpdateAsync()
+    {
+        _busyUpdate = true;
+        try
+        {
+            var offer = await MacUpdates.CheckAsync(CancellationToken.None);
+            if (_main == null || !MacUpdates.IsNewer(offer)) return;
+            LatestOffer = offer;
+            if (_shownVersion == offer.Version) return;
+            _shownVersion = offer.Version;
+
+            var note = (offer.Notes ?? "").Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0);
+            if (note != null && note.Length > 140) note = note[..137] + "…";
+            var main = _main;
+            main.ShowToast("A new version is available",
+                $"Version {offer.Version} for Mac is ready. You have {MacUpdates.CurrentVersion}." +
+                (note == null ? "" : "\n" + note) + (Session.IsAdmin ? "" : "\nAsk the Admin to install it."),
+                Session.IsAdmin ? "Open Program updates" : null,
+                Session.IsAdmin ? () => main.ShowPage("settings") : null,
+                false, 30);
+        }
+        catch { /* no internet, or nothing published yet: try again later */ }
+        finally { _busyUpdate = false; }
     }
 
     private static async Task CheckPaymentsAsync()
@@ -85,6 +124,14 @@ public static class Reminders
                     if (svc.Add(NotificationKinds.Payment, key, title, body)) fresh++;
                 }
                 svc.ResolvePayments(keys);                 // the ones no longer due become "Done"
+
+                // Cheques not cleared after 5 months, and notices about cheques that are dealt with
+                try
+                {
+                    Db.Cheques().AutoClear();          // printed cheques taken as cleared after the days the Admin set
+                    Db.Cheques().RefreshFollowUps();
+                }
+                catch { /* follow-ups are extra */ }
 
                 // Payment reminders by email to each Admin and accountant, a few days before the due date
                 try { if (EmailPeople.QueueDueReminders() > 0) SendEmailSoon(); }

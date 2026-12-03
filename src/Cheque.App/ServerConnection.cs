@@ -67,20 +67,36 @@ public static class ServerConnection
         Client = null;
     }
 
-    // Before signing in: this PC and the server must run the same version (the same database changes)
-    public static string? VersionProblem()
+    // Before signing in: this PC and the server must run the same version (the same database changes).
+    // PcOutdated: the main PC is newer. The person may still sign in, but only to update this PC.
+    public static (string? Problem, bool PcOutdated) VersionProblem()
     {
         var hello = Client!.Hello();
         if (hello.Protocol != RemoteProtocol.Version)
-            return $"The main PC ({hello.Machine}) runs a different version of the Cheque System. Please update both PCs to the same version.";
+            return ($"The main PC ({hello.Machine}) runs a different version of the Cheque System. Please update both PCs to the same version.", false);
 
         var mine = Migrator.LatestScript();
         var cmp = string.CompareOrdinal(mine, hello.Schema);
+        // Which versions differ, e.g. "This PC: 1.3.9 (database 0023). Main PC: 1.3.7 (database 0022)."
+        static string Db(string script) => script.Length >= 4 ? script[..4] : script;
+        var versions = $" This PC: {UpdateService.CurrentVersion} (database {Db(mine)}). Main PC: " +
+                       (string.IsNullOrEmpty(hello.Version) ? "an older version" : hello.Version) + $" (database {Db(hello.Schema)}).";
         if (cmp > 0)
-            return $"This PC has a newer version of the Cheque System than the main PC ({hello.Machine}). Please update the main PC first.";
+        {
+            // The main PC updates itself when asked (from version 1.3.12): no need to go to it
+            var asked = false;
+            try { asked = Client!.RequestUpdate(); } catch { /* an older main PC does not know this yet */ }
+            return asked
+                ? ($"This PC has a newer version of the Cheque System than the main PC ({hello.Machine})." + versions +
+                   " The main PC is now updating itself to the newest version. This takes about 5 to 10 minutes; " +
+                   "then sign in again. (The main PC must be switched on and connected to the internet.)", false)
+                : ($"This PC has a newer version of the Cheque System than the main PC ({hello.Machine})." + versions +
+                   " Update the main PC to the same version. If it was already updated, restart the main PC so its server " +
+                   "runs the new version.", false);
+        }
         if (cmp < 0)
-            return $"The main PC ({hello.Machine}) has a newer version of the Cheque System. Please update this PC first.";
-        return null;
+            return ($"The main PC ({hello.Machine}) has a newer version of the Cheque System. Please update this PC first." + versions, true);
+        return (null, false);
     }
 
     public static IDbConnection Open()

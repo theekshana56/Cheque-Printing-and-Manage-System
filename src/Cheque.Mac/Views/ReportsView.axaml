@@ -23,14 +23,14 @@
             <Border Grid.Row="1" Classes="card" Padding="0">
                 <DataGrid x:Name="RegisterGrid">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Book" Binding="{Binding BookId}" Width="60"/>
-                        <DataGridTextColumn Header="No." Binding="{Binding NumberText}" Width="80"/>
-                        <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="75"/>
+                        <DataGridTextColumn Header="Book" Binding="{Binding BookId}" Width="56"/>
+                        <DataGridTextColumn Header="No." Binding="{Binding NumberText}" Width="72"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="105"/>
                         <DataGridTextColumn Header="Payee" Binding="{Binding PayeeText}" Width="*"/>
-                        <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="140"/>
-                        <DataGridTextColumn Header="Date" Binding="{Binding ChequeDate}" Width="95"/>
-                        <DataGridTextColumn Header="Printed" Binding="{Binding PrintedText}" Width="130"/>
-                        <DataGridTextColumn Header="Voided" Binding="{Binding VoidedText}" Width="130"/>
+                        <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="110"/>
+                        <DataGridTextColumn Header="Date" Binding="{Binding ChequeDate}" Width="90"/>
+                        <DataGridTextColumn Header="Printed" Binding="{Binding PrintedText}" Width="125"/>
+                        <DataGridTextColumn Header="Voided" Binding="{Binding VoidedText}" Width="125"/>
                     </DataGrid.Columns>
                 </DataGrid>
             </Border>

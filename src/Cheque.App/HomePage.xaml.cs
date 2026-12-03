@@ -18,9 +18,92 @@ public partial class HomePage : UserControl
 
     public HomePage() { InitializeComponent(); }
 
+    // ===== Cheques at the bank: a still bar under the title, read at a glance after signing in =====
+
+    private async Task LoadTickerAsync()
+    {
+        try
+        {
+            var printed = await Task.Run(() => AppDb.Cheques().List(null, "PRINTED", 500));
+            if (printed.Count == 0) { TickerBar.Visibility = Visibility.Collapsed; return; }
+
+            var waiting = printed.Where(c => c.IsWaiting).ToList();
+            var cleared = printed.Where(c => c.IsCleared).ToList();
+            var returned = printed.Where(c => c.IsReturned).ToList();
+
+            TickerStrip.Children.Clear();
+            TickerStrip.Children.Add(Summary("Waiting to clear", waiting.Count, waiting.Sum(c => c.AmountCents ?? 0), "#B54708", "#FFF4E5", "WAITING"));
+            TickerStrip.Children.Add(Summary("Cleared", cleared.Count, cleared.Sum(c => c.AmountCents ?? 0), "#175CD3", "#EFF8FF", "CLEARED"));
+            // Taken as cleared automatically and not confirmed yet: the Admin glances at these
+            var auto = printed.Where(c => c.IsAutoCleared).ToList();
+            if (auto.Count > 0)
+                TickerStrip.Children.Add(Summary("Cleared (auto)", auto.Count, auto.Sum(c => c.AmountCents ?? 0), "#2E90FA", "#F5FAFF", "AUTO"));
+            TickerStrip.Children.Add(Summary("Returned", returned.Count, returned.Sum(c => c.AmountCents ?? 0), "#B42318", "#FEF3F2", "RETURNED"));
+            TickerBar.Visibility = Visibility.Visible;
+        }
+        catch { TickerBar.Visibility = Visibility.Collapsed; /* the bar is extra */ }
+    }
+
+    // Two short lines, so every part fits in its share of the bar: the name above, the count and the total below.
+    // On a narrow window the text ends with "…"; the tooltip always shows all of it.
+    private FrameworkElement Summary(string label, int count, long cents, string fore, string back, string status)
+    {
+        var total = $"{Money.Currency} {Money.Format(cents)}";
+        var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        panel.Children.Add(new TextBlock
+        {
+            Text = label.ToUpperInvariant(), FontSize = 10, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis,
+            Foreground = (Brush)FindResource("TextSecondaryBrush")
+        });
+        var line = new DockPanel { Margin = new Thickness(0, 1, 0, 0) };
+        var chip = Chip(count.ToString(CultureInfo.InvariantCulture), fore, back, 0);
+        chip.Padding = new Thickness(6, 0, 6, 0);
+        DockPanel.SetDock(chip, Dock.Left);
+        line.Children.Add(chip);
+        line.Children.Add(new TextBlock
+        {
+            Text = total, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 0, 0, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = (Brush)new BrushConverter().ConvertFromString(fore)!
+        });
+        panel.Children.Add(line);
+        return Clickable(panel, () => Main?.GoTo("cheques", status),
+                         $"{label}: {count} cheque(s), {total}. Click to open them.");
+    }
+
+    private static Border Chip(string text, string fore, string back, double gap) => new()
+    {
+        Background = (Brush)new BrushConverter().ConvertFromString(back)!,
+        CornerRadius = new CornerRadius(5),
+        Padding = new Thickness(8, 2, 8, 2),
+        Margin = new Thickness(gap, 0, 0, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = new TextBlock
+        {
+            Text = text, FontSize = 12, FontWeight = FontWeights.Bold,
+            Foreground = (Brush)new BrushConverter().ConvertFromString(fore)!
+        }
+    };
+
+    // Each piece of the bar: a thin line before it, a hand pointer, and a click
+    private FrameworkElement Clickable(FrameworkElement content, Action open, string tip)
+    {
+        var wrap = new DockPanel { Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = tip };
+        var bar = new Border { Width = 1, Height = 24, Background = (Brush)FindResource("LineBrush"), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(bar, Dock.Left);
+        wrap.Children.Add(bar);
+        content.Margin = new Thickness(0, 0, 10, 0);
+        wrap.Children.Add(content);
+        wrap.MouseLeftButtonUp += (_, _) => open();
+        return wrap;
+    }
+
     private MainWindow? Main => Window.GetWindow(this) as MainWindow;
 
-    private void Write_Click(object sender, RoutedEventArgs e) => Main?.GoTo("cheques", writeNew: true);
+    private void Write_Click(object sender, RoutedEventArgs e)
+    {
+        if (Perms.Check(Permissions.ChequeWrite, this)) Main?.GoTo("cheques", writeNew: true);
+    }
     private void Drafts_Click(object sender, RoutedEventArgs e) => Main?.GoTo("cheques", "DRAFT");
     private void Find_Click(object sender, RoutedEventArgs e) => Main?.OpenFind();
     private void Backup_Click(object sender, RoutedEventArgs e) => Main?.GoTo("backup");
@@ -74,8 +157,8 @@ public partial class HomePage : UserControl
 
             DueEmpty.Visibility = Visibility.Collapsed;
             DueTitle.Text = due.Any(i => i.Kind == CalendarItem.Overdue) ? "Payments need attention" : "Payments due soon";
-            DueSummary.Text = CalendarRules.ReminderText(due) + (due.Count > 5 ? " Showing the first 5." : "");
-            DueList.ItemsSource = due.Take(5).ToList();
+            DueSummary.Text = CalendarRules.ReminderText(due);
+            DueList.ItemsSource = due.Take(30).ToList();
         }
         catch
         {
@@ -110,6 +193,7 @@ public partial class HomePage : UserControl
 
         _ = LoadDueAsync();
         _ = LoadNotificationCountAsync();
+        _ = LoadTickerAsync();
 
         try
         {
@@ -152,7 +236,7 @@ public partial class HomePage : UserControl
                 HealthGlyph.Foreground = new SolidColorBrush(Color.FromRgb(0xB4, 0x23, 0x18));
             }
 
-            RecentList.ItemsSource = data.Recent.Take(2).ToList();
+            RecentList.ItemsSource = data.Recent.Take(15).ToList();
             EmptyRecent.Visibility = data.Recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception ex)

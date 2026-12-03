@@ -78,7 +78,12 @@ public partial class ProfileWindow : Window
         if (path == null) return;
         try
         {
-            _photo = await Task.Run(() => Avatar.Shrink(path));
+            // The person moves, zooms and turns it so their face sits in the round picture
+            var picture = await Task.Run(() => Avatar.Load(path));
+            var crop = new PhotoCropWindow(picture);
+            await crop.ShowDialog(this);
+            if (crop.Result == null) return;
+            _photo = crop.Result;
             ErrorBanner.IsVisible = false;
             ShowPhoto();
         }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -14,19 +15,40 @@ public partial class ChequesPage : UserControl
 
     // Only the Admin sees "Delete" on unprinted drafts
     public bool IsAdmin { get; } = Session.Role == "admin";
+    // Cleared and returned, and bank statements: the Admin, or a role that allows it (user roles)
+    public bool CanBank { get; } = Perms.Can(Permissions.BankStatus);
+    // Approving large cheques: the Admin, or a role that allows it
+    public bool CanApprove { get; } = Perms.Can(Permissions.ChequeApprove);
 
     // status: open with this filter ("DRAFT", "PRINTED", "VOID"); writeNew: open "Write cheque" straight away;
     // request: what Find asked for (open a cheque, write one for a payee, show a payee's cheques)
     public ChequesPage(string? status = null, bool writeNew = false, FindRequest? request = null)
     {
         InitializeComponent();
+        BankBar.Visibility = CanBank ? Visibility.Visible : Visibility.Collapsed;
+        if (CanBank)
+        {
+            // A tick box in the heading chooses all the cheques shown, or none
+            _allTick = new CheckBox { Focusable = false, ToolTip = "Choose all the cheques shown", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 0, 0, 0) };     // lines up with the row boxes
+            _allTick.PreviewMouseLeftButtonDown += (_, args) =>
+            {
+                args.Handled = true;
+                if (ChequeGrid.Items.Count > 0 && ChequeGrid.SelectedItems.Count == ChequeGrid.Items.Count) ChequeGrid.UnselectAll();
+                else ChequeGrid.SelectAll();
+            };
+            SelectColumn.Header = _allTick;
+            SelectColumn.Visibility = Visibility.Visible;
+        }
         _writeNew = writeNew;
         _request = request;
         if (request?.Action == "search") SearchBox.Text = request.Text ?? "";
         switch (status)
         {
             case "DRAFT": ChipDraft.IsChecked = true; break;
-            case "PRINTED": ChipPrinted.IsChecked = true; break;
+            case "PRINTED": case "WAITING": ChipWaiting.IsChecked = true; break;
+            case "CLEARED": ChipCleared.IsChecked = true; break;
+            case "AUTO": ChipCleared.IsChecked = true; SearchBox.Text = "auto"; break;     // cleared automatically only
+            case "RETURNED": ChipReturned.IsChecked = true; break;
             case "VOID": ChipVoid.IsChecked = true; break;
         }
     }
@@ -88,7 +110,9 @@ public partial class ChequesPage : UserControl
     private string? SelectedStatus()
     {
         if (ChipDraft.IsChecked == true) return "DRAFT";
-        if (ChipPrinted.IsChecked == true) return "PRINTED";
+        if (ChipWaiting.IsChecked == true) return "WAITING";
+        if (ChipCleared.IsChecked == true) return "CLEARED";
+        if (ChipReturned.IsChecked == true) return "RETURNED";
         if (ChipVoid.IsChecked == true) return "VOID";
         return null;
     }
@@ -107,7 +131,11 @@ public partial class ChequesPage : UserControl
                 ? ""
                 : $"{list.Count} {(list.Count == 1 ? "cheque" : "cheques")}" +
                   (list.Count >= 500 ? " (the latest 500)" : "") +
-                  $"  \u00B7  {Money.Currency} {Money.Format(notVoid.Sum(r => r.AmountCents ?? 0))} not counting void ones";
+                  $"  \u00B7  {Money.Currency} {Money.Format(notVoid.Sum(r => r.AmountCents ?? 0))} not counting void ones" +
+                  (list.Any(r => r.IsWaiting)
+                      ? $"  \u00B7  {Money.Currency} {Money.Format(list.Where(r => r.IsWaiting).Sum(r => r.AmountCents ?? 0))} waiting to clear"
+                      : "");
+            UpdateBankBar();
             EmptyText.Text = (SearchBox.Text.Trim().Length > 0 || SelectedStatus() != null)
                 ? "No cheques match your filters."
                 : "No cheques yet. Click “Write cheque” to write the first one.";
@@ -121,6 +149,13 @@ public partial class ChequesPage : UserControl
 
     private void OpenEditor(ChequeRow? cheque, ChequePrefill? prefill = null)
     {
+        // A role that may not write cheques: a new one is refused, a draft opens in the preview instead
+        if (!Perms.Can(Permissions.ChequeWrite))
+        {
+            if (cheque == null) Perms.Check(Permissions.ChequeWrite, this);
+            else ShowPreview(cheque);
+            return;
+        }
         var win = new ChequeEditWindow(cheque, prefill) { Owner = Window.GetWindow(this) ?? Application.Current.MainWindow };
         if (win.ShowDialog() != true) return;
         Reload();
@@ -132,6 +167,28 @@ public partial class ChequesPage : UserControl
     }
 
     private void Write_Click(object sender, RoutedEventArgs e) => OpenEditor(null);
+
+    // "More" next to "Write cheque": the less used ways of adding to the cheque list
+    private void HeaderMore_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement button) return;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var handwritten = new MenuItem { Header = "Add handwritten cheque (from a photo)…" };
+        handwritten.Click += (_, _) => Handwritten_Click(sender, e);
+        var spoil = new MenuItem { Header = "Skip a damaged leaf…" };
+        spoil.Click += (_, _) => Spoil_Click(sender, e);
+        menu.Items.Add(handwritten);
+        menu.Items.Add(spoil);
+        menu.IsOpen = true;
+    }
+
+    // A blank leaf that was filled in by hand: recorded from the photo the client sent
+    private void Handwritten_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Perms.Check(Permissions.ChequeWrite, this)) return;
+        var win = new HandwrittenChequeWindow { Owner = Window.GetWindow(this) ?? Application.Current.MainWindow };
+        if (win.ShowDialog() == true) Reload();
+    }
 
     private void Edit_Click(object sender, RoutedEventArgs e)
     {
@@ -164,9 +221,9 @@ public partial class ChequesPage : UserControl
     }
 
     // Admin only: deletes an unprinted draft, so its cheque number (its leaf) is used for the next cheque
-    private void Delete_Click(object sender, RoutedEventArgs e)
+    private void DeleteDraft(ChequeRow r)
     {
-        if (!IsAdmin || ((FrameworkElement)sender).DataContext is not ChequeRow { CanEdit: true } r) return;
+        if (!IsAdmin || !r.CanEdit) return;
 
         var answer = MessageBox.Show(Window.GetWindow(this),
             $"Delete draft cheque No. {r.NumberText}?\n\n{r.PayeeText}  \u00B7  {Money.Currency} {r.AmountText}  \u00B7  {r.BankText}\n\n" +
@@ -187,6 +244,137 @@ public partial class ChequesPage : UserControl
         }
     }
 
+    // ===== At the bank (Admin only) =====
+
+    private List<ChequeRow> Selected => ChequeGrid.SelectedItems.OfType<ChequeRow>().ToList();
+
+    private CheckBox? _allTick;
+
+    // A tick box adds or removes its row from the chosen ones, keeping the others chosen
+    private void RowTick_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        DependencyObject? d = (DependencyObject)sender;
+        while (d != null && d is not DataGridRow) d = System.Windows.Media.VisualTreeHelper.GetParent(d);
+        if (d is DataGridRow row) row.IsSelected = !row.IsSelected;
+    }
+
+    private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_allTick != null)
+        {
+            var chosen = ChequeGrid.SelectedItems.Count;
+            _allTick.IsChecked = chosen == 0 ? (bool?)false : chosen == ChequeGrid.Items.Count ? true : null;     // some: half ticked
+        }
+        UpdateBankBar();
+    }
+
+    private void UpdateBankBar()
+    {
+        if (!CanBank) return;
+        var sel = Selected;
+        var waiting = sel.Count(r => r.CanMarkAtBank);
+        ClearedButton.IsEnabled = waiting > 0;
+        ClearedButton.Content = waiting > 1 ? $"Mark {waiting} cleared" : "Mark cleared";
+        ReturnedButton.IsEnabled = sel.Count == 1 && sel[0].CanMarkAtBank;
+        UndoBankButton.IsEnabled = sel.Count == 1 && sel[0].ClearStatus != null && sel[0].Status == "PRINTED";
+    }
+
+    private void OpenBankStatus(IEnumerable<ChequeRow> cheques, bool returned)
+    {
+        if (!CanBank) return;
+        var list = cheques.Where(r => r.CanMarkAtBank).ToList();
+        if (list.Count == 0) return;
+        var win = new BankStatusWindow(list, returned) { Owner = Window.GetWindow(this) };
+        if (win.ShowDialog() == true) Reload();
+    }
+
+    private void RowCleared_Click(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is ChequeRow r) OpenBankStatus(new[] { r }, false);
+    }
+
+    private void MarkCleared_Click(object sender, RoutedEventArgs e) => OpenBankStatus(Selected, false);
+
+    private void MarkReturned_Click(object sender, RoutedEventArgs e)
+    {
+        if (Selected is { Count: 1 } sel) OpenBankStatus(sel, true);
+    }
+
+    private void UndoBank_Click(object sender, RoutedEventArgs e)
+    {
+        if (Selected is { Count: 1 } sel) UndoBank(sel[0]);
+    }
+
+    private void UndoBank(ChequeRow r)
+    {
+        if (!CanBank || r.ClearStatus == null || r.Status != "PRINTED") return;
+        var what = r.IsAutoCleared ? "not paid yet" : r.IsCleared ? "cleared" : "returned";
+        var question = r.IsAutoCleared
+            ? $"It was taken as cleared automatically on {r.ClearDate}, but the money has not left the account yet.\n\n" +
+              "Mark it not paid yet? It waits at the bank again and is not cleared automatically again: mark it cleared " +
+              "or returned yourself when the bank statement shows it."
+            : $"It is marked {what} on {r.ClearDate}. Undo this, so it is waiting at the bank again?\n\n" +
+              "The earlier mark stays in the activity log.";
+        if (MessageBox.Show(Window.GetWindow(this),
+                $"Cheque No. {r.NumberText}  \u00B7  {r.PayeeText}  \u00B7  {Money.Currency} {r.AmountText}\n\n" + question,
+                r.IsAutoCleared ? "Not paid yet" : "Undo " + what, MessageBoxButton.YesNo, MessageBoxImage.Question,
+                MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        try
+        {
+            AppDb.Cheques().UndoBankStatus(r.Id);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(Window.GetWindow(this), ex.Message, "Undo " + what, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        Reload();
+    }
+
+    // "More": everything else that can be done with this cheque, in a small menu, so the table stays narrow
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement button || button.DataContext is not ChequeRow r) return;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        void Add(string text, Action action, bool danger = false)
+        {
+            var item = new MenuItem { Header = text };
+            if (danger) item.Foreground = (System.Windows.Media.Brush)FindResource("DangerBrush");
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+
+        if (r.CanEdit && Perms.Can(Permissions.ChequeWrite)) Add("Edit", () => OpenEditor(r));
+        Add(r.HasAttachments ? $"Invoice and files ({r.AttachmentCount})…" : "Invoice and files…", () => ShowDetails(r));
+        if (CanApprove && r.NeedsApproval) Add("Approve (large cheque)", () => Approve(r));
+        if (r.Status == "PRINTED" && r.IsReturned && Perms.Can(Permissions.ChequeWrite) && Perms.Can(Permissions.ChequeVoid))
+            Add("Void and write a replacement…", () => ReplaceReturned(r));
+        if (r.CanReprint && Perms.Can(Permissions.ChequeReprint)) Add("Reprint (paper jam or blank print)", () => StartPrint(r, true));
+        if (CanBank && r.CanMarkAtBank)
+        {
+            Add(r.IsAutoCleared ? "Confirm cleared…" : "Mark cleared…", () => OpenBankStatus(new[] { r }, false));
+            Add("Mark returned…", () => OpenBankStatus(new[] { r }, true));
+        }
+        if (CanBank && r.Status == "PRINTED" && r.ClearStatus != null)
+            Add(r.IsAutoCleared ? "Not paid yet" : r.IsCleared ? "Undo cleared" : "Undo returned", () => UndoBank(r));
+        if (r.Status != "VOID" && !r.IsCleared && Perms.Can(Permissions.ChequeVoid))
+        {
+            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+            Add("Void…", () => StartVoid(r, null), true);
+        }
+        if (IsAdmin && r.CanEdit) Add("Delete draft…", () => DeleteDraft(r), true);
+
+        if (menu.Items.Count == 0) Add("Nothing more for this cheque", () => { });
+        menu.IsOpen = true;
+    }
+
+    // The invoice number, memo and attached files, for any cheque (the invoice often arrives after printing)
+    private void ShowDetails(ChequeRow r)
+    {
+        var win = new ChequeDetailsWindow(r) { Owner = Window.GetWindow(this) };
+        if (win.ShowDialog() == true) Reload();
+    }
+
     private void Void_Click(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is ChequeRow r) StartVoid(r, null);
@@ -194,6 +382,7 @@ public partial class ChequesPage : UserControl
 
     private void StartVoid(ChequeRow r, string? presetReason)
     {
+        if (!Perms.Check(Permissions.ChequeVoid, this)) return;
         var summary = $"Cheque No. {r.NumberText}  \u00B7  {r.PayeeText}  \u00B7  {Money.Currency} {r.AmountText}  \u00B7  {r.BankText}";
         string? warning = r.Status == "PRINTED"
             ? "This cheque has already been printed. Make sure the paper cheque is destroyed or marked as cancelled. " +
@@ -209,7 +398,73 @@ public partial class ChequesPage : UserControl
 
     private void Print_Click(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is ChequeRow r && r.Status == "DRAFT") ShowPreview(r);   // preview first
+        if (((FrameworkElement)sender).DataContext is not ChequeRow r || r.Status != "DRAFT") return;
+        if (!Perms.Check(Permissions.ChequePrint, this)) return;
+        if (r.NeedsApproval && !CanApprove)
+        {
+            MessageBox.Show(Window.GetWindow(this),
+                $"Cheque No. {r.NumberText} ({Money.Currency} {r.AmountText}) is above the approval limit.\n\n" +
+                "The Admin has been told and must approve it before it can be printed.",
+                "Needs approval", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        ShowPreview(r);   // preview first
+    }
+
+    // ===== Large cheques: the Admin approves =====
+
+    private void Approve(ChequeRow r)
+    {
+        if (!CanApprove) return;
+        if (MessageBox.Show(Window.GetWindow(this),
+                $"Approve cheque No. {r.NumberText}?\n\n{r.PayeeText}  \u00B7  {Money.Currency} {r.AmountText}  \u00B7  {r.BankText}\n" +
+                $"Written by {r.CreatedBy}.\n\nIt can then be printed. If it is changed, it needs approving again.",
+                "Approve cheque", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        try { AppDb.Cheques().Approve(r.Id); }
+        catch (Exception ex) { MessageBox.Show(Window.GetWindow(this), ex.Message, "Approve cheque", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        Reload();
+    }
+
+    // ===== Returned cheques: void it and write a new one for the same payee =====
+
+    private void ReplaceReturned(ChequeRow r)
+    {
+        if (!Perms.Check(Permissions.ChequeWrite, this) || !Perms.Check(Permissions.ChequeVoid, this)) return;
+        if (MessageBox.Show(Window.GetWindow(this),
+                $"Cheque No. {r.NumberText} was returned by the bank.\n\n{r.PayeeText}  \u00B7  {Money.Currency} {r.AmountText}\n\n" +
+                "A new cheque opens with the same payee, amount and bank, dated today. When you save it, the returned " +
+                "cheque is voided and linked to the new one. Destroy the returned paper cheque.",
+                "Replace returned cheque", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
+
+        var prefill = new ChequePrefill
+        {
+            PayeeId = r.PayeeId ?? 0,
+            AmountCents = r.AmountCents ?? 0,
+            Date = DateTime.Today,
+            BankAccountId = r.BankAccountId,
+            InvoiceRef = r.InvoiceRef,
+            Memo = r.Memo
+        };
+        var win = new ChequeEditWindow(null, prefill) { Owner = Window.GetWindow(this) ?? Application.Current.MainWindow };
+        if (win.ShowDialog() != true || win.SavedChequeId is not long newId) return;
+
+        try { AppDb.Cheques().ReplaceReturned(r.Id, newId); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(Window.GetWindow(this), "The new cheque was saved, but the returned one could not be voided: " + ex.Message,
+                            "Replace returned cheque", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        Reload();
+        if (win.PrintAfterSave && AppDb.Cheques().Get(newId) is { Status: "DRAFT" } saved) ShowPreview(saved);
+    }
+
+    // ===== Bank statement (Admin only) =====
+
+    private void ImportStatement_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CanBank) return;
+        var win = new StatementImportWindow { Owner = Window.GetWindow(this) };
+        if (win.ShowDialog() == true) Reload();
     }
 
     // A printed cheque that jammed or came out blank: print it again on the same leaf
@@ -223,6 +478,7 @@ public partial class ChequesPage : UserControl
 
     private void Spoil_Click(object sender, RoutedEventArgs e)
     {
+        if (!Perms.Check(Permissions.ChequeVoid, this)) return;
         var books = AppDb.Cheques().OpenBooks();
         if (books.Count == 0)
         {

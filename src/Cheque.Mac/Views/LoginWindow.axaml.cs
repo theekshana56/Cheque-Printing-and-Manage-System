@@ -143,6 +143,25 @@ public partial class LoginWindow : Window
                 return;
             }
 
+            // The same person must not be signed in on two computers at once
+            var company = MacPaths.Company!;
+            var busy = await Task.Run(() => LocalSignIn.Problem(company, slot));
+            if (busy != null)
+            {
+                var refusedDb = MacPaths.DbFile;
+                var keyHex = Convert.ToHexString(master);
+                try
+                {
+                    await Task.Run(() => DatabaseSetup.Audit(refusedDb, keyHex, slot, "LOGIN_REFUSED",
+                        $"on {Environment.MachineName}: already signed in on another computer"));
+                }
+                catch { /* the refusal stands even if it could not be written down */ }
+                System.Security.Cryptography.CryptographicOperations.ZeroMemory(master);
+                PasswordBox.Text = "";
+                ShowError(busy);
+                return;
+            }
+
             await Task.Run(() => KeyVault.SecureSlot(keyFile, slot, password, master));
             Session.Start(slot, user.Role, master, user.DisplayName);
 
@@ -241,15 +260,26 @@ public partial class LoginWindow : Window
     }
 
     private async void Forgot_Click(object? sender, RoutedEventArgs e)
-        => await Dialogs.Info(this, ServerConnection.IsOn
-            ? "This Mac uses the data on the main PC (" + ServerConnection.ServerName + ").\n\n" +
-              "Accountants: ask the Admin for a temporary password (Users page).\n" +
-              "Admin: reset your password with the recovery key on the main PC."
-            :
-            "Accountants: ask the Admin for a temporary password.\n\n" +
-            "Admin: resetting the password with the recovery key comes in the next version of the Cheque System for Mac. " +
-            "Until then, use the Windows version, or contact C-Range support.",
-            "Forgot password");
+    {
+        if (ServerConnection.IsOn)
+        {
+            await Dialogs.Info(this,
+                "This Mac uses the data on the main PC (" + ServerConnection.ServerName + ").\n\n" +
+                "Accountants: ask the Admin for a temporary password (Users page).\n" +
+                "Admin: reset your password with the recovery key on the main PC.",
+                "Forgot password");
+            return;
+        }
+
+        var preferred = AccountantToggle.IsChecked == true && UserCombo.SelectedItem is UserAccount u ? u.Name : "admin";
+        var win = new ForgotPasswordWindow(preferred);
+        await win.ShowDialog(this);
+        if (!win.Done) return;
+        ErrorBanner.IsVisible = false;
+        UpdateLock();
+        PasswordBox.Text = "";
+        PasswordBox.Focus();
+    }
 
     private void OtherCompany_Click(object? sender, RoutedEventArgs e)
     {

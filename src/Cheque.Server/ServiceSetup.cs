@@ -17,6 +17,12 @@ public static class ServiceSetup
 
         Run("sc.exe", $"config {ServiceName} obj= \"{Account}\"");
 
+        // If the server stops by itself, Windows starts it again (every time, not only the first three times)
+        Run("sc.exe", $"failure {ServiceName} reset= 86400 actions= restart/10000/restart/10000/restart/60000");
+
+        // The task that keeps the server running after an update and installs new versions by itself
+        RegisterUpdater();
+
         // The server's own account may work in its data folder and in every shared company's folder
         Grant(paths.DataDir);
         var folders = Cheque.Data.SharedCompanies.List(paths.DataDir)
@@ -32,10 +38,18 @@ public static class ServiceSetup
         return 0;
     }
 
+    // "Cheque System Updater": every 5 minutes, as the Windows system account (installing needs it)
+    public static void RegisterUpdater()
+    {
+        var exe = Path.Combine(AppContext.BaseDirectory, "ChequeServer.exe");
+        Run("schtasks.exe", $"/Create /TN \"{AutoUpdate.TaskName}\" /TR \"\\\"{exe}\\\" --auto-update\" " +
+                            "/SC MINUTE /MO 5 /RU SYSTEM /RL HIGHEST /F");
+    }
+
     private static void Grant(string folder)
         => Run("icacls.exe", $"\"{folder.TrimEnd('\\')}\" /grant \"{Account}\":(OI)(CI)M /T");
 
-    private static (int Code, string Output) Run(string exe, string args)
+    internal static (int Code, string Output) Run(string exe, string args)
     {
         try
         {

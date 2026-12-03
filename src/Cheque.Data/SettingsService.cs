@@ -123,6 +123,51 @@ public class SettingsService
         tx.Commit();
     }
 
+    // Cheques at or above this amount need the Admin's approval before printing (0 = no approval needed)
+    public long ApprovalLimitCents()
+    {
+        using var conn = _open();
+        return ChequeService.ApprovalLimit(conn, null);
+    }
+
+    public void SaveApprovalLimit(long cents)
+    {
+        if (cents < 0) throw new ArgumentException("The approval limit cannot be below zero.");
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+        conn.Execute(
+            @"INSERT INTO app_setting (setting_key, setting_value) VALUES ('approval_limit_cents', @value)
+              ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value",
+            new { value = cents.ToString(System.Globalization.CultureInfo.InvariantCulture) }, tx);
+        new AuditWriter(conn).Write(_user, "SETTINGS_CHANGED",
+            cents == 0 ? "Approval of large cheques turned off"
+                       : $"Cheques of {Money.Currency} {Money.Format(cents)} or more need the Admin's approval", tx);
+        tx.Commit();
+    }
+
+    // A printed cheque is taken as cleared this many working days after its date (0 = off, the default)
+    public int AutoClearDays()
+    {
+        using var conn = _open();
+        return ChequeService.AutoClearDays(conn, null);
+    }
+
+    public void SaveAutoClearDays(int days)
+    {
+        if (days < 0 || days > ChequeRules.MaxAutoClearDays)
+            throw new ArgumentException($"The working days must be from 1 to {ChequeRules.MaxAutoClearDays} (0 turns it off).");
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+        conn.Execute(
+            @"INSERT INTO app_setting (setting_key, setting_value) VALUES ('auto_clear_days', @value)
+              ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value",
+            new { value = days.ToString(System.Globalization.CultureInfo.InvariantCulture) }, tx);
+        new AuditWriter(conn).Write(_user, "SETTINGS_CHANGED",
+            days == 0 ? "Automatic clearing of printed cheques turned off"
+                      : $"Printed cheques are taken as cleared {days} working day{(days == 1 ? "" : "s")} after their date", tx);
+        tx.Commit();
+    }
+
     public string CompanyName()
     {
         using var conn = _open();

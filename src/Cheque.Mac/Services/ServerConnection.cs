@@ -71,7 +71,17 @@ public static class ServerConnection
         if (hello.Protocol != RemoteProtocol.Version)
             return $"The main PC ({hello.Machine}) runs a different version of the Cheque System. Please update both to the same version.";
         var cmp = string.CompareOrdinal(Migrator.LatestScript(), hello.Schema);
-        if (cmp > 0) return $"This Mac has a newer version of the Cheque System than the main PC ({hello.Machine}). Please update the main PC first.";
+        if (cmp > 0)
+        {
+            // The main PC updates itself when asked (from version 1.3.12)
+            try
+            {
+                if (!Client!.RequestUpdate()) throw new InvalidOperationException("Automatic updates are off.");
+                return $"This Mac has a newer version of the Cheque System than the main PC ({hello.Machine}). " +
+                       "The main PC is now updating itself. This takes about 5 to 10 minutes; then sign in again.";
+            }
+            catch { return $"This Mac has a newer version of the Cheque System than the main PC ({hello.Machine}). Please update the main PC first."; }
+        }
         if (cmp < 0) return $"The main PC ({hello.Machine}) has a newer version of the Cheque System. Please update this Mac first.";
         return null;
     }

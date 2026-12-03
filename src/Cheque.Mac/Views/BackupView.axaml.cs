@@ -167,6 +167,7 @@ public partial class BackupView : UserControl
 
     private async void Backup_Click(object? sender, RoutedEventArgs e)
     {
+        if (!Perms.Allowed(Cheque.Core.Permissions.BackupMake, Owner)) return;
         var path = await Files.PickSave(Owner, "Save the backup", $"ChequeBackup-{DateTime.Now:yyyy-MM-dd-HHmm}.cqb", "cqb", BackupType);
         if (path == null) return;
 

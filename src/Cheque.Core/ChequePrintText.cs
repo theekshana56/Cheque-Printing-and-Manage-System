@@ -5,8 +5,19 @@ namespace Cheque.Core;
 // Decides the exact text printed for each field. Used by both the preview and the real print.
 public static class ChequePrintText
 {
+    // The open company's name, for a data field that shows it (set when the main window opens)
+    public static string? CompanyName { get; set; }
+
     public static string For(TemplateField field, ChequeRow cheque, TemplateLayout layout, PrintOptions? options = null)
     {
+        if (FieldKinds.IsCustom(field))
+            return field.Kind switch
+            {
+                FieldKinds.Data => DataSources.Value(field.Source, cheque, layout),
+                FieldKinds.Text => (field.Text ?? "").Replace("\r\n", "\n"),
+                _ => ""
+            };
+
         var cents = cheque.AmountCents ?? 0;
         switch (field.Key)
         {
@@ -82,6 +93,12 @@ public static class ChequePrintText
         PayeeName = "Sample Payee (Pvt) Ltd",
         AmountCents = 125050050,       // 1,250,500.50
         ChequeDate = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        Status = "DRAFT"
+        Status = "DRAFT",
+        InvoiceRef = "INV-0001",
+        Memo = "Sample memo",
+        CreatedBy = "accountant",
+        ApprovedBy = "admin",
+        BankName = "Sample Bank",
+        Last4 = "1234"
     };
 }

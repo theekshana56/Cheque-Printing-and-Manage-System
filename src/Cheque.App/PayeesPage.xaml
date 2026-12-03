@@ -47,11 +47,11 @@
 
         <DataGrid x:Name="PayeeGrid" MouseDoubleClick="Grid_DoubleClick">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="NAME" Binding="{Binding Name}" Width="2*"/>
-                <DataGridTextColumn Header="CONTACT" Binding="{Binding Contact}" Width="1.5*"/>
-                <DataGridTextColumn Header="EMAIL" Binding="{Binding Email}" Width="1.6*"/>
-                <DataGridTextColumn Header="NOTES" Binding="{Binding Notes}" Width="2*"/>
-                <DataGridTemplateColumn Header="STATUS" Width="110" SortMemberPath="Status">
+                <DataGridTextColumn Header="NAME" Binding="{Binding Name}" Width="2*" MinWidth="150"/>
+                <DataGridTextColumn Header="CONTACT" Binding="{Binding Contact}" Width="1.2*" MinWidth="120"/>
+                <DataGridTextColumn Header="EMAIL" Binding="{Binding Email}" Width="1.5*" MinWidth="130"/>
+                <DataGridTextColumn Header="NOTES" Binding="{Binding Notes}" Width="1.6*" MinWidth="100"/>
+                <DataGridTemplateColumn Header="STATUS" Width="95" SortMemberPath="Status">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <Border Style="{StaticResource StatusBadge}">
@@ -60,13 +60,15 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Width="Auto" MinWidth="170">
+                <DataGridTemplateColumn Width="Auto" MinWidth="200">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">
                                 <Button Content="Edit" Style="{StaticResource LinkButton}" Click="Edit_Click"/>
                                 <Button Content="{Binding ToggleText}" Style="{StaticResource LinkButton}"
                         Click="Toggle_Click"/>
+                                <Button Content="Delete" Style="{StaticResource LinkButton}"
+                        Click="Delete_Click" Loaded="AdminOnly_Loaded" ToolTip="Delete this payee for good (Admin only)"/>
                             </StackPanel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>

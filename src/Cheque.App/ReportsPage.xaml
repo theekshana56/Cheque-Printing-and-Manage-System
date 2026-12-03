@@ -37,15 +37,15 @@
                 </DockPanel>
                 <DataGrid x:Name="RegisterGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="BOOK" Binding="{Binding BookId}" Width="70"/>
-                        <DataGridTextColumn Header="NO." Binding="{Binding NumberText}" Width="90"/>
-                        <DataGridTextColumn Header="STATUS" Binding="{Binding StatusText}" Width="80"/>
-                        <DataGridTextColumn Header="PAYEE" Binding="{Binding PayeeText}" Width="*"/>
-                        <DataGridTextColumn Header="AMOUNT" Binding="{Binding AmountText}" Width="150" ElementStyle="{StaticResource RightCell}" HeaderStyle="{StaticResource RightHeader}"/>
-                        <DataGridTextColumn Header="CHEQUE DATE" Binding="{Binding ChequeDate}" Width="100"/>
-                        <DataGridTextColumn Header="PRINTED" Binding="{Binding PrintedText}" Width="140"/>
-                        <DataGridTextColumn Header="VOIDED" Binding="{Binding VoidedText}" Width="140"/>
-                        <DataGridTextColumn Header="REASON" Binding="{Binding VoidReason}" Width="120"/>
+                        <DataGridTextColumn Header="BOOK" Binding="{Binding BookId}" Width="54"/>
+                        <DataGridTextColumn Header="NO." Binding="{Binding NumberText}" Width="70"/>
+                        <DataGridTextColumn Header="STATUS" Binding="{Binding StatusText}" Width="72"/>
+                        <DataGridTextColumn Header="PAYEE" Binding="{Binding PayeeText}" Width="1.4*" MinWidth="100"/>
+                        <DataGridTextColumn Header="AMOUNT" Binding="{Binding AmountText}" Width="112" ElementStyle="{StaticResource RightCell}" HeaderStyle="{StaticResource RightHeader}"/>
+                        <DataGridTextColumn Header="CHEQUE DATE" Binding="{Binding ChequeDate}" Width="96"/>
+                        <DataGridTextColumn Header="PRINTED" Binding="{Binding PrintedText}" Width="1.1*" MinWidth="118"/>
+                        <DataGridTextColumn Header="VOIDED" Binding="{Binding VoidedText}" Width="1.1*" MinWidth="118"/>
+                        <DataGridTextColumn Header="REASON" Binding="{Binding VoidReason}" Width="1*" MinWidth="80"/>
                     </DataGrid.Columns>
                 </DataGrid>
             </Grid>

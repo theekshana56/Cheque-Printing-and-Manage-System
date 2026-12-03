@@ -1,0 +1,22 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Cheque.Mac.Views"
+        x:Class="Cheque.Mac.Views.ChequeDetailsWindow"
+        Title="Invoice and files" Width="560" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="28,24">
+        <TextBlock Text="Invoice and files" Classes="title"/>
+        <TextBlock x:Name="SummaryText" Classes="hint" Margin="0,4,0,0"/>
+
+        <local:ChequePapersPanel x:Name="Papers"/>
+
+        <Border x:Name="ErrorBanner" Classes="error" Margin="0,14,0,0" IsVisible="False">
+            <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,22,0,0">
+            <Button x:Name="CancelButton" Classes="secondary" IsCancel="True" Click="Cancel_Click">Cancel</Button>
+            <Button x:Name="SaveButton" Classes="primary" IsDefault="True" Click="Save_Click">Save</Button>
+        </StackPanel>
+    </StackPanel>
+</Window>

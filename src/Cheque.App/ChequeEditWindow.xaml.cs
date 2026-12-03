@@ -15,6 +15,10 @@ public partial class ChequeEditWindow : Window
     private readonly ChequeRow? _existing;
     private List<Payee> _payees = new();
 
+    // The Admin can give the cheque another free number of the book (like an invoice number in QuickBooks)
+    private readonly bool _canChangeNumber = Session.Role == "admin";
+    private bool _editingNumber;
+
     // Set when the person chose "Save and print"; SavedChequeId is the cheque that was saved
     public bool PrintAfterSave { get; private set; }
     public long? SavedChequeId { get; private set; }
@@ -24,6 +28,8 @@ public partial class ChequeEditWindow : Window
     {
         InitializeComponent();
         _existing = existing;
+        Papers.ShowError = ShowError;
+        Papers.Load(existing, prefill);
         LoadPayees(null);
 
         if (existing == null)
@@ -70,6 +76,12 @@ public partial class ChequeEditWindow : Window
                 DatePick.SelectedDate = d;
         }
 
+        if (_canChangeNumber)
+        {
+            ChangeNumberButton.Visibility = Visibility.Visible;
+            NumberText.Cursor = System.Windows.Input.Cursors.Hand;
+            NumberText.ToolTip = "Click to type another number from the same book";
+        }
         UpdateWords();
         // With the payee already chosen (from Find), start at the amount
         Loaded += (_, _) =>
@@ -101,6 +113,80 @@ public partial class ChequeEditWindow : Window
     {
         if (BookCombo.SelectedItem is BookChoice b)
             NumberText.Text = "Cheque No. " + b.NextNumber.ToString("D6");
+        if (_editingNumber) ShowNumberEdit(false);          // another book: back to its next number
+    }
+
+    // ===== Changing the cheque number (Admin) =====
+
+    private long? CurrentBookId => _existing?.BookId ?? (BookCombo.SelectedItem as BookChoice)?.BookId;
+    private int? UsualNumber => _existing?.Number ?? (BookCombo.SelectedItem as BookChoice)?.NextNumber;
+
+    private void NumberText_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (_canChangeNumber) ShowNumberEdit(true);
+    }
+
+    private void ChangeNumber_Click(object sender, RoutedEventArgs e) => ShowNumberEdit(true);
+
+    private void UseNextNumber_Click(object sender, RoutedEventArgs e) => ShowNumberEdit(false);
+
+    private void ShowNumberEdit(bool edit)
+    {
+        if (edit && (!_canChangeNumber || CurrentBookId == null)) return;
+        _editingNumber = edit;
+        NumberShowPanel.Visibility = edit ? Visibility.Collapsed : Visibility.Visible;
+        NumberEditPanel.Visibility = edit ? Visibility.Visible : Visibility.Collapsed;
+        NumberHint.Visibility = edit ? Visibility.Visible : Visibility.Collapsed;
+        if (!edit) { ShowInBookList(null); return; }
+
+        NumberBox.Text = UsualNumber?.ToString("D6") ?? "";
+        NumberBox.Focus();
+        NumberBox.SelectAll();
+        CheckNumber();
+    }
+
+    // The book list shows the number as it is typed, in place of "next ..." (new cheques only)
+    private void ShowInBookList(int? number, bool usable = true)
+    {
+        foreach (var b in BookCombo.Items.OfType<BookChoice>())
+        {
+            var mine = ReferenceEquals(b, BookCombo.SelectedItem);
+            b.ChosenNumber = mine ? number : null;
+            b.ChosenUsable = !mine || usable;
+        }
+    }
+
+    // The number typed in the box, or null when it is not a number
+    private int? TypedNumber()
+        => int.TryParse(NumberBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n > 0 ? n : null;
+
+    private void NumberBox_Changed(object sender, TextChangedEventArgs e) => CheckNumber();
+
+    // Says straight away whether the typed number's leaf is free
+    private void CheckNumber()
+    {
+        ShowInBookList(null);
+        if (!_editingNumber || CurrentBookId is not long bookId) return;
+        if (TypedNumber() is not int n)
+        {
+            NumberHint.Text = "Type the number printed on the cheque leaf (digits only).";
+            return;
+        }
+        if (n == UsualNumber)
+        {
+            NumberHint.Text = _existing == null ? "This is the book's next number." : "This is the cheque's own number.";
+            return;
+        }
+        ShowInBookList(n);                                   // at once, with every key typed
+        try
+        {
+            var problem = _service.NumberProblem(bookId, n, _existing?.Id);
+            NumberHint.Text = problem != null
+                ? "\u26A0  " + problem
+                : $"\u2713  No. {n:D6} is free. Any numbers skipped before it stay free and are used for the next cheques.";
+            if (problem != null) ShowInBookList(n, usable: false);
+        }
+        catch (Exception ex) { NumberHint.Text = "\u26A0  " + ex.Message; }
     }
 
     private void Amount_Changed(object sender, TextChangedEventArgs e) => UpdateWords();
@@ -132,6 +218,18 @@ public partial class ChequeEditWindow : Window
         if (DialogResult != true) PrintAfterSave = false;     // not saved (a message is shown): nothing to print
     }
 
+    // The cheque is saved already: a problem with the files must not lose it, so it is only told
+    private void SaveFiles(Action save)
+    {
+        try { save(); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "The cheque was saved, but its invoice details or files could not be: " + ex.Message +
+                            "\n\nOpen it again from Cheques › More › Invoice and files to try again.",
+                            "Cheque saved", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         ErrorBanner.Visibility = Visibility.Collapsed;
@@ -161,12 +259,25 @@ public partial class ChequeEditWindow : Window
                     ShowError("Choose the cheque book.");
                     return;
                 }
-                SavedChequeId = _service.CreateDraft(book.BookId, payee.Id, cents, date);
+                int? number = null;
+                if (_editingNumber)
+                {
+                    number = TypedNumber();
+                    if (number == null) { ShowError("Type the cheque number (digits only), or click “Use the next number”."); return; }
+                }
+                SavedChequeId = _service.CreateDraft(book.BookId, payee.Id, cents, date, Papers.InvoiceRef, Papers.Memo, number);
+                SaveFiles(() => Papers.SaveFiles(SavedChequeId.Value));
             }
             else
             {
+                if (_editingNumber)
+                {
+                    if (TypedNumber() is not int number) { ShowError("Type the cheque number (digits only), or click “Use the next number”."); return; }
+                    _service.ChangeNumber(_existing.Id, number);      // first, so a number already in use stops the save
+                }
                 _service.UpdateDraft(_existing.Id, payee.Id, cents, date);
                 SavedChequeId = _existing.Id;
+                SaveFiles(() => Papers.Apply(_existing.Id));
             }
             DialogResult = true;
         }

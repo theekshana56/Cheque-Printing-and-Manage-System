@@ -18,6 +18,15 @@ public partial class ShareDatabaseWindow : Window
 
     private async Task RefreshAsync()
     {
+        // Sharing uses parts of macOS (background service, File Sharing): on Windows the Windows program shares
+        if (!OperatingSystem.IsMacOS())
+        {
+            StatusText.Text = "Sharing from this program works on a Mac. On a Windows PC, share the company from the Windows " +
+                              "Cheque System (Settings › Share this database).";
+            StartButton.IsVisible = StopButton.IsVisible = FolderPanel.IsVisible = DetailsPanel.IsVisible = false;
+            return;
+        }
+
         var state = await Task.Run(MacSharing.Status);
         var running = state == MacSharing.State.Running;
         var shared = ThisCompanyShared;
@@ -45,7 +54,8 @@ public partial class ShareDatabaseWindow : Window
         StopButton.IsVisible = state != MacSharing.State.NotInstalled;
 
         if (!MacSharing.ExeFound && state == MacSharing.State.NotInstalled)
-            Problem("The server part of the program was not found next to the program. Install the Cheque System for Mac with the latest version, then try again.");
+            Problem("The server part of the program was not found next to the program (" + MacSharing.ExePath + "). " +
+                    "Install the Cheque System for Mac with the latest version, then try again.");
     }
 
     private void Problem(string text)

@@ -28,5 +28,9 @@ public static class AppDb
 
     public static ProfileService Profiles() => new(Open, Session.UserName);
 
+    public static RoleService Roles() => new(Open, Session.UserName);
+
+    public static PhotoReadingService PhotoReading() => new(Open, Session.UserName, Session.Cipher);
+
     public static EmailService Email() => new(Open, Session.UserName, Session.Cipher);
 }

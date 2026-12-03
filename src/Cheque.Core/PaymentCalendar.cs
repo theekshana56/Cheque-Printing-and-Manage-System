@@ -73,6 +73,16 @@ public class CalendarItem
     public string? Note { get; set; }
     public int RemindDays { get; set; }
 
+    // A printed cheque at the bank: null while waiting, CLEARED (paid) or RETURNED
+    public string? ClearStatus { get; set; }
+    public bool ClearAuto { get; set; }
+    public bool IsCleared => Kind == Printed && ClearStatus == "CLEARED";
+    public bool IsReturned => Kind == Printed && ClearStatus == "RETURNED";
+    public bool IsAutoCleared => IsCleared && ClearAuto;
+    // ✓ only when the money has left the account; ✕ when it came back or is void; nothing while it waits at the bank
+    public string TickText => IsCleared ? "\u2713 " : IsReturned || Kind == Void ? "\u2715 " : "";
+    public string BadgeText => TickText + DaysText;
+
     // Used by the screens only
     public string AmountText => Kind == Void && AmountCents == 0 ? "—" : $"{Money.Currency} {Money.Format(AmountCents)}";
     public string DateText => Date.ToString("ddd d MMM yyyy", CultureInfo.InvariantCulture);
@@ -83,14 +93,17 @@ public class CalendarItem
     public bool NeedsAction => Kind != Printed && Kind != Void;   // printed or void: nothing left to do
     public bool IsVoid => Kind == Void;
     public string DaysText => Kind == Void ? "Void"
-        : Kind == Printed ? "Printed"
+        : Kind == Printed ? (IsReturned ? "Returned" : IsAutoCleared ? "Cleared (auto)" : IsCleared ? "Cleared" : "Printed")
         : DaysLeft < 0 ? $"{-DaysLeft} {(DaysLeft == -1 ? "day" : "days")} overdue"
         : DaysLeft == 0 ? "Due today"
         : $"{DaysLeft} {(DaysLeft == 1 ? "day" : "days")} left";
     public bool IsLate => NeedsAction && DaysLeft < 0;
     public string KindText => Kind switch
     {
-        Printed => $"Cheque {ChequeNumber} printed",
+        Printed => IsReturned ? $"Cheque {ChequeNumber} returned by the bank"
+                 : IsAutoCleared ? $"Cheque {ChequeNumber} taken as cleared (not confirmed yet)"
+                 : IsCleared ? $"Cheque {ChequeNumber} cleared"
+                 : $"Cheque {ChequeNumber} printed, waiting at the bank",
         Draft => $"Cheque {ChequeNumber} not printed yet",
         Void => $"Cheque {ChequeNumber} void",
         Overdue => "Overdue: no cheque written",
@@ -198,4 +211,6 @@ public class ChequePrefill
     public long AmountCents { get; set; }
     public DateTime Date { get; set; }
     public long? BankAccountId { get; set; }
+    public string? InvoiceRef { get; set; }
+    public string? Memo { get; set; }
 }

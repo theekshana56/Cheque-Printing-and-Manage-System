@@ -1,0 +1,60 @@
+﻿<Window x:Class="Cheque.App.BankStatusWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Bank status" Width="540" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Style="{StaticResource AppWindow}">
+    <Border Style="{StaticResource Card}" Margin="24">
+        <StackPanel>
+            <TextBlock x:Name="HeadingText" Style="{StaticResource TitleStyle}"/>
+            <TextBlock x:Name="SummaryText" Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"/>
+
+            <!-- The cheques this is for (several when marking cleared together) -->
+            <Border Margin="0,14,0,0" Padding="12,8" CornerRadius="8" Background="#F9FAFB" BorderBrush="#EAECF0" BorderThickness="1">
+                <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="ChequeList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,2">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" FontWeight="SemiBold" Margin="12,0,0,0"/>
+                                    <TextBlock TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding NumberText, Mode=OneWay}" FontWeight="SemiBold"/>
+                                        <Run Text="  "/>
+                                        <Run Text="{Binding PayeeText, Mode=OneWay}"/>
+                                        <Run Text="  ·  " Foreground="#98A2B3"/>
+                                        <Run Text="{Binding DateText, Mode=OneWay}" Foreground="#667085"/>
+                                    </TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+
+            <TextBlock x:Name="DateLabel" Style="{StaticResource LabelStyle}"/>
+            <DatePicker x:Name="DatePick" Height="40" Width="200" HorizontalAlignment="Left" AutomationProperties.Name="Date"/>
+
+            <StackPanel x:Name="ReasonPanel" Visibility="Collapsed">
+                <TextBlock Text="Why the bank returned it" Style="{StaticResource LabelStyle}"/>
+                <ComboBox x:Name="ReasonCombo" DisplayMemberPath="Text" Height="40"
+                          VerticalContentAlignment="Center" AutomationProperties.Name="Reason"/>
+            </StackPanel>
+
+            <TextBlock x:Name="NoteLabel" Text="Note (optional)" Style="{StaticResource LabelStyle}"/>
+            <TextBox x:Name="NoteBox" Height="Auto" MinHeight="60" Padding="12,10" MaxLength="200"
+                     AcceptsReturn="True" TextWrapping="Wrap" AutomationProperties.Name="Note"/>
+            <TextBlock x:Name="HintText" Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>
+
+            <Border x:Name="ErrorBanner" Style="{StaticResource ErrorBanner}" Margin="0,16,0,0">
+                <TextBlock x:Name="ErrorMessage" Style="{StaticResource ErrorStyle}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Assertive"/>
+            </Border>
+
+            <DockPanel Margin="0,24,0,0" LastChildFill="False">
+                <Button x:Name="ConfirmButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Click="Confirm_Click"/>
+                <Button DockPanel.Dock="Right" Content="Cancel" Style="{StaticResource SecondaryButton}"
+                        IsCancel="True" Margin="0,0,10,0"/>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</Window>

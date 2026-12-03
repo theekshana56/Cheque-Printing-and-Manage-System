@@ -70,7 +70,8 @@ public partial class NotificationsPage : UserControl
         MarkRead(n);
         Main?.RefreshNotifications();
 
-        if (n.Kind == NotificationKinds.Payment) Main?.GoTo("calendar");
+        if (n.ChequeId is long chequeId) Main?.GoTo("cheques", request: new FindRequest("open", chequeId));
+        else if (n.Kind == NotificationKinds.Payment) Main?.GoTo("calendar");
         else if (n.Kind == NotificationKinds.Update) Main?.OpenUpdate();
         _ = LoadAsync();
     }

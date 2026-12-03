@@ -26,13 +26,26 @@ public sealed class Api
         _tickets = tickets;
         _limiter = limiter;
         _sessions = sessions;
+
+        // Sign-ins from before the server (re)started are gone: they must not keep anyone out
+        try
+        {
+            foreach (var c in _paths.Companies())
+                try { SignInPresence.RemoveAll(c, SignInPresence.OverNetwork); } catch { }
+        }
+        catch { /* no companies yet */ }
     }
+
+    // The server program's version, so a PC can say which versions differ
+    internal static readonly string ServerVersion = typeof(Api).Assembly.GetName().Version is { } v
+        ? $"{v.Major}.{v.Minor}.{Math.Max(v.Build, 0)}" : "";
 
     public void Map(WebApplication app)
     {
         // ---------- open to every PC on the network ----------
         app.MapGet("/api/hello", () =>
-            Results.Json(new HelloReply("Cheque System Server", RemoteProtocol.Version, Migrator.LatestScript(), Environment.MachineName)));
+            Results.Json(new HelloReply("Cheque System Server", RemoteProtocol.Version, Migrator.LatestScript(), Environment.MachineName,
+                                        ServerVersion)));
 
         // The companies on this PC ("Open a company")
         app.MapGet("/api/companies", () => Safe(() =>
@@ -47,6 +60,11 @@ public sealed class Api
         }));
 
         app.MapPost("/api/login", (HttpContext ctx, LoginRequest r) => Safe(() => OnePasswordCheck(() => Login(ctx, r))));
+
+        // A PC that already runs a newer version asks the main PC to update itself (within about 5 minutes).
+        // Anyone may ask: only a newer version signed by C-Range is ever installed.
+        app.MapPost("/api/update-request", () => Safe(() =>
+            Results.Json(new AutoUpdateReply(AutoUpdate.Request(_paths)))));
 
         // ---------- signed in ----------
         app.MapPost("/api/logout", (HttpContext ctx) => Signed(ctx, t =>
@@ -102,6 +120,17 @@ public sealed class Api
             }
             return Results.Ok();
         })));
+
+        // ---------- the main PC's automatic update (Settings > Program updates) ----------
+        app.MapPost("/api/auto-update", (HttpContext ctx) => Signed(ctx, _ =>
+            Results.Json(new AutoUpdateReply(AutoUpdateSetting.IsOn(_paths.DataDir)))));
+
+        app.MapPost("/api/auto-update/set", (HttpContext ctx, AutoUpdateReply r) => Signed(ctx, t =>
+        {
+            AutoUpdateSetting.Set(_paths.DataDir, r.On, t.User);
+            ServerLog.Write($"Automatic updates turned {(r.On ? "on" : "off")} by {t.User} on {t.Pc}");
+            return Results.Json(new AutoUpdateReply(r.On));
+        }, adminOnly: true));
 
         // ---------- users (Admin) ----------
         app.MapPost("/api/users/list", (HttpContext ctx) => Signed(ctx, t =>
@@ -209,6 +238,22 @@ public sealed class Api
             return Fail(401, "Wrong password.");
         }
 
+        // The same person must not be signed in on two computers at once (checked only after the right password,
+        // so nobody can find out who is signed in without it)
+        var pc = Pc(ctx);
+        if (AlreadySignedIn(company, user, pc, ip) is { } other)
+        {
+            try
+            {
+                using var conn = new DbConnectionFactory(company.DbFile).Open(Convert.ToHexString(master));
+                new AuditWriter(conn).Write(user, "LOGIN_REFUSED", $"from {pc} ({ip}): already signed in on {other.Pc}");
+            }
+            catch { /* the refusal stands even if it could not be written down */ }
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(master);
+            ServerLog.Write($"Sign-in refused: {user} on {pc} ({ip}), already signed in on {other.Pc}");
+            return Fail(423, other.Text);
+        }
+
         lock (_keyFileGate) KeyVault.SecureSlot(company.KeyFile, user, r.Password!, master);
 
         // Bring the database up to date, then write the earlier wrong attempts and this sign-in into the log
@@ -237,6 +282,31 @@ public sealed class Api
             return Fail(503, "The main PC is busy. Please try again in a moment.");
         try { return work(); }
         finally { _passwordChecks.Release(); }
+    }
+
+    // Is this person signed in on another computer? (another PC through this server, or the main PC itself)
+    private (string Pc, string Text)? AlreadySignedIn(CompanyInfo company, string user, string pc, string ip)
+    {
+        foreach (var old in _tickets.ForUser(company.Id, user))
+        {
+            // The same PC signing in again (the program was closed or restarted there), or a PC not heard from for
+            // 3 minutes (switched off, connection lost): that old sign-in ends
+            if ((old.Pc == pc && old.Ip == ip) || DateTime.UtcNow - old.LastSeenUtc > SignInPresence.Fresh)
+            {
+                _sessions.CloseAllFor(old.Id);
+                _tickets.End(old.Id);
+                continue;
+            }
+            return (old.Pc, SignInPresence.AlreadyText(old.DisplayName, old.Pc, old.StartedUtc));
+        }
+
+        try
+        {
+            foreach (var e in SignInPresence.Active(company, user))
+                if (e.Where == SignInPresence.OnThisPc) return (e.Pc, SignInPresence.AlreadyText(e));
+        }
+        catch { /* the folder could not be read */ }
+        return null;
     }
 
     // Wrong attempts are counted per person per company

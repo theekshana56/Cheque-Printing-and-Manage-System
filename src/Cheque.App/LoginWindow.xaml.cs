@@ -152,6 +152,25 @@ public partial class LoginWindow : Window
                 return;
             }
 
+            // The same person must not be signed in on two computers at once
+            var company = AppPaths.Company!;
+            var busy = await Task.Run(() => Cheque.Data.LocalSignIn.Problem(company, slot));
+            if (busy != null)
+            {
+                var dbFile = AppPaths.DbFile;
+                var keyHex = Convert.ToHexString(master);
+                try
+                {
+                    await Task.Run(() => DatabaseSetup.Audit(dbFile, keyHex, slot, "LOGIN_REFUSED",
+                        $"on {Environment.MachineName}: already signed in on another computer"));
+                }
+                catch { /* the refusal stands even if it could not be written down */ }
+                System.Security.Cryptography.CryptographicOperations.ZeroMemory(master);
+                PasswordInput.Clear();
+                ShowError(busy);
+                return;
+            }
+
             // Older key files: seal this person's name and role into the encryption now (once)
             await Task.Run(() => KeyVault.SecureSlot(AppPaths.KeyFile, slot, password, master));
 
@@ -200,8 +219,9 @@ public partial class LoginWindow : Window
         SetBusy(true);
         try
         {
-            var problem = await Task.Run(() => ServerConnection.VersionProblem());
-            if (problem != null) { ShowError(problem); return; }
+            // This PC older than the main PC: the person signs in, but can only update this PC (nothing else opens)
+            var (problem, pcOutdated) = await Task.Run(() => ServerConnection.VersionProblem());
+            if (problem != null && !pcOutdated) { ShowError(problem); return; }
 
             Cheque.Data.Remote.LoginReply reply;
             var companyId = AppPaths.Company!.Id;
@@ -215,6 +235,18 @@ public partial class LoginWindow : Window
 
             Session.StartConnected(slot, reply.Role, reply.DisplayName,
                                    FieldCipher.FromFieldKey(Convert.FromBase64String(reply.FieldKey)));
+
+            if (pcOutdated)
+            {
+                Mouse.OverrideCursor = null;
+                new UpdateWindow(null, true, required: ServerConnection.ServerName) { Owner = this }.ShowDialog();
+                // Closed without installing: signed out again, and this PC still cannot be used
+                Session.Clear();
+                try { await Task.Run(() => client.Logout()); } catch { /* the ticket ends by itself */ }
+                PasswordInput.Clear();
+                ShowError(problem! + " Sign in again and click Install, or ask the Admin to update this PC.");
+                return;
+            }
 
             if (reply.MustChange)
             {

@@ -28,12 +28,14 @@
                         <DataGridTextColumn Header="Contact" Binding="{Binding Contact}" Width="1.2*"/>
                         <DataGridTextColumn Header="Email" Binding="{Binding Email}" Width="1.5*"/>
                         <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90"/>
-                        <DataGridTemplateColumn Header="" Width="170">
+                        <DataGridTemplateColumn Header="" Width="230">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                                         <Button Classes="link" Content="Edit" Click="Edit_Click"/>
                                         <Button Classes="link" Content="{Binding ToggleText}" Click="Toggle_Click"/>
+                                        <Button Classes="link" Content="Delete" Click="Delete_Click"
+                                                AttachedToVisualTree="AdminOnly_Attached" ToolTip.Tip="Delete this payee for good (Admin only)"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>

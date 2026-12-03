@@ -30,7 +30,8 @@ public static class ChequeArt
     private static TemplateField Scaled(TemplateField f, double scale) => scale >= 0.999 ? f : new TemplateField
     {
         Key = f.Key, Label = f.Label, Enabled = f.Enabled, X = f.X, Y = f.Y, Width = f.Width,
-        FontSize = f.FontSize * scale, Bold = f.Bold, Align = f.Align, Text = f.Text
+        FontSize = f.FontSize * scale, Bold = f.Bold, Align = f.Align, Text = f.Text,
+        Kind = f.Kind, Source = f.Source, Height = f.Height, ImageData = f.ImageData, Thickness = f.Thickness
     };
 
     // ===== Lines of text =====
@@ -164,6 +165,11 @@ public static class ChequeArt
     // The area a field covers, for the boxes in the layout designer
     public static (double Width, double Height) SizeMm(TemplateField f, ChequeRow cheque, TemplateLayout layout)
     {
+        if (FieldKinds.IsCustom(f))
+        {
+            var area = CustomFields.Area(f);
+            return (Math.Max(1, area.W), Math.Max(1, area.H));
+        }
         if (f.Key == FieldKeys.Crossing)
         {
             var rad = layout.CrossingAngleDeg * Math.PI / 180;
@@ -264,13 +270,49 @@ public static class ChequeArt
                         leadingStars: false, trailingStars: true);
     }
 
+    // Items the person added: data fields, text boxes, pictures, lines and boxes
+    private static void DrawCustom(IChequeCanvas c, TemplateField f, ChequeRow cheque, TemplateLayout layout,
+                                   PrintOptions o, double x, double y)
+    {
+        var (_, _, w, h) = CustomFields.Area(f);
+        switch (f.Kind)
+        {
+            case FieldKinds.Data:
+            case FieldKinds.Text:
+                var text = ChequePrintText.For(f, cheque, layout, o);
+                if (text.Length == 0) return;
+                var lineH = TextMeasure.LineMm(f.FontSize);
+                var lines = Wrap(f, text, Math.Max(0.3, f.Width));
+                var room = Math.Max(1, (int)Math.Floor((h + 0.2) / lineH));       // lines below the item's height are cut
+                for (var i = 0; i < Math.Min(room, lines.Count); i++)
+                    c.Text(lines[i], f.FontSize, f.Bold, x + AlignX(f, W(f, lines[i]), f.Width), y + i * lineH);
+                return;
+
+            case FieldKinds.Image:
+                if (!string.IsNullOrEmpty(f.ImageData)) c.Picture(f.ImageData, x, y, w, h);
+                return;
+
+            case FieldKinds.Line:
+                c.Line(x, y, x + w, y + h, f.Thickness);
+                return;
+
+            case FieldKinds.Box:
+                c.Rect(x, y, w, h, f.Thickness);
+                return;
+        }
+    }
+
     // The cheque's text. The template's offsets (the printer shift) are added to every position.
     public static void DrawFields(IChequeCanvas c, ChequeTemplate t, ChequeRow cheque, PrintOptions? options)
     {
         var o = Resolve(t.Layout, options);
         var words2 = t.Layout.Fields.FirstOrDefault(g => g.Key == FieldKeys.Words2 && g.Enabled);
 
-        foreach (var f in t.Layout.Fields.Where(f => f.Enabled))
+        // The person's own items first, so a picture or a box never hides the cheque's text
+        foreach (var f in t.Layout.Fields.Where(f => f.Enabled && FieldKinds.IsCustom(f)))
+            DrawCustom(c, f, cheque, t.Layout, o, f.X + t.OffsetXMm, f.Y + t.OffsetYMm);
+
+        foreach (var f in t.Layout.Fields.Where(f => f.Enabled && !FieldKinds.IsCustom(f)))
         {
             var x = f.X + t.OffsetXMm;
             var y = f.Y + t.OffsetYMm;
@@ -327,7 +369,8 @@ public static class ChequeArt
         PayeeName = "SAMPLE PAYEE \u2013 TEST ONLY",
         AmountCents = 123_456_789,
         ChequeDate = c.ChequeDate, Status = c.Status,
-        BankName = c.BankName, Last4 = c.Last4, BankAccountId = c.BankAccountId
+        BankName = c.BankName, Last4 = c.Last4, BankAccountId = c.BankAccountId,
+        InvoiceRef = "INV-0001", Memo = "Sample memo", CreatedBy = c.CreatedBy, ApprovedBy = c.ApprovedBy
     };
 
     // A ruler page for finding the alignment. It moves with the printer shift, like a real cheque.

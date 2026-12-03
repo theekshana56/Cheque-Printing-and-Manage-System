@@ -16,9 +16,11 @@
                 <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Click="Add_Click" VerticalAlignment="Top">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE8FA;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock Text="Add accountant" VerticalAlignment="Center"/>
+                        <TextBlock Text="Add user" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
+                <Button DockPanel.Dock="Right" Content="User roles…" Style="{StaticResource SecondaryButton}" Click="Roles_Click"
+                        VerticalAlignment="Top" Margin="0,0,10,0" ToolTip="Make and change roles: what each kind of user may do"/>
             </DockPanel>
             <TextBlock x:Name="MessageText" Margin="0,14,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
         </StackPanel>
@@ -56,7 +58,7 @@
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="SIGN-IN NAME" Binding="{Binding Name}" Width="1.4*"/>
-                <DataGridTextColumn Header="ROLE" Binding="{Binding RoleText}" Width="120"/>
+                <DataGridTextColumn Header="ROLE" Binding="{Binding RoleText}" Width="150"/>
                 <DataGridTemplateColumn Header="CONTACT" Width="1.8*">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
@@ -81,13 +83,15 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Width="Auto" MinWidth="290">
+                <DataGridTemplateColumn Width="Auto" MinWidth="380">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button Content="Edit" Style="{StaticResource LinkButton}" Click="Edit_Click"
                                         ToolTip="Name, photo, job title and contact details"/>
                                 <StackPanel x:Name="Actions" Orientation="Horizontal">
+                                    <Button Content="Role" Style="{StaticResource LinkButton}" Click="ChangeRole_Click"
+                                            ToolTip="Choose what this person may do"/>
                                     <Button Content="Temporary password" Style="{StaticResource LinkButton}" Click="Reset_Click"
                                             ToolTip="Give a new temporary password (for a forgotten password)"/>
                                     <Button Content="Remove" Style="{StaticResource LinkButton}" Click="Remove_Click"

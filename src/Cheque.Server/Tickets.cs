@@ -16,6 +16,11 @@ public sealed class Ticket
     public required string Pc { get; init; }
     public bool MustChange { get; set; }
     public DateTime LastSeenUtc { get; set; } = DateTime.UtcNow;
+    public DateTime StartedUtc { get; } = DateTime.UtcNow;
+
+    // How this sign-in is shown to the main PC itself (see SignInPresence). Not the ticket: that is never written to disk.
+    public required Cheque.Data.SignInPresence.Entry Presence { get; init; }
+    public DateTime PresenceTouchedUtc { get; set; } = DateTime.UtcNow;
 
     public bool IsAdmin => Role == Cheque.Security.KeyVault.AdminRole;
     public string KeyHex => Convert.ToHexString(Master);
@@ -38,9 +43,12 @@ public sealed class Tickets
         {
             Id = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_'),
             Company = company, User = user, Role = role, DisplayName = displayName, Master = master,
-            Ip = ip, Pc = pc, MustChange = mustChange
+            Ip = ip, Pc = pc, MustChange = mustChange,
+            Presence = new Cheque.Data.SignInPresence.Entry(Cheque.Data.SignInPresence.NewId(), user, displayName, pc,
+                                                            Cheque.Data.SignInPresence.OverNetwork, DateTime.UtcNow)
         };
         _all[ticket.Id] = ticket;
+        try { Cheque.Data.SignInPresence.Write(company, ticket.Presence); } catch { /* written again at the next request */ }
         return ticket;
     }
 
@@ -51,6 +59,11 @@ public sealed class Tickets
         if (t.Ip != ip) return null;
         if (DateTime.UtcNow - t.LastSeenUtc > _idle) { End(id); return null; }
         t.LastSeenUtc = DateTime.UtcNow;
+        if (t.LastSeenUtc - t.PresenceTouchedUtc > TimeSpan.FromSeconds(60))      // the PC checks in every minute
+        {
+            t.PresenceTouchedUtc = t.LastSeenUtc;
+            try { Cheque.Data.SignInPresence.Touch(t.Company, t.Presence); } catch { }
+        }
         return t;
     }
 
@@ -60,6 +73,7 @@ public sealed class Tickets
     public void End(string id)
     {
         if (!_all.TryRemove(id, out var t)) return;
+        Cheque.Data.SignInPresence.Remove(t.Company, t.Presence.Id);
         try { Ending?.Invoke(t); } catch { /* ending must always work */ }
         CryptographicOperations.ZeroMemory(t.Master);
     }

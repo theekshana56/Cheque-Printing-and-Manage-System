@@ -192,11 +192,20 @@ public partial class OpenCompanyWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = "Open a company",
-            Filter = "Cheque System company (*.chq)|*.chq",
+            Filter = "Cheque System company (*.chq)|*.chq;*.nd",
             InitialDirectory = last != null && Directory.Exists(Path.GetDirectoryName(last)) ? Path.GetDirectoryName(last)
-                             : Directory.Exists(CompanyFiles.DefaultFolder) ? CompanyFiles.DefaultFolder : null
+                             : Directory.Exists(CompanyFiles.DefaultFolder) ? CompanyFiles.DefaultFolder : null,
+            // On the main PC's share the company file itself cannot be read over the network (on purpose: only its .nd
+            // file can). Without this, Windows refuses the file with "You don't have permission to open this file"
+            // before the program can open it the right way, through the main PC's server.
+            ValidateNames = false
         };
-        if (dialog.ShowDialog(this) == true) await TryOpenAsync(dialog.FileName);
+        if (dialog.ShowDialog(this) != true) return;
+
+        // Choosing the small .nd file next to a company file opens that company
+        var chosen = dialog.FileName;
+        if (chosen.EndsWith(".nd", StringComparison.OrdinalIgnoreCase)) chosen = chosen[..^3];
+        await TryOpenAsync(chosen);
     }
 
     private void Create_Click(object sender, RoutedEventArgs e)

@@ -13,9 +13,10 @@ namespace Cheque.App;
 // One line on the Users page: the sign-in account plus the profile (photo, job title, contact)
 public class UserRow
 {
-    public UserRow(UserAccount account, UserProfile? profile)
+    public UserRow(UserAccount account, UserProfile? profile, string roleName)
     {
         Account = account;
+        RoleText = account.IsAdmin ? "Admin" : roleName;
         JobTitle = profile?.JobTitle;
         Email = profile?.Email;
         Phone = profile?.Phone;
@@ -26,7 +27,7 @@ public class UserRow
     public UserAccount Account { get; }
     public string Name => Account.Name;
     public string DisplayName => Account.DisplayName;
-    public string RoleText => Account.RoleText;
+    public string RoleText { get; }
     public bool IsAdmin => Account.IsAdmin;
     public bool MustChange => Account.MustChange;
 
@@ -47,6 +48,13 @@ public partial class UsersPage : UserControl
 {
     public UsersPage() { InitializeComponent(); }
 
+    private List<UserRole> _roles = new();
+    private Dictionary<string, long> _members = new(StringComparer.OrdinalIgnoreCase);
+
+    private string RoleOf(UserAccount u)
+        => _members.TryGetValue(u.Name, out var id) ? _roles.FirstOrDefault(r => r.Id == id)?.Name ?? UserRole.AccountantName
+                                                   : UserRole.AccountantName;
+
     private void Page_Loaded(object sender, RoutedEventArgs e) => Reload();
 
     private void Reload()
@@ -57,7 +65,15 @@ public partial class UsersPage : UserControl
             Dictionary<string, UserProfile> profiles;
             try { profiles = AppDb.Profiles().All(); }
             catch { profiles = new(); }        // the list still shows, without photos
-            UserGrid.ItemsSource = users.Select(u => new UserRow(u, profiles.GetValueOrDefault(u.Name))).ToList();
+            try
+            {
+                var roles = AppDb.Roles();
+                roles.EnsureMembers(users.Where(u => !u.IsAdmin).Select(u => u.Name));   // everyone has a saved role
+                _roles = roles.List();
+                _members = roles.Members();
+            }
+            catch { _roles = new(); _members = new(StringComparer.OrdinalIgnoreCase); }   // an older main PC: everyone is an Accountant
+            UserGrid.ItemsSource = users.Select(u => new UserRow(u, profiles.GetValueOrDefault(u.Name), RoleOf(u))).ToList();
         }
         catch (Exception ex) { Say("Could not read the users: " + ex.Message, true); }
     }
@@ -104,6 +120,52 @@ public partial class UsersPage : UserControl
         Say($"The details of {Accounts.Find(user.Name)?.DisplayName ?? user.DisplayName} were saved.", false);
     }
 
+    // ===== User roles =====
+
+    private void Roles_Click(object sender, RoutedEventArgs e)
+    {
+        new RolesWindow { Owner = Window.GetWindow(this) }.ShowDialog();
+        Reload();
+    }
+
+    // A small menu of the roles; the user's own role is ticked
+    private void ChangeRole_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement button || button.DataContext is not UserRow { Account: var user } || user.IsAdmin) return;
+        if (_roles.Count == 0)
+        {
+            Say("Roles are not available yet. Update the main PC to this version first.", true);
+            return;
+        }
+        var current = RoleOf(user);
+        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var role in _roles)
+        {
+            var item = new MenuItem
+            {
+                Header = role.Name + "   (" + (role.Permissions.Count == 0 ? "can only look" : role.Summary) + ")",
+                IsCheckable = false,
+                IsChecked = string.Equals(role.Name, current, StringComparison.OrdinalIgnoreCase)
+            };
+            item.Click += (_, _) =>
+            {
+                try
+                {
+                    AppDb.Roles().Assign(user.Name, user.DisplayName, role.Id);
+                    Reload();
+                    Say($"{user.DisplayName} now has the role {role.Name}. It applies from their next sign-in.", false);
+                }
+                catch (Exception ex) { Say(ex.Message, true); }
+            };
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(new Separator());
+        var manage = new MenuItem { Header = "Make or change roles…" };
+        manage.Click += (_, _) => Roles_Click(sender, e);
+        menu.Items.Add(manage);
+        menu.IsOpen = true;
+    }
+
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is not UserRow { Account: var user } || user.IsAdmin) return;
@@ -127,6 +189,7 @@ public partial class UsersPage : UserControl
         {
             Accounts.Remove(user.Name);
             Audit("USER_REMOVED", $"{user.DisplayName} ({user.Name})");
+            try { AppDb.Roles().Forget(user.Name); } catch { /* the role goes with the user; nothing else depends on it */ }
             try { AppDb.Profiles().Delete(user.Name); } catch { /* the profile is only extra details */ }
             Reload();
             Say($"{user.DisplayName} was removed.", false);

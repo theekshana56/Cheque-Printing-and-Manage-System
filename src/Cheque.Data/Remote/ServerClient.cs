@@ -135,6 +135,14 @@ public sealed class ServerClient : IDisposable
 
     public void Ping() => Send<object>(HttpMethod.Post, "api/ping", null);
 
+    // Asks the main PC to update itself to the newest version (no sign-in needed).
+    // False: the Admin turned automatic updates off, so the main PC must be updated by hand.
+    public bool RequestUpdate() => Send<AutoUpdateReply>(HttpMethod.Post, "api/update-request", null)?.On == true;
+
+    // Settings > Program updates (the Admin may change it)
+    public bool AutoUpdateOn() => Send<AutoUpdateReply>(HttpMethod.Post, "api/auto-update", null).On;
+    public void SetAutoUpdate(bool on) => Send<AutoUpdateReply>(HttpMethod.Post, "api/auto-update/set", new AutoUpdateReply(on));
+
     // A wrong password: ServerException with Status 422
     public void VerifyPassword(string password)
         => Send<object>(HttpMethod.Post, "api/password/verify", new PasswordRequest(password));

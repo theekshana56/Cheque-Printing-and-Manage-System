@@ -219,7 +219,8 @@ public class CalendarService
         var rows = conn.Query<ChequeDateRow>(
             @"SELECT c.id AS Id, c.cheque_number AS Number, c.status AS Status, c.cheque_date AS ChequeDate,
                      c.amount_cents AS AmountCents, c.payee_id AS PayeeId, p.name AS PayeeName,
-                     a.id AS BankAccountId, a.bank_name AS BankName, a.account_no_last4 AS Last4
+                     a.id AS BankAccountId, a.bank_name AS BankName, a.account_no_last4 AS Last4,
+                     c.clear_status AS ClearStatus, c.clear_auto AS ClearAuto
               FROM cheque c
               JOIN cheque_book b ON b.id = c.cheque_book_id
               JOIN bank_account a ON a.id = b.bank_account_id
@@ -241,7 +242,9 @@ public class CalendarService
                 BankAccountId = r.BankAccountId,
                 BankText = $"{r.BankName} •••• {r.Last4}",
                 ChequeId = r.Id,
-                ChequeNumber = r.Number.ToString("D6")
+                ChequeNumber = r.Number.ToString("D6"),
+                ClearStatus = r.ClearStatus,
+                ClearAuto = r.ClearAuto
             });
         }
         return list;
@@ -345,6 +348,8 @@ public class CalendarService
         public string? VoidReason { get; set; }
         public string? VoidNote { get; set; }
         public string? VoidedAt { get; set; }
+        public string? ClearStatus { get; set; }
+        public bool ClearAuto { get; set; }
     }
 
     private class AccountRow

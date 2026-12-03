@@ -28,108 +28,117 @@
     </UserControl.Resources>
 
     <DockPanel>
-        <StackPanel DockPanel.Dock="Top">
-            <DockPanel LastChildFill="False">
-                <StackPanel DockPanel.Dock="Left">
-                    <TextBlock Text="Payment calendar" Style="{StaticResource TitleStyle}"/>
-                    <TextBlock Text="Cheques by their date, and payments you know are coming. You get a reminder before each one."
-                               Style="{StaticResource SubtitleStyle}"/>
-                </StackPanel>
-                <Button x:Name="AddButton" DockPanel.Dock="Right" Content="Add planned payment"
-                        Style="{StaticResource PrimaryButton}" Click="Add_Click" VerticalAlignment="Top"/>
-            </DockPanel>
-
-            <StackPanel Orientation="Horizontal" Margin="0,20,0,16">
+        <!-- One compact row (title, tabs, button) so the calendar and the day details fit on the screen -->
+        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,12">
+            <TextBlock DockPanel.Dock="Left" Text="Payment calendar" Style="{StaticResource TitleStyle}" VerticalAlignment="Center"
+                       ToolTip="Cheques by their date, and payments you know are coming. You get a reminder before each one."/>
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="24,0,0,0" VerticalAlignment="Center">
                 <RadioButton x:Name="TabCalendar" Content="Calendar" GroupName="CalendarTab" IsChecked="True"
                              Style="{StaticResource ChipButton}" Checked="Tab_Changed"/>
                 <RadioButton x:Name="TabPlans" Content="Planned payments" GroupName="CalendarTab"
                              Style="{StaticResource ChipButton}" Checked="Tab_Changed"/>
             </StackPanel>
-        </StackPanel>
+            <Button x:Name="AddButton" DockPanel.Dock="Right" Content="Add planned payment"
+                    Style="{StaticResource PrimaryButton}" Click="Add_Click" VerticalAlignment="Center"/>
+        </DockPanel>
 
         <Grid>
             <!-- ===== Month view ===== -->
             <Grid x:Name="CalendarView">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="330"/>
-                </Grid.ColumnDefinitions>
+                <!-- The calendar uses the full width; the chosen day is listed under it -->
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*" MinHeight="140"/>
+                </Grid.RowDefinitions>
 
-                <Border Style="{StaticResource Card}" Padding="20,16">
+                <Border Style="{StaticResource Card}" Padding="20,12,20,0">
                     <DockPanel>
-                        <DockPanel DockPanel.Dock="Top" LastChildFill="False">
-                            <StackPanel DockPanel.Dock="Left">
-                                <TextBlock x:Name="MonthText" FontSize="18" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="MonthTotalText" Style="{StaticResource HintStyle}" Margin="0,2,0,0"/>
-                            </StackPanel>
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="True">
                             <Button DockPanel.Dock="Right" Content="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="12"
                                     Style="{StaticResource SecondaryButton}" Width="38" Height="34" MinWidth="0" Padding="0"
-                                    Click="Next_Click" ToolTip="Next month" AutomationProperties.Name="Next month"/>
+                                    Click="Next_Click" ToolTip="One month on" AutomationProperties.Name="One month on"/>
                             <Button DockPanel.Dock="Right" Content="Today" Style="{StaticResource SecondaryButton}"
                                     Height="34" MinWidth="0" Padding="14,0" Margin="0,0,6,0" Click="Today_Click"/>
                             <Button DockPanel.Dock="Right" Content="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="12"
                                     Style="{StaticResource SecondaryButton}" Width="38" Height="34" MinWidth="0" Padding="0"
-                                    Margin="0,0,6,0" Click="Prev_Click" ToolTip="Previous month"
+                                    Margin="0,0,6,0" Click="Prev_Click" ToolTip="One month back"
                                     AutomationProperties.Name="Previous month"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="MonthText" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="MonthTotalText" Style="{StaticResource HintStyle}" Margin="0,2,0,0"
+                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                            </StackPanel>
                         </DockPanel>
 
-                        <!-- What the colours mean: filled in from DueColors, so it always matches -->
-                        <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
-                            <UniformGrid x:Name="KeyStrip" Rows="1" Height="10"/>
-                            <UniformGrid x:Name="KeyLabels" Rows="1" Margin="0,4,0,0"/>
-                        </StackPanel>
+                        <DockPanel>
+                            <!-- What the colours mean: the labels in a row, and under them the colours as one thin bar that is
+                                 the card's bottom edge (filled in from DueColors, so it always matches) -->
+                            <StackPanel DockPanel.Dock="Bottom">
+                                <Grid x:Name="KeyList" Margin="0,10,0,4"/>
+                                <Grid x:Name="KeyBar" Height="6" Margin="-20,0,-20,0" SizeChanged="KeyBar_SizeChanged"/>
+                            </StackPanel>
 
-                        <UniformGrid x:Name="DayNames" DockPanel.Dock="Top" Columns="7" Margin="0,14,0,6"/>
-                        <!-- The days stretch to fill the space, but never get smaller than DayHeight; on a small window it scrolls -->
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                            <UniformGrid x:Name="DaysGrid" Columns="7" Rows="6"/>
-                        </ScrollViewer>
+                            <!-- Last month, this month and next month, side by side, with small day squares -->
+                            <ScrollViewer x:Name="MonthsHost" VerticalScrollBarVisibility="Disabled"
+                                          HorizontalScrollBarVisibility="Disabled" Focusable="False" SizeChanged="MonthsHost_SizeChanged">
+                                <UniformGrid x:Name="MonthsGrid" Columns="3" Rows="1" Margin="0,8,0,0" VerticalAlignment="Top"/>
+                            </ScrollViewer>
+                        </DockPanel>
                     </DockPanel>
                 </Border>
 
                 <!-- The chosen day -->
-                <Border Grid.Column="1" Style="{StaticResource Card}" Padding="20,16" Margin="16,0,0,0">
+                <Border Grid.Row="1" Style="{StaticResource Card}" Padding="20,12" Margin="0,10,0,0">
                     <DockPanel>
-                        <StackPanel DockPanel.Dock="Top">
-                            <TextBlock x:Name="DayTitle" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                            <TextBlock x:Name="DayTotal" Style="{StaticResource HintStyle}" Margin="0,2,0,0"/>
-                        </StackPanel>
-                        <Button DockPanel.Dock="Bottom" Content="+ Plan a payment on this day" Style="{StaticResource LinkButton}"
-                                HorizontalAlignment="Left" Margin="-8,8,0,0" Click="PlanOnDay_Click"/>
+                        <DockPanel DockPanel.Dock="Top" LastChildFill="False">
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                <TextBlock x:Name="DayTitle" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="DayTotal" Style="{StaticResource HintStyle}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <Button DockPanel.Dock="Right" Content="+ Plan a payment on this day" Style="{StaticResource LinkButton}"
+                                    VerticalAlignment="Center" Click="PlanOnDay_Click"/>
+                        </DockPanel>
                         <TextBlock x:Name="DayEmpty" DockPanel.Dock="Top" Text="Nothing is due on this day."
-                                   Style="{StaticResource HintStyle}" Margin="0,16,0,0"/>
+                                   Style="{StaticResource HintStyle}" Margin="0,10,0,0"/>
 
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" Grid.IsSharedSizeScope="True">
                             <ItemsControl x:Name="DayList">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border BorderThickness="5,0,0,0" Padding="12,10,0,10" Margin="0,0,0,8"
+                                        <!-- One line per payment, like a table, so many fit without scrolling -->
+                                        <Border BorderThickness="4,0,0,1" Padding="12,5,4,5" Margin="0,0,0,3" CornerRadius="0"
                                                 Background="#FCFCFD"
                                                 BorderBrush="{Binding Converter={StaticResource DueColor}, ConverterParameter=strip}">
-                                            <StackPanel>
-                                                <DockPanel>
-                                                    <TextBlock x:Name="Amount" DockPanel.Dock="Right" Text="{Binding AmountText}" FontWeight="SemiBold"
-                                                               Margin="8,0,10,0" VerticalAlignment="Center"/>
-                                                    <TextBlock Text="{Binding PayeeName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                                               VerticalAlignment="Center"/>
-                                                </DockPanel>
-                                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                                    <Border CornerRadius="10" Padding="9,2" VerticalAlignment="Center"
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="2*" MinWidth="120"/>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="DayStatus"/>
+                                                    <ColumnDefinition Width="3*"/>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="DayAmount"/>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="DayActions"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding PayeeName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center" ToolTip="{Binding PayeeName}"/>
+                                                <Border Grid.Column="1" CornerRadius="10" Padding="9,2" Margin="12,0,12,0" VerticalAlignment="Center"
+                                                        HorizontalAlignment="Left"
                                                         Background="{Binding Converter={StaticResource DueColor}, ConverterParameter=fill}">
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,5,0"
                                                                    VerticalAlignment="Center"
                                                                    Foreground="{Binding Converter={StaticResource DueColor}, ConverterParameter=text}"
                                                                    Visibility="{Binding IsLate, Converter={StaticResource BoolToVis}}"/>
-                                                        <TextBlock x:Name="Mark" Text="&#x2713; " FontSize="12" FontWeight="SemiBold" Visibility="Collapsed"
+                                                        <TextBlock x:Name="Mark" Text="{Binding TickText}" FontSize="12" FontWeight="SemiBold"
                                                                    Foreground="{Binding Converter={StaticResource DueColor}, ConverterParameter=text}"/>
                                                         <TextBlock Text="{Binding DaysText}" FontSize="12" FontWeight="SemiBold"
                                                                    Foreground="{Binding Converter={StaticResource DueColor}, ConverterParameter=text}"/>
                                                     </StackPanel>
                                                 </Border>
-                                                </StackPanel>
-                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource HintStyle}" Margin="0,5,10,0" TextWrapping="Wrap"/>
-                                                <StackPanel Orientation="Horizontal" Margin="-8,2,0,0"
+                                                <TextBlock Grid.Column="2" Text="{Binding Detail}" Style="{StaticResource HintStyle}"
+                                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                           ToolTip="{Binding Detail}"/>
+                                                <TextBlock x:Name="Amount" Grid.Column="3" Text="{Binding AmountText}" FontWeight="SemiBold"
+                                                           MinWidth="120" TextAlignment="Right" Margin="12,0,8,0" VerticalAlignment="Center"/>
+                                                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center"
                                                             Visibility="{Binding IsPlanned, Converter={StaticResource BoolToVis}}">
                                                     <Button Content="Write cheque" Style="{StaticResource LinkButton}" Click="WriteFor_Click"
                                                             ToolTip="Opens a new cheque with the payee, amount and date filled in"/>
@@ -137,15 +146,10 @@
                                                             ToolTip="Paid another way, or not needed this time: no more reminders for this date"/>
                                                     <Button Content="Edit plan" Style="{StaticResource LinkButton}" Click="EditFromDay_Click"/>
                                                 </StackPanel>
-                                            </StackPanel>
+                                            </Grid>
                                         </Border>
                                         <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding Kind}" Value="PRINTED">
-                                                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
-                                            </DataTrigger>
                                             <DataTrigger Binding="{Binding Kind}" Value="VOID">
-                                                <Setter TargetName="Mark" Property="Text" Value="&#x2715; "/>
-                                                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
                                                 <Setter TargetName="Amount" Property="TextDecorations" Value="Strikethrough"/>
                                                 <Setter TargetName="Amount" Property="Foreground" Value="#98A2B3"/>
                                             </DataTrigger>

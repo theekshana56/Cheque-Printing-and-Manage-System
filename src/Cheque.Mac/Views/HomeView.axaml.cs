@@ -59,6 +59,7 @@ public partial class HomeView : UserControl
         var isAdmin = Session.IsAdmin;
         _ = LoadDueAsync();
         _ = LoadNotificationCountAsync();
+        _ = LoadTickerAsync();
         try
         {
             var data = await Task.Run(() => new DashboardService(Db.Open, Session.UserName).Load(isAdmin));
@@ -108,6 +109,68 @@ public partial class HomeView : UserControl
             ShowSummary();
             DueSummary.Text = "The calendar could not be read just now.";
         }
+    }
+
+    // ===== Cheques at the bank =====
+
+    private async Task LoadTickerAsync()
+    {
+        try
+        {
+            var printed = await Task.Run(() => Db.Cheques().List(null, "PRINTED", 500));
+            if (printed.Count == 0) { TickerBar.IsVisible = false; return; }
+
+            var waiting = printed.Where(c => c.IsWaiting).ToList();
+            var cleared = printed.Where(c => c.IsCleared).ToList();
+            var returned = printed.Where(c => c.IsReturned).ToList();
+
+            TickerStrip.Children.Clear();
+            TickerStrip.Children.Add(Summary("Waiting to clear", waiting.Count, waiting.Sum(c => c.AmountCents ?? 0), "#B54708", "#FFF4E5", "WAITING"));
+            TickerStrip.Children.Add(Summary("Cleared", cleared.Count, cleared.Sum(c => c.AmountCents ?? 0), "#175CD3", "#EFF8FF", "CLEARED"));
+            // Taken as cleared automatically and not confirmed yet: the Admin glances at these
+            var auto = printed.Where(c => c.IsAutoCleared).ToList();
+            if (auto.Count > 0)
+                TickerStrip.Children.Add(Summary("Cleared (auto)", auto.Count, auto.Sum(c => c.AmountCents ?? 0), "#2E90FA", "#F5FAFF", "AUTO"));
+            TickerStrip.Children.Add(Summary("Returned", returned.Count, returned.Sum(c => c.AmountCents ?? 0), "#B42318", "#FEF3F2", "RETURNED"));
+            TickerBar.IsVisible = true;
+        }
+        catch { TickerBar.IsVisible = false; /* the bar is extra */ }
+    }
+
+    // One part of the bar: the name, the number in a coloured chip and the total; a click opens that list
+    private Control Summary(string label, int count, long cents, string fore, string back, string status)
+    {
+        var panel = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        panel.Children.Add(new TextBlock
+        {
+            Text = label.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeight.SemiBold,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Foreground = Brush.Parse("#475467")
+        });
+        panel.Children.Add(new Border
+        {
+            Background = Brush.Parse(back), CornerRadius = new Avalonia.CornerRadius(5), Padding = new Avalonia.Thickness(8, 2),
+            Margin = new Avalonia.Thickness(8, 0, 0, 0), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = count.ToString(CultureInfo.InvariantCulture), FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Brush.Parse(fore)
+            }
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"{Money.Currency} {Money.Format(cents)}", FontSize = 12, FontWeight = FontWeight.SemiBold,
+            Margin = new Avalonia.Thickness(8, 0, 0, 0), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Foreground = Brush.Parse(fore)
+        });
+
+        // A thin line before each part, a hand pointer, and a click
+        var part = new Border
+        {
+            BorderBrush = Brush.Parse("#EAECF0"), BorderThickness = new Avalonia.Thickness(1, 0, 0, 0),
+            Background = Brushes.Transparent, Padding = new Avalonia.Thickness(16, 0), Margin = new Avalonia.Thickness(8, 6, 0, 6),
+            Cursor = new Cursor(StandardCursorType.Hand), Child = panel
+        };
+        ToolTip.SetTip(part, $"Open the {label.ToLowerInvariant()} cheques");
+        part.PointerReleased += (_, _) => Main?.ShowCheques(status);
+        return part;
     }
 
     private async Task LoadNotificationCountAsync()

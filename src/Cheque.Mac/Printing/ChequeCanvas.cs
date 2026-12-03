@@ -10,6 +10,7 @@ public interface IChequeCanvas
     void Text(string text, double pt, bool bold, double xMm, double topMm, byte gray = 0, byte alpha = 255);
     void Line(double x1, double y1, double x2, double y2, double widthPt, byte gray = 0);
     void Rect(double x, double y, double w, double h, double widthPt, byte gray = 0);
+    void Picture(string base64, double x, double y, double w, double h);    // PNG or JPG, as large as fits, keeping its shape
     void PushClip(double x, double y, double w, double h);
     void PushRotate(double angleDeg, double cxMm, double cyMm);     // positive turns clockwise
     void PushTranslate(double dxMm, double dyMm);
@@ -71,6 +72,19 @@ public sealed class PdfCanvas : IChequeCanvas
 
     public void Rect(double x, double y, double w, double h, double widthPt, byte gray = 0)
         => _g.DrawRectangle(new XPen(Color(gray), widthPt), x * Pt, y * Pt, w * Pt, h * Pt);
+
+    public void Picture(string base64, double x, double y, double w, double h)
+    {
+        try
+        {
+            var bytes = Convert.FromBase64String(base64);
+            if (!Cheque.Core.CustomFields.IsPicture(bytes)) return;
+            var image = XImage.FromStream(new MemoryStream(bytes));
+            var (px, py, pw, ph) = Cheque.Core.CustomFields.Fit(x, y, w, h, image.PixelWidth, image.PixelHeight);
+            _g.DrawImage(image, px * Pt, py * Pt, pw * Pt, ph * Pt);
+        }
+        catch (Exception) { /* a picture that cannot be read is left out */ }
+    }
 
     public void PushClip(double x, double y, double w, double h)
     {

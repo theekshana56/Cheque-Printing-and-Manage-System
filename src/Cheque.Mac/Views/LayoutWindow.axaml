@@ -64,11 +64,11 @@
                                     <TextBlock Text="Width (mm)" Classes="label"/>
                                     <TextBox x:Name="WidthFieldBox" TextChanged="FieldText_Changed"/>
                                 </StackPanel>
-                                <StackPanel Grid.Column="6">
+                                <StackPanel x:Name="FontPanel" Grid.Column="6">
                                     <TextBlock Text="Font size" Classes="label"/>
                                     <TextBox x:Name="FontBox" TextChanged="FieldText_Changed"/>
                                 </StackPanel>
-                                <StackPanel Grid.Column="8">
+                                <StackPanel x:Name="AlignPanel" Grid.Column="8">
                                     <TextBlock Text="Align" Classes="label"/>
                                     <ComboBox x:Name="AlignCombo" HorizontalAlignment="Stretch" SelectionChanged="FieldSelection_Changed">
                                         <ComboBoxItem>Left</ComboBoxItem>
@@ -87,7 +87,7 @@
             </Grid>
 
             <!-- Settings for the whole cheque -->
-            <TabControl Grid.Column="1" Padding="0,8,0,0">
+            <TabControl x:Name="SettingsTabs" Grid.Column="1" Padding="0,8,0,0">
                 <TabItem Header="Cheque" FontSize="14">
                     <ScrollViewer>
                         <StackPanel>
@@ -109,6 +109,53 @@
                             <CheckBox x:Name="SkipCenturyCheck" Margin="0,8,0,0" Content="&quot;20&quot; is printed in the year boxes" IsCheckedChanged="Options_Changed"/>
                             <CheckBox x:Name="StarsCheck" Margin="0,8,0,0" Content="Stars around the amount (**1,250.00**)" IsCheckedChanged="Options_Changed"/>
                             <CheckBox x:Name="TextStarsCheck" Margin="0,4,0,0" Content="Stars around the payee and the words" IsCheckedChanged="Options_Changed"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem x:Name="ItemsTab" Header="Your items" FontSize="14">
+                    <ScrollViewer>
+                        <StackPanel>
+                            <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Text="Add your own items to the cheque: a piece of cheque data, your own words, a logo or stamp, a line or a box. They may not cover the payee, the amount or the date."/>
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button Classes="secondary" Tag="Data" Click="AddItem_Click" Margin="0,0,6,6">+ Data field</Button>
+                                <Button Classes="secondary" Tag="Text" Click="AddItem_Click" Margin="0,0,6,6">+ Text box</Button>
+                                <Button Classes="secondary" Tag="Image" Click="AddItem_Click" Margin="0,0,6,6">+ Picture</Button>
+                                <Button Classes="secondary" Tag="Line" Click="AddItem_Click" Margin="0,0,6,6">+ Line</Button>
+                                <Button Classes="secondary" Tag="Box" Click="AddItem_Click" Margin="0,0,6,6">+ Box</Button>
+                            </WrapPanel>
+                            <TextBlock x:Name="NoCustomText" Classes="hint" TextWrapping="Wrap" Margin="0,8,0,0"
+                                       Text="Select an added item in the list or on the cheque to change it."/>
+                            <StackPanel x:Name="CustomPanel" IsVisible="False">
+                                <TextBlock x:Name="CustomTitle" FontWeight="SemiBold" Margin="0,8,0,0"/>
+                                <StackPanel x:Name="SourcePanel">
+                                    <TextBlock Text="Shows" Classes="label"/>
+                                    <ComboBox x:Name="SourceCombo" HorizontalAlignment="Stretch" SelectionChanged="FieldSelection_Changed"/>
+                                </StackPanel>
+                                <StackPanel x:Name="CustomTextPanel">
+                                    <TextBlock Text="Words" Classes="label"/>
+                                    <TextBox x:Name="CustomTextBox" AcceptsReturn="True" TextWrapping="Wrap" Height="80" MaxLength="300"
+                                             VerticalContentAlignment="Top" TextChanged="FieldText_Changed"/>
+                                </StackPanel>
+                                <StackPanel x:Name="PicturePanel">
+                                    <Button Classes="secondary" Click="ChoosePicture_Click" Margin="0,8,0,0">Choose picture…</Button>
+                                    <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Text="A PNG or JPG, such as your company logo or stamp. Do not use a picture of a signature: anyone who can print a cheque could then print a signed one."/>
+                                </StackPanel>
+                                <Grid ColumnDefinitions="*,10,*">
+                                    <StackPanel x:Name="HeightPanel">
+                                        <TextBlock x:Name="HeightLabel" Text="Height (mm)" Classes="label"/>
+                                        <TextBox x:Name="HeightFieldBox" TextChanged="FieldText_Changed"/>
+                                    </StackPanel>
+                                    <StackPanel x:Name="ThicknessPanel" Grid.Column="2">
+                                        <TextBlock Text="Line thickness (pt)" Classes="label"/>
+                                        <TextBox x:Name="ThicknessBox" TextChanged="FieldText_Changed"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock x:Name="CustomHint" Classes="hint" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                <TextBlock x:Name="CustomWarning" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                <Button Classes="link" Click="RemoveItem_Click" Margin="0,8,0,0">Remove this item</Button>
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>

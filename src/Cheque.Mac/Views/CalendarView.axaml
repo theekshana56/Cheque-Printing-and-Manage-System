@@ -4,79 +4,91 @@
              x:Class="Cheque.Mac.Views.CalendarView">
     <Grid RowDefinitions="Auto,Auto,*">
         <DockPanel LastChildFill="False">
-            <StackPanel DockPanel.Dock="Left">
-                <TextBlock Text="Payment calendar" Classes="title"/>
-                <TextBlock Classes="hint" Text="Cheques by their date, and the payments you plan. Reminders come before they are due."/>
-            </StackPanel>
+            <TextBlock DockPanel.Dock="Left" Text="Payment calendar" Classes="title" VerticalAlignment="Center"
+                       ToolTip.Tip="Cheques by their date, and the payments you plan. Reminders come before they are due."/>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <RadioButton x:Name="TabMonth" Classes="chip" GroupName="caltab" IsChecked="True" Content="Month" IsCheckedChanged="Tab_Changed"/>
+                <RadioButton x:Name="TabMonth" Classes="chip" GroupName="caltab" IsChecked="True" Content="Calendar" IsCheckedChanged="Tab_Changed"/>
                 <RadioButton x:Name="TabPlans" Classes="chip" GroupName="caltab" Content="Planned payments" IsCheckedChanged="Tab_Changed"/>
                 <Button Classes="primary" Click="Add_Click">+ Plan a payment</Button>
             </StackPanel>
         </DockPanel>
 
-        <!-- Month -->
-        <Grid x:Name="MonthView" Grid.Row="1" Grid.RowSpan="2" RowDefinitions="Auto,Auto,*,Auto" ColumnDefinitions="*,16,270" Margin="0,12,0,0">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6">
-                    <Button Classes="secondary" Padding="10,4" Click="Prev_Click">‹</Button>
-                    <Button Classes="secondary" Padding="10,4" Click="Next_Click">›</Button>
-                    <TextBlock x:Name="MonthText" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                </StackPanel>
-                <Button DockPanel.Dock="Right" Classes="link" HorizontalAlignment="Right" Click="Today_Click">Today</Button>
-            </DockPanel>
-            <TextBlock x:Name="MonthTotalText" Grid.Row="1" Classes="hint" Margin="0,4,0,6"/>
-
-            <Grid Grid.Row="2" RowDefinitions="Auto,*">
-                <UniformGrid x:Name="DayNames" Columns="7"/>
-                <UniformGrid x:Name="DaysGrid" Grid.Row="1" Columns="7"/>
-            </Grid>
-
-            <StackPanel Grid.Row="3" Margin="0,8,0,0">
-                <Grid x:Name="KeyStrip" Height="6"/>
-                <Grid x:Name="KeyLabels" Margin="0,3,0,0"/>
-            </StackPanel>
-
-            <!-- The chosen day -->
-            <Border Grid.Column="2" Grid.RowSpan="4" Classes="card" Padding="14,12">
+        <!-- Month: this month and the next two, side by side; the chosen day is listed under them -->
+        <Grid x:Name="MonthView" Grid.Row="1" Grid.RowSpan="2" RowDefinitions="Auto,*" Margin="0,12,0,0">
+            <Border Classes="card" Padding="18,12,18,0" ClipToBounds="True">
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Top">
-                        <TextBlock x:Name="DayTitle" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
-                        <TextBlock x:Name="DayTotal" Classes="hint" TextWrapping="Wrap" Margin="0,2,0,8"/>
-                    </StackPanel>
-                    <Button DockPanel.Dock="Bottom" Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                            Margin="0,8,0,0" Click="PlanOnDay_Click">+ Plan a payment on this day</Button>
-                    <Grid>
-                        <TextBlock x:Name="DayEmpty" Classes="hint" Text="Nothing on this day." IsVisible="False"/>
-                        <ScrollViewer>
-                            <ItemsControl x:Name="DayList">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border BorderThickness="4,0,0,0" Padding="10,8,4,8" Margin="0,0,0,8" Background="#FCFCFD"
-                                                BorderBrush="{Binding Converter={x:Static local:DueColorConverter.Strip}}">
-                                            <StackPanel>
-                                                <DockPanel>
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" FontWeight="SemiBold" FontSize="12" Margin="6,0,0,0"/>
-                                                    <TextBlock Text="{Binding PayeeName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                </DockPanel>
-                                                <Border CornerRadius="9" Padding="8,1" Margin="0,5,0,0" HorizontalAlignment="Left"
-                                                        Background="{Binding Converter={x:Static local:DueColorConverter.Fill}}">
-                                                    <TextBlock Text="{Binding DaysText}" FontSize="11" FontWeight="SemiBold"
-                                                               Foreground="{Binding Converter={x:Static local:DueColorConverter.Text}}"/>
-                                                </Border>
-                                                <TextBlock Text="{Binding Detail}" Classes="hint" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                                <StackPanel Orientation="Horizontal" Margin="-6,2,0,0" IsVisible="{Binding IsPlanned}">
-                                                    <Button Classes="link" Content="Write cheque" Click="WriteFor_Click"/>
-                                                    <Button Classes="link" Content="Skip" Click="Skip_Click"/>
-                                                    <Button Classes="link" Content="Edit plan" Click="EditFromDay_Click"/>
-                                                </StackPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button DockPanel.Dock="Right" Classes="secondary" Padding="12,4" Click="Next_Click" ToolTip.Tip="One month on">›</Button>
+                        <Button DockPanel.Dock="Right" Classes="secondary" Padding="12,4" Margin="0,0,6,0" Click="Today_Click">Today</Button>
+                        <Button DockPanel.Dock="Right" Classes="secondary" Padding="12,4" Margin="0,0,6,0" Click="Prev_Click" ToolTip.Tip="One month back">‹</Button>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="MonthText" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="MonthTotalText" Classes="hint" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,8,0,0">
+                        <!-- What the colours mean: the labels in a row, and under them the colours as one thin bar that is
+                             the card's bottom edge (the card clips it to its rounded corners) -->
+                        <StackPanel DockPanel.Dock="Bottom">
+                            <Grid x:Name="KeyList" Margin="0,10,0,4"/>
+                            <Grid x:Name="KeyBar" Height="6" Margin="-18,0,-18,0"/>
+                        </StackPanel>
+                        <!-- Last month, this month and next month -->
+                        <Panel x:Name="MonthsHost" SizeChanged="MonthsHost_SizeChanged">
+                            <UniformGrid x:Name="MonthsGrid" Columns="3" Rows="1" VerticalAlignment="Top"/>
+                        </Panel>
+                    </DockPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- The chosen day: one line per payment, like a table -->
+            <Border Grid.Row="1" Classes="card" Padding="18,10" Margin="0,10,0,0" MinHeight="140">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button DockPanel.Dock="Right" Classes="link" VerticalAlignment="Center" Click="PlanOnDay_Click">+ Plan a payment on this day</Button>
+                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <TextBlock x:Name="DayTitle" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="DayTotal" Classes="hint" FontSize="12" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock x:Name="DayEmpty" DockPanel.Dock="Top" Classes="hint" Text="Nothing on this day." IsVisible="False" Margin="0,8,0,0"/>
+                    <ScrollViewer Margin="0,8,0,0" Grid.IsSharedSizeScope="True">
+                        <ItemsControl x:Name="DayList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderThickness="4,0,0,1" Padding="12,5,4,5" Margin="0,0,0,3" Background="#FCFCFD"
+                                            BorderBrush="{Binding Converter={x:Static local:DueColorConverter.Strip}}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="2*" MinWidth="120"/>
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="DayStatus"/>
+                                                <ColumnDefinition Width="3*"/>
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="DayAmount"/>
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="DayActions"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding PayeeName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTip.Tip="{Binding PayeeName}"/>
+                                            <Border Grid.Column="1" CornerRadius="9" Padding="9,2" Margin="12,0" VerticalAlignment="Center"
+                                                    HorizontalAlignment="Left"
+                                                    Background="{Binding Converter={x:Static local:DueColorConverter.Fill}}">
+                                                <TextBlock Text="{Binding BadgeText}" FontSize="11" FontWeight="SemiBold"
+                                                           Foreground="{Binding Converter={x:Static local:DueColorConverter.Text}}"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="2" Text="{Binding Detail}" Classes="hint" FontSize="12" TextWrapping="NoWrap"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Detail}"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding AmountText}" FontWeight="SemiBold" MinWidth="120"
+                                                       TextAlignment="Right" Margin="12,0,8,0" VerticalAlignment="Center"/>
+                                            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding IsPlanned}">
+                                                <Button Classes="link" Content="Write cheque" Click="WriteFor_Click"/>
+                                                <Button Classes="link" Content="Skip" Click="Skip_Click"/>
+                                                <Button Classes="link" Content="Edit plan" Click="EditFromDay_Click"/>
                                             </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
-                    </Grid>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </DockPanel>
             </Border>
         </Grid>

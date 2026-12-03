@@ -1,7 +1,7 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Cheque.Mac.Views.FindWindow"
-        Title="Find cheques" Width="900" Height="660" CanResize="False"
+        Title="Find cheques" Width="940" Height="740" CanResize="False"
         WindowStartupLocation="CenterOwner">
     <DockPanel Margin="28,24">
         <StackPanel DockPanel.Dock="Top">
@@ -9,7 +9,7 @@
             <TextBlock Classes="hint" Text="Fill in any of the boxes and click Find. Leave the others empty."/>
 
             <Border Classes="card" Margin="0,14,0,0" Padding="18,12,18,16">
-                <Grid ColumnDefinitions="110,*,24,90,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                <Grid ColumnDefinitions="110,*,24,100,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
                     <TextBlock Text="Payee" Classes="label" VerticalAlignment="Center"/>
                     <AutoCompleteBox x:Name="PayeeBox" Grid.Column="1" FilterMode="Contains" MinimumPrefixLength="1"
                                      Watermark="Part of the name" Margin="0,10,0,0"/>
@@ -43,6 +43,26 @@
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
+
+                    <!-- What the bank did: waiting, cleared (confirmed or automatic), returned -->
+                    <TextBlock Grid.Row="3" Grid.Column="3" Text="At the bank" Classes="label" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="BankStatusBox" Grid.Row="3" Grid.Column="4" HorizontalAlignment="Stretch" Margin="0,10,0,0"
+                              SelectionChanged="BankStatus_Changed"/>
+
+                    <TextBlock Grid.Row="4" Text="Invoice / memo" Classes="label" VerticalAlignment="Center"/>
+                    <TextBox x:Name="InvoiceBox" Grid.Row="4" Grid.Column="1" Watermark="Part of the invoice number or memo" Margin="0,10,0,0"/>
+                    <TextBlock x:Name="BankDateLabel" Grid.Row="4" Grid.Column="3" Text="Bank date" Classes="label"
+                               VerticalAlignment="Center" IsVisible="False"/>
+                    <Grid x:Name="BankDatePanel" Grid.Row="4" Grid.Column="4" ColumnDefinitions="*,Auto,*" Margin="0,10,0,0"
+                          IsVisible="False" ToolTip.Tip="The day it cleared or came back">
+                        <CalendarDatePicker x:Name="ClearFromDate" HorizontalAlignment="Stretch"/>
+                        <TextBlock Grid.Column="1" Text="to" VerticalAlignment="Center" Margin="8,0"/>
+                        <CalendarDatePicker x:Name="ClearToDate" Grid.Column="2" HorizontalAlignment="Stretch"/>
+                    </Grid>
+
+                    <TextBlock x:Name="ReasonLabel" Grid.Row="5" Grid.Column="3" Text="Returned for" Classes="label"
+                               VerticalAlignment="Center" IsVisible="False"/>
+                    <ComboBox x:Name="ReasonBox" Grid.Row="5" Grid.Column="4" HorizontalAlignment="Stretch" Margin="0,10,0,0" IsVisible="False"/>
                 </Grid>
             </Border>
 
@@ -62,12 +82,13 @@
             <Grid>
                 <DataGrid x:Name="ResultGrid" SelectionChanged="Result_SelectionChanged" DoubleTapped="Result_DoubleTapped">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="No." Binding="{Binding NumberText}" Width="90"/>
-                        <DataGridTextColumn Header="Date" Binding="{Binding DateText}" Width="105"/>
+                        <DataGridTextColumn Header="No." Binding="{Binding NumberText}" Width="72"/>
+                        <DataGridTextColumn Header="Date" Binding="{Binding DateText}" Width="90"/>
                         <DataGridTextColumn Header="Payee" Binding="{Binding PayeeText}" Width="*"/>
-                        <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="130"/>
-                        <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="85"/>
-                        <DataGridTextColumn Header="Bank account" Binding="{Binding BankText}" Width="180"/>
+                        <DataGridTextColumn Header="Amount" Binding="{Binding AmountText}" Width="110"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="110"/>
+                        <DataGridTextColumn Header="At the bank" Binding="{Binding ReasonText}" Width="*"/>
+                        <DataGridTextColumn Header="Bank account" Binding="{Binding BankText}" Width="0.8*"/>
                     </DataGrid.Columns>
                 </DataGrid>
                 <TextBlock x:Name="EmptyText" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center"

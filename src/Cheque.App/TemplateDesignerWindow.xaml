@@ -50,9 +50,19 @@
 
                     <TextBlock Text="Fields" FontWeight="SemiBold" FontSize="14"/>
                     <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,2,0,8"
-                               Text="Click a field on the cheque picture or in this list, then drag it or type its numbers."/>
-                    <ListBox x:Name="FieldList" DisplayMemberPath="Label" Height="172"
+                               Text="Click a field on the cheque picture or in this list, then drag it or type its numbers. Add your own items with the buttons under the list."/>
+                    <ListBox x:Name="FieldList" DisplayMemberPath="Label" Height="190"
                    SelectionChanged="FieldList_Changed" AutomationProperties.Name="Fields"/>
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button Content="+ Data field" Tag="Data" Click="AddItem_Click" Style="{StaticResource SecondaryButton}" Margin="0,0,6,6"
+                                ToolTip="Prints a detail of each cheque, such as the cheque number, invoice reference or memo"/>
+                        <Button Content="+ Text box" Tag="Text" Click="AddItem_Click" Style="{StaticResource SecondaryButton}" Margin="0,0,6,6"
+                                ToolTip="Prints the same words on every cheque"/>
+                        <Button Content="+ Picture" Tag="Image" Click="AddItem_Click" Style="{StaticResource SecondaryButton}" Margin="0,0,6,6"
+                                ToolTip="A logo or company stamp (PNG or JPG)"/>
+                        <Button Content="+ Line" Tag="Line" Click="AddItem_Click" Style="{StaticResource SecondaryButton}" Margin="0,0,6,6"/>
+                        <Button Content="+ Box" Tag="Box" Click="AddItem_Click" Style="{StaticResource SecondaryButton}" Margin="0,0,6,6"/>
+                    </WrapPanel>
 
                     <StackPanel x:Name="FieldPanel" IsEnabled="False">
                         <CheckBox x:Name="EnabledCheck" Content="Print this field" Margin="0,12,0,0"
@@ -80,12 +90,13 @@
                                 <TextBlock Text="Width (mm)" Style="{StaticResource LabelStyle}"/>
                                 <TextBox x:Name="WidthFieldBox" TextChanged="FieldEdit_Changed"/>
                             </StackPanel>
-                            <StackPanel Grid.Row="1" Grid.Column="2">
+                            <StackPanel x:Name="FontPanel" Grid.Row="1" Grid.Column="2">
                                 <TextBlock Text="Font size (pt)" Style="{StaticResource LabelStyle}"/>
                                 <TextBox x:Name="FontBox" TextChanged="FieldEdit_Changed"/>
                             </StackPanel>
                         </Grid>
 
+                        <StackPanel x:Name="TextStylePanel">
                         <CheckBox x:Name="BoldCheck" Content="Bold" Margin="0,12,0,0"
                       Checked="FieldEdit_Changed" Unchecked="FieldEdit_Changed"/>
 
@@ -96,10 +107,51 @@
                             <ComboBoxItem Content="Center"/>
                             <ComboBoxItem Content="Right"/>
                         </ComboBox>
+                        </StackPanel>
 
                         <StackPanel x:Name="FixedTextPanel" Visibility="Collapsed">
                             <TextBlock Text="Text" Style="{StaticResource LabelStyle}"/>
                             <TextBox x:Name="FixedTextBox" MaxLength="40" TextChanged="FieldEdit_Changed"/>
+                        </StackPanel>
+
+                        <!-- Items the person added: data field, text box, picture, line, box -->
+                        <StackPanel x:Name="CustomPanel" Visibility="Collapsed">
+                            <StackPanel x:Name="SourcePanel">
+                                <TextBlock Text="Shows" Style="{StaticResource LabelStyle}"/>
+                                <ComboBox x:Name="SourceCombo" Height="40" VerticalContentAlignment="Center"
+                                          SelectionChanged="FieldEdit_Changed" AutomationProperties.Name="What the data field shows"/>
+                            </StackPanel>
+                            <StackPanel x:Name="CustomTextPanel">
+                                <TextBlock Text="Words" Style="{StaticResource LabelStyle}"/>
+                                <TextBox x:Name="CustomTextBox" AcceptsReturn="True" TextWrapping="Wrap" Height="72" MaxLength="300"
+                                         VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" TextChanged="FieldEdit_Changed"
+                                         AutomationProperties.Name="Words of the text box"/>
+                            </StackPanel>
+                            <StackPanel x:Name="PicturePanel">
+                                <Button Content="Choose picture..." Style="{StaticResource SecondaryButton}" Click="ChoosePicture_Click"
+                                        HorizontalAlignment="Left" Margin="0,12,0,0"/>
+                                <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Text="A PNG or JPG, such as your company logo or stamp. Do not use a picture of a signature: anyone who can print a cheque could then print a signed one."/>
+                            </StackPanel>
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel x:Name="HeightPanel" Grid.Column="0">
+                                    <TextBlock x:Name="HeightLabel" Text="Height (mm)" Style="{StaticResource LabelStyle}"/>
+                                    <TextBox x:Name="HeightFieldBox" TextChanged="FieldEdit_Changed"/>
+                                </StackPanel>
+                                <StackPanel x:Name="ThicknessPanel" Grid.Column="2">
+                                    <TextBlock Text="Line thickness (pt)" Style="{StaticResource LabelStyle}"/>
+                                    <TextBox x:Name="ThicknessBox" TextChanged="FieldEdit_Changed"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="CustomHint" Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                            <TextBlock x:Name="CustomWarning" Foreground="#B42318" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                            <Button Content="Remove this item" Style="{StaticResource LinkButton}" Click="RemoveItem_Click"
+                                    HorizontalAlignment="Left" Margin="0,8,0,0"/>
                         </StackPanel>
                     </StackPanel>
 

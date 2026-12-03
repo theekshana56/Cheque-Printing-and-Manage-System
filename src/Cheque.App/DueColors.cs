@@ -37,11 +37,12 @@ public static class DueColors
     };
 
     public static readonly Shade Paid = new(C(0xD1FADF), C(0x05603A), C(0x12B76A));     // printed: done, green
-    public static readonly Shade Voided = new(C(0xEAECF0), C(0x475467), C(0x98A2B3));   // void: grey
+    public static readonly Shade Voided = new(C(0xEAECF0), C(0x475467), C(0x98A2B3));
+    public static readonly Shade Returned = new(C(0xFEE4E2), C(0xB42318), C(0xF04438));  // the bank sent it back: red   // void: grey
 
     public static Shade For(CalendarItem item) => item.Kind switch
     {
-        CalendarItem.Printed => Paid,
+        CalendarItem.Printed => item.IsReturned ? Returned : Paid,
         CalendarItem.Void => Voided,
         _ => For(item.DaysLeft)
     };

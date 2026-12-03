@@ -125,6 +125,23 @@
         </Style>
     </UserControl.Resources>
 
+    <DockPanel>
+    <!-- ===== Cheques at the bank: how many are waiting to clear, cleared and returned (click one to see them) ===== -->
+    <Border x:Name="TickerBar" DockPanel.Dock="Top" Height="44" Margin="0,0,4,12" CornerRadius="10" Background="White"
+            BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Visibility="Collapsed">
+        <DockPanel>
+            <Border DockPanel.Dock="Left" Background="#0F4C81" CornerRadius="9,0,0,9" Padding="14,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="&#xE825;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="White" VerticalAlignment="Center"/>
+                    <TextBlock Text="AT THE BANK" Foreground="White" FontSize="11" FontWeight="SemiBold" Margin="8,0,0,0"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+            <!-- The parts share the width equally, so all of them (also Returned) always fit -->
+            <UniformGrid x:Name="TickerStrip" Rows="1" VerticalAlignment="Center" Margin="4,0,0,0"/>
+        </DockPanel>
+    </Border>
+
     <Grid Margin="0,0,4,4">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -479,4 +496,5 @@
             </Border>
         </UniformGrid>
     </Grid>
+    </DockPanel>
 </UserControl>

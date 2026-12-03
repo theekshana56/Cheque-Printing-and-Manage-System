@@ -20,11 +20,22 @@ public partial class MainWindow : Window
         InitializeComponent();
         Title = $"{MacPaths.CompanyName} - Cheque System";
         CompanyTopText.Text = MacPaths.CompanyName;
+        Cheque.Core.ChequePrintText.CompanyName = MacPaths.CompanyName;      // for a "Company name" data field on the cheque
         WhereTopText.Text = ServerConnection.IsOn ? $"Data on the main PC ({ServerConnection.ServerName})" : "Data on this Mac";
         VersionText.Text = "Version " + Ui.Version;
 
-        // Pages only the Admin can use are not shown to the Accountant at all
-        ActivityNav.IsVisible = UsersNav.IsVisible = SettingsNav.IsVisible = ReportsNav.IsVisible = Session.IsAdmin;
+        // What this person's role allows (an older main PC without roles: what an accountant could always do)
+        if (!Session.IsAdmin)
+        {
+            try { Session.Access = Db.Roles().AccessFor(Session.UserName); }
+            catch { Session.Access = Cheque.Core.UserAccess.Standard; }
+        }
+
+        // Pages only the Admin can use are not shown to anyone else at all; reports and the activity log are
+        // shown when the person's role allows looking at them
+        UsersNav.IsVisible = SettingsNav.IsVisible = Session.IsAdmin;
+        ActivityNav.IsVisible = Perms.Can(Cheque.Core.Permissions.ActivityView);
+        ReportsNav.IsVisible = Perms.Can(Cheque.Core.Permissions.ReportsView);
         ShowMe();
         GoTo("home");
 
@@ -80,29 +91,50 @@ public partial class MainWindow : Window
     // The Cheques page with a status filter, or with a new cheque started
     public void ShowCheques(string? status, bool writeNew = false)
     {
+        if (writeNew && !Perms.Allowed(Cheque.Core.Permissions.ChequeWrite, this)) return;
         if (GoTo("cheques") is ChequesView view) view.Start(status, writeNew);
+    }
+
+    // Shows the cheques that match a text (e.g. one payee's drafts, from Payees › Delete)
+    public void ShowChequesFor(string text, string? status = null)
+    {
+        if (GoTo("cheques") is ChequesView view) view.SearchFor(text, status);
     }
 
     public void OpenFindWindow() => _ = OpenFind();
 
+    // Opens one cheque (from a notification): a draft for editing, any other on the print screen
+    public async void OpenCheque(long chequeId)
+    {
+        try
+        {
+            if (GoTo("cheques") is ChequesView cheques) await cheques.Show(chequeId);
+        }
+        catch (Exception ex) { await Dialogs.Warn(this, "Could not open the cheque: " + ex.Message); }
+    }
+
     // The name, role and photo at the bottom of the menu
     private async void ShowMe()
     {
-        var role = Session.IsAdmin ? "Admin" : "Accountant";
-        UserText.Text = Session.DisplayName;
-        RoleText.Text = role;
-        AvatarHost.Content = Avatar.Make(38, Session.DisplayName, Session.UserName, null);
+        var role = Perms.RoleName;
+        UserText.Text = MyNameText.Text = Session.DisplayName;
+        RoleText.Text = MyRoleText.Text = role;
+        AvatarHost.Content = Avatar.Make(36, Session.DisplayName, Session.UserName, null);
+        MenuAvatarHost.Content = Avatar.Make(72, Session.DisplayName, Session.UserName, null);
         try
         {
             var p = await Task.Run(() => Db.Profiles().Get(Session.UserName));
-            if (!string.IsNullOrWhiteSpace(p.JobTitle)) RoleText.Text = $"{role}  ·  {p.JobTitle}";
-            AvatarHost.Content = Avatar.Make(38, Session.DisplayName, Session.UserName, Avatar.ToBitmap(p.Photo));
+            if (!string.IsNullOrWhiteSpace(p.JobTitle)) RoleText.Text = MyRoleText.Text = $"{role}  ·  {p.JobTitle}";
+            var photo = Avatar.ToBitmap(p.Photo);
+            AvatarHost.Content = Avatar.Make(36, Session.DisplayName, Session.UserName, photo);
+            MenuAvatarHost.Content = Avatar.Make(72, Session.DisplayName, Session.UserName, photo);
         }
         catch { /* the initials stay */ }
     }
 
     private async void Profile_Click(object? sender, RoutedEventArgs e)
     {
+        MeButton.Flyout?.Hide();
         if (Accounts.Find(Session.UserName) is not { } me) return;
         var win = new ProfileWindow(me);
         await win.ShowDialog(this);
@@ -110,7 +142,10 @@ public partial class MainWindow : Window
     }
 
     private async void ChangePassword_Click(object? sender, RoutedEventArgs e)
-        => await new ChangePasswordWindow().ShowDialog(this);
+    {
+        MeButton.Flyout?.Hide();
+        await new ChangePasswordWindow().ShowDialog(this);
+    }
 
     public void CloseAfterRestore()
     {
@@ -125,11 +160,11 @@ public partial class MainWindow : Window
             "cheques" => new ChequesView(),
             "calendar" => new CalendarView(),
             "notifications" => new NotificationsView(),
-            "reports" when Session.IsAdmin => new ReportsView(),
+            "reports" when Perms.Can(Cheque.Core.Permissions.ReportsView) => new ReportsView(),
             "payees" => new PayeesView(),
             "banks" => new BankAccountsView(),
             "backup" => new BackupView(),
-            "activity" when Session.IsAdmin => new ActivityLogView(),
+            "activity" when Perms.Can(Cheque.Core.Permissions.ActivityView) => new ActivityLogView(),
             "users" when Session.IsAdmin => new UsersView(),
             "settings" when Session.IsAdmin => new SettingsView(),
             "printtest" => new PrintTestView(),
@@ -177,6 +212,7 @@ public partial class MainWindow : Window
 
     private async void SignOut_Click(object? sender, RoutedEventArgs e)
     {
+        MeButton.Flyout?.Hide();
         if (!await Dialogs.YesNo(this, "Sign out now?", "Sign out")) return;
         try { Db.Audit("LOGOUT"); } catch { /* signing out must always work */ }
         SignedOut = true;

@@ -33,6 +33,7 @@ public partial class BankAccountsView : UserControl
 
     private async Task OpenEdit(BankAccount? account)
     {
+        if (!Perms.Allowed(Cheque.Core.Permissions.BankEdit, Owner)) return;
         var win = new BankAccountEditWindow(account);
         await win.ShowDialog(Owner);
         if (win.Saved) Reload();
@@ -53,6 +54,7 @@ public partial class BankAccountsView : UserControl
 
     private async void Books_Click(object? sender, RoutedEventArgs e)
     {
+        if (!Perms.Allowed(Cheque.Core.Permissions.BankEdit, Owner)) return;
         if ((sender as Control)?.DataContext is not BankAccount a) return;
         await new ChequeBooksWindow(a).ShowDialog(Owner);
     }
@@ -60,12 +62,14 @@ public partial class BankAccountsView : UserControl
     // Where each field prints on this account's cheques
     private async void Layout_Click(object? sender, RoutedEventArgs e)
     {
+        if (!Perms.Allowed(Cheque.Core.Permissions.BankLayout, Owner)) return;
         if ((sender as Control)?.DataContext is not BankAccount a) return;
         await new LayoutWindow(a).ShowDialog(Owner);
     }
 
     private async void Toggle_Click(object? sender, RoutedEventArgs e)
     {
+        if (!Perms.Allowed(Cheque.Core.Permissions.BankEdit, Owner)) return;
         if ((sender as Control)?.DataContext is not BankAccount a) return;
         if (a.IsActive && !await Dialogs.YesNo(Owner,
                 $"Deactivate \"{a.BankName} {a.NumberMasked}\"?\n\nYou will not be able to add cheque books or " +

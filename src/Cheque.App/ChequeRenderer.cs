@@ -104,7 +104,8 @@ public static class ChequeRenderer
     private static TemplateField Scaled(TemplateField f, double scale) => scale >= 0.999 ? f : new TemplateField
     {
         Key = f.Key, Label = f.Label, Enabled = f.Enabled, X = f.X, Y = f.Y, Width = f.Width,
-        FontSize = f.FontSize * scale, Bold = f.Bold, Align = f.Align, Text = f.Text
+        FontSize = f.FontSize * scale, Bold = f.Bold, Align = f.Align, Text = f.Text,
+        Kind = f.Kind, Source = f.Source, Height = f.Height, ImageData = f.ImageData, Thickness = f.Thickness
     };
 
     private static double LineWidth(TemplateField f, string text, TemplateLayout layout)
@@ -199,6 +200,12 @@ public static class ChequeRenderer
     // Size in mm of the area a field covers, so the designer can draw a box around it
     public static (double Width, double Height) SizeMm(TemplateField f, ChequeRow cheque, TemplateLayout layout)
     {
+        if (FieldKinds.IsCustom(f))
+        {
+            var area = CustomFields.Area(f);
+            return (Math.Max(1, area.W), Math.Max(1, area.H));
+        }
+
         if (f.Key == FieldKeys.Crossing)
         {
             var rad = layout.CrossingAngleDeg * Math.PI / 180;
@@ -324,11 +331,85 @@ public static class ChequeRenderer
                         leadingStars: false, trailingStars: true);
     }
 
+    // ===== Items the person added: data fields, text boxes, pictures, lines and boxes =====
+
+    private static readonly Dictionary<string, ImageSource?> Pictures = new();
+
+    // A picture is read once and kept, so the designer can redraw it quickly
+    private static ImageSource? Picture(TemplateField f)
+    {
+        var data = f.ImageData;
+        if (string.IsNullOrEmpty(data)) return null;
+        lock (Pictures)
+        {
+            if (Pictures.TryGetValue(data, out var known)) return known;
+
+            ImageSource? picture = null;
+            var bytes = CustomFields.ImageBytes(f);
+            if (bytes != null && CustomFields.IsPicture(bytes))
+            {
+                try
+                {
+                    using var stream = new System.IO.MemoryStream(bytes);
+                    var image = new System.Windows.Media.Imaging.BitmapImage();
+                    image.BeginInit();
+                    image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    image.StreamSource = stream;
+                    image.EndInit();
+                    image.Freeze();
+                    picture = image;
+                }
+                catch (Exception) { picture = null; }
+            }
+
+            if (Pictures.Count > 30) Pictures.Clear();
+            Pictures[data] = picture;
+            return picture;
+        }
+    }
+
+    private static void DrawCustom(DrawingContext dc, TemplateField f, ChequeRow cheque, TemplateLayout layout,
+                                   PrintOptions options, double x, double y)
+    {
+        var (_, _, w, h) = CustomFields.Area(f);
+        switch (f.Kind)
+        {
+            case FieldKinds.Data:
+            case FieldKinds.Text:
+                var text = ChequePrintText.For(f, cheque, layout, options);
+                if (text.Length == 0) return;
+                var formatted = Format(f, text, layout);
+                formatted.MaxTextHeight = Math.Max(1, (h + 0.2) * MmToDip);     // lines below the item's height are cut
+                dc.DrawText(formatted, Dip(x, y));
+                return;
+
+            case FieldKinds.Image:
+                var picture = Picture(f);
+                if (picture == null) return;
+                var (px, py, pw, ph) = CustomFields.Fit(x, y, w, h, picture.Width, picture.Height);
+                dc.DrawImage(picture, new Rect(px * MmToDip, py * MmToDip, pw * MmToDip, ph * MmToDip));
+                return;
+
+            case FieldKinds.Line:
+                dc.DrawLine(new Pen(Brushes.Black, f.Thickness * 96.0 / 72.0), Dip(x, y), Dip(x + w, y + h));
+                return;
+
+            case FieldKinds.Box:
+                dc.DrawRectangle(null, new Pen(Brushes.Black, f.Thickness * 96.0 / 72.0),
+                                 new Rect(x * MmToDip, y * MmToDip, w * MmToDip, h * MmToDip));
+                return;
+        }
+    }
+
     private static void DrawText(DrawingContext dc, ChequeTemplate t, ChequeRow cheque, PrintOptions options)
     {
         var words2 = t.Layout.Fields.FirstOrDefault(g => g.Key == FieldKeys.Words2 && g.Enabled);
 
-        foreach (var f in t.Layout.Fields.Where(f => f.Enabled))
+        // The person's own items first, so a picture or a box never hides the cheque's text
+        foreach (var f in t.Layout.Fields.Where(f => f.Enabled && FieldKinds.IsCustom(f)))
+            DrawCustom(dc, f, cheque, t.Layout, options, f.X + t.OffsetXMm, f.Y + t.OffsetYMm);
+
+        foreach (var f in t.Layout.Fields.Where(f => f.Enabled && !FieldKinds.IsCustom(f)))
         {
             var x = f.X + t.OffsetXMm;
             var y = f.Y + t.OffsetYMm;
@@ -430,7 +511,8 @@ public static class ChequeRenderer
         PayeeName = "SAMPLE PAYEE \u2013 TEST ONLY",
         AmountCents = 123_456_789,
         ChequeDate = c.ChequeDate, Status = c.Status,
-        BankName = c.BankName, Last4 = c.Last4, BankAccountId = c.BankAccountId
+        BankName = c.BankName, Last4 = c.Last4, BankAccountId = c.BankAccountId,
+        InvoiceRef = "INV-0001", Memo = "Sample memo", CreatedBy = c.CreatedBy, ApprovedBy = c.ApprovedBy
     };
 
     // A ruler page for finding the alignment. It moves with the printer shift, like a real cheque does, so:

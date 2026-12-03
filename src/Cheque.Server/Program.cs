@@ -10,6 +10,9 @@ var paths = ServerPaths.Default();
 // Run by the installer: give the server its own Windows account and protect the shared folders, then stop
 if (args.Contains("--prepare-service")) return ServiceSetup.Prepare(paths);
 
+// Run every 5 minutes by the Windows task "Cheque System Updater": keeps the server running and up to date
+if (args.Contains("--auto-update")) return await AutoUpdate.Run(paths);
+
 ServerLog.Init(paths);
 
 // Data from older versions becomes company files (once)

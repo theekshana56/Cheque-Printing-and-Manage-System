@@ -124,7 +124,7 @@ public class PayeeService
         tx.Commit();
     }
 
-    // Payees are never deleted, only switched off, so old cheques keep their history
+    // A payee whose name is on a cheque is switched off, not deleted, so old cheques keep their history
     public void SetActive(long id, bool active)
     {
         using var conn = _open();
@@ -139,6 +139,62 @@ public class PayeeService
             new { a = active ? 1 : 0, now = DateTime.UtcNow.ToString("o"), id }, tx);
 
         new AuditWriter(conn).Write(_user, active ? "PAYEE_REACTIVATED" : "PAYEE_DEACTIVATED", name, tx);
+        tx.Commit();
+    }
+
+    // ===== Deleting a payee (like QuickBooks: a name used on a cheque cannot be deleted, only made inactive) =====
+
+    public const string AdminUser = "admin";
+
+    // What still uses this payee. Drafts never sent to the printer can be deleted, so they only block for now;
+    // a printed or void cheque is a permanent record and blocks for good.
+    public PayeeUsage Usage(long id)
+    {
+        using var conn = _open();
+        return Usage(conn, id, null);
+    }
+
+    private static PayeeUsage Usage(IDbConnection conn, long id, IDbTransaction? tx)
+    {
+        var u = conn.QuerySingle<PayeeUsage>(
+            @"SELECT
+                (SELECT COUNT(*) FROM cheque WHERE payee_id = @id AND status = 'DRAFT' AND print_sent_at IS NULL) AS drafts,
+                (SELECT COUNT(*) FROM cheque WHERE payee_id = @id AND (status <> 'DRAFT' OR print_sent_at IS NOT NULL)) AS records,
+                (SELECT COUNT(*) FROM planned_payment WHERE payee_id = @id) AS plans",
+            new { id }, tx);
+        return u;
+    }
+
+    // Deletes a payee for good. Only the Admin can do it, and only when no cheque carries the name.
+    // Their planned payments (Calendar) go with them; the activity log and the change history keep the name.
+    public void Delete(long id)
+    {
+        if (_user != AdminUser) throw new InvalidOperationException("Only the Admin can delete a payee.");
+
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+
+        var name = conn.QuerySingleOrDefault<string>(
+            "SELECT name FROM payee WHERE id = @id", new { id }, tx)
+            ?? throw new InvalidOperationException("This payee no longer exists.");
+
+        var u = Usage(conn, id, tx);
+        if (u.Records > 0)
+            throw new InvalidOperationException(
+                $"\u201c{name}\u201d cannot be deleted: {u.Records} printed or void cheque(s) carry this name, " +
+                "and those are permanent records. Deactivate the payee instead.");
+        if (u.Drafts > 0)
+            throw new InvalidOperationException(
+                $"\u201c{name}\u201d still has {u.Drafts} draft cheque(s). Delete those drafts first " +
+                "(or change them to another payee), then delete the payee.");
+
+        conn.Execute(
+            @"DELETE FROM planned_payment_done WHERE planned_payment_id IN (SELECT id FROM planned_payment WHERE payee_id = @id);
+              DELETE FROM planned_payment WHERE payee_id = @id;
+              DELETE FROM payee WHERE id = @id;", new { id }, tx);
+
+        new AuditWriter(conn).Write(_user, "PAYEE_DELETED",
+            u.Plans > 0 ? $"{name} (with {u.Plans} planned payment(s))" : name, tx);
         tx.Commit();
     }
 

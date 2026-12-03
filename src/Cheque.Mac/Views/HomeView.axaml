@@ -22,6 +22,17 @@
 
     <ScrollViewer>
         <StackPanel Spacing="12" Margin="0,0,10,10">
+            <!-- Cheques at the bank: a still bar, read at a glance after signing in. Each part opens its list. -->
+            <Border x:Name="TickerBar" Height="44" CornerRadius="10" Background="White" BorderBrush="{StaticResource LineBrush}"
+                    BorderThickness="1" IsVisible="False">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Background="#0F4C81" CornerRadius="9,0,0,9" Padding="14,0">
+                        <TextBlock Text="AT THE BANK" Foreground="White" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel x:Name="TickerStrip" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                </DockPanel>
+            </Border>
+
             <!-- Greeting -->
             <Border CornerRadius="12" Padding="22,16">
                 <Border.Background>

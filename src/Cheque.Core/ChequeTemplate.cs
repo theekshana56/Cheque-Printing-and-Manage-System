@@ -70,7 +70,14 @@ public class TemplateField
     public double FontSize { get; set; } = 11; // points
     public bool Bold { get; set; }
     public string Align { get; set; } = "Left";    // Left, Center or Right
-    public string? Text { get; set; }          // fixed wording (used by the crossing)
+    public string? Text { get; set; }          // fixed wording (the crossing, and a text box the person added)
+
+    // Items the person adds (see FieldKinds): empty for the built-in fields above
+    public string? Kind { get; set; }          // Data, Text, Image, Line or Box
+    public string? Source { get; set; }        // a data field: which piece of cheque data it shows (DataSources)
+    public double Height { get; set; }         // mm: pictures, boxes and lines; a text box is cut at it (0 = one line)
+    public string? ImageData { get; set; }     // a picture: PNG or JPG, base64
+    public double Thickness { get; set; } = 0.75;  // points: lines and boxes
 }
 
 public class TemplateLayout

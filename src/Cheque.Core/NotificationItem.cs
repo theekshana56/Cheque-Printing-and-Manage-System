@@ -23,6 +23,11 @@ public class NotificationItem
 
     // Used by the screens only
     public bool IsDone => ResolvedAt != null;
+
+    // Notices about one cheque (returned, stale, waiting for approval): their key ends with the cheque's id
+    public long? ChequeId => Key.Split('|') is { Length: 2 } p && (p[0] is "returned" or "stale" or "approve")
+                             && long.TryParse(p[1], out var id) ? id : null;
+    public bool IsAboutCheque => ChequeId != null;
     public bool IsNew => !IsRead && !IsDone;
     public string Icon => Kind switch
     {

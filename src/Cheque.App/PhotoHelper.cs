@@ -15,9 +15,19 @@ namespace Cheque.App;
 public static class PhotoHelper
 {
     private const long MaxFileBytes = 25L * 1024 * 1024;
+    private const int MaxShortSide = 2048;
 
-    // Reads a picture file and returns the small JPEG to save. Throws ArgumentException with a message for the person.
+    // Reads a picture file and returns the small JPEG of its middle square. Throws ArgumentException with a message for the person.
     public static byte[] Shrink(string path)
+    {
+        var source = Load(path);
+        var side = Math.Min(source.PixelWidth, source.PixelHeight);
+        return Crop(source, new Int32Rect((source.PixelWidth - side) / 2, (source.PixelHeight - side) / 2, side, side));
+    }
+
+    // Reads a picture file, the right way up. Up to 2048 pixels on its short side are kept, so zooming in to the face
+    // still has real detail. Throws ArgumentException with a message for the person.
+    public static BitmapSource Load(string path)
     {
         var info = new FileInfo(path);
         if (!info.Exists) throw new ArgumentException("The file was not found.");
@@ -26,11 +36,21 @@ public static class PhotoHelper
         BitmapSource source;
         try
         {
+            // The size first, without reading the whole picture
+            int width, height;
+            using (var fs = File.OpenRead(path))
+            {
+                var frame = BitmapFrame.Create(fs, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+                width = frame.PixelWidth;
+                height = frame.PixelHeight;
+            }
             var img = new BitmapImage();
             img.BeginInit();
             img.CacheOption = BitmapCacheOption.OnLoad;
             img.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-            img.DecodePixelWidth = 1024;          // a phone photo is not decoded at full size: fast and light on memory
+            // A big phone photo is decoded smaller (fast, light on memory), but never below 2048 on its short side
+            if (width <= height) { if (width > MaxShortSide) img.DecodePixelWidth = MaxShortSide; }
+            else if (height > MaxShortSide) img.DecodePixelHeight = MaxShortSide;
             img.UriSource = new Uri(path);
             img.EndInit();
             img.Freeze();
@@ -40,22 +60,22 @@ public static class PhotoHelper
         {
             throw new ArgumentException("That file is not a picture this program can read. Please choose a JPG, PNG or BMP picture.");
         }
+        if (Math.Min(source.PixelWidth, source.PixelHeight) < 16) throw new ArgumentException("That picture is too small.");
+        return source;
+    }
 
-        // The middle square, scaled to 256 x 256 on a white background (for pictures with see-through parts)
-        var side = Math.Min(source.PixelWidth, source.PixelHeight);
-        if (side < 16) throw new ArgumentException("That picture is too small.");
-        var square = new CroppedBitmap(source, new Int32Rect((source.PixelWidth - side) / 2, (source.PixelHeight - side) / 2, side, side));
+    // The chosen square of the picture (in its pixels) as the small JPEG to save
+    public static byte[] Crop(BitmapSource source, Int32Rect area)
+        => Crop(ToPyramid(source), area.X, area.Y, Math.Min(area.Width, area.Height));
 
-        var size = ProfileRules.PhotoSize;
-        var visual = new DrawingVisual();
-        RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
-        using (var dc = visual.RenderOpen())
-        {
-            dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, size, size));
-            dc.DrawImage(square, new Rect(0, 0, size, size));
-        }
-        var bitmap = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(visual);
+    // The chosen square of the photo (in its own pixels), drawn cleanly at 256 x 256 (sharp when made smaller,
+    // smooth and then sharpened when zoomed in past the photo's own pixels), on white, as the small JPEG to save
+    public static byte[] Crop(PhotoPyramid photo, double x, double y, double side)
+    {
+        side = Math.Max(1, Math.Min(side, Math.Min(photo.Width, photo.Height)));
+        x = Math.Clamp(x, 0, photo.Width - side);
+        y = Math.Clamp(y, 0, photo.Height - side);
+        var bitmap = ToBitmap(PhotoResampler.Render(photo, x, y, side, ProfileRules.PhotoSize, 0xFF));
 
         // Quality is lowered only if a picture somehow comes out too big
         foreach (var quality in new[] { 85, 70, 55 })
@@ -67,6 +87,24 @@ public static class PhotoHelper
             if (ms.Length <= ProfileRules.MaxPhotoBytes) return ms.ToArray();
         }
         throw new ArgumentException("That picture could not be made small enough. Please choose another.");
+    }
+
+    // The photo's pixels (on white), at every size the zoom needs
+    public static PhotoPyramid ToPyramid(BitmapSource source)
+    {
+        var bgra = new FormatConvertedBitmap(source, PixelFormats.Pbgra32, null, 0);
+        var w = bgra.PixelWidth;
+        var h = bgra.PixelHeight;
+        var data = new byte[w * h * 4];
+        bgra.CopyPixels(data, w * 4, 0);
+        return new PhotoPyramid(new PhotoPixels(w, h, data).OnWhite());
+    }
+
+    public static BitmapSource ToBitmap(PhotoPixels p, double dpi = 96)
+    {
+        var b = BitmapSource.Create(p.Width, p.Height, dpi, dpi, PixelFormats.Bgra32, null, p.Data, p.Width * 4);
+        b.Freeze();
+        return b;
     }
 
     // The saved JPEG as a picture for the screen, or null

@@ -24,7 +24,15 @@
                             <Border Classes="card" Padding="16,12" Margin="0,0,10,8">
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Spacing="2" Margin="12,0,0,0">
-                                        <Button Classes="link" Content="Open" Click="Action_Click" IsVisible="{Binding !IsDone}"/>
+                                        <Button Classes="link" Content="Open cheque" Click="Action_Click" IsVisible="{Binding IsAboutCheque}"/>
+                                        <Button Classes="link" Content="Open" Click="Action_Click">
+                                            <Button.IsVisible>
+                                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                    <Binding Path="!IsDone"/>
+                                                    <Binding Path="!IsAboutCheque"/>
+                                                </MultiBinding>
+                                            </Button.IsVisible>
+                                        </Button>
                                         <Button Classes="link" Content="Mark as read" Click="Read_Click" IsVisible="{Binding IsNew}"/>
                                     </StackPanel>
                                     <StackPanel>

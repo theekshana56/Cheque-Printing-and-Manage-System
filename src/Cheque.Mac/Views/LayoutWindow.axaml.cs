@@ -34,7 +34,11 @@ public partial class LayoutWindow : Window
     private Border? _dragBox;
     private Point _dragStart;
     private double _startX, _startY;
+    private bool _resizing;               // dragging the corner of an added item: changes its size
+    private double _startW, _startH;
     private Bitmap? _scan;
+
+    private static readonly FilePickerFileType LogoType = new("Pictures (PNG, JPG)") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg" } };
 
     public bool Saved { get; private set; }
 
@@ -63,6 +67,7 @@ public partial class LayoutWindow : Window
         DefaultCrossingCombo.ItemsSource = CrossingStyles.All.Select(CrossingStyles.Label).ToList();
         FeedCombo.ItemsSource = FeedModes.Rotations.Select(FeedModes.Label).ToList();
         GuideCombo.ItemsSource = FeedModes.Guides;
+        SourceCombo.ItemsSource = DataSources.All.Select(s => s.Label).ToList();
         _loading = false;
         FillBankCombo(null);
 
@@ -117,6 +122,20 @@ public partial class LayoutWindow : Window
                 BorderThickness = new Thickness(1)
             };
             ToolTip.SetTip(box, f.Label);
+            // An added item gets a small square in its bottom-right corner: drag it to change the size
+            if (FieldKinds.IsCustom(f))
+                box.Child = new Border
+                {
+                    Tag = "grip",
+                    Width = 9,
+                    Height = 9,
+                    Background = BoxBrush,
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom,
+                    Margin = new Thickness(0, 0, -2, -2),
+                    Cursor = new Cursor(StandardCursorType.BottomRightCorner),
+                    IsVisible = false
+                };
             box.PointerPressed += Box_PointerPressed;
             box.PointerMoved += Box_PointerMoved;
             box.PointerReleased += Box_PointerReleased;
@@ -146,8 +165,18 @@ public partial class LayoutWindow : Window
             var selected = f == _selected;
             box.BorderThickness = new Thickness(selected ? 2 : 1);
             box.Background = selected ? SelectedFill : Brushes.Transparent;
+            if (box.Child is Border grip) grip.IsVisible = selected;
         }
+
+        // What is wrong with the selected added item, straight away (Save checks it again)
+        CustomWarning.Text = _selected != null && FieldKinds.IsCustom(_selected)
+            ? CustomFields.Problem(_selected, _t) is { } problem ? "\u26A0  " + problem : ""
+            : "";
     }
+
+    // How far an item can go right or down and still be on the cheque
+    private double MaxX(TemplateField f) => _t.WidthMm - (FieldKinds.IsCustom(f) ? CustomFields.Area(f).W : Math.Min(f.Width, _t.WidthMm));
+    private double MaxY(TemplateField f) => FieldKinds.IsCustom(f) ? _t.HeightMm - CustomFields.Area(f).H : _t.HeightMm - 3;
 
     // ===== Dragging =====
 
@@ -160,6 +189,9 @@ public partial class LayoutWindow : Window
         _dragStart = e.GetPosition(PreviewCanvas);
         _startX = f.X;
         _startY = f.Y;
+        _resizing = e.Source is Border { Tag: "grip" };
+        _startW = f.Width;
+        _startH = FieldKinds.IsCustom(f) ? CustomFields.Area(f).H : 0;
         e.Pointer.Capture(box);
         box.Focus();
         e.Handled = true;
@@ -169,8 +201,20 @@ public partial class LayoutWindow : Window
     {
         if (_dragBox == null || _selected == null || sender != _dragBox) return;
         var p = e.GetPosition(PreviewCanvas);
-        _selected.X = Clamp(Snap(_startX + (p.X - _dragStart.X) / PxPerMm), 0, _t.WidthMm - Math.Min(_selected.Width, _t.WidthMm));
-        _selected.Y = Clamp(Snap(_startY + (p.Y - _dragStart.Y) / PxPerMm), 0, _t.HeightMm - 3);
+        if (_resizing)
+        {
+            var f = _selected;
+            var line = f.Kind == FieldKinds.Line;
+            var minW = line ? 0 : FieldKinds.HasText(f) ? 5 : 2;
+            var minH = line ? 0 : FieldKinds.HasText(f) ? CustomFields.LineHeightMm(f.FontSize) : 2;
+            f.Width = Clamp(Snap(_startW + (p.X - _dragStart.X) / PxPerMm), minW, _t.WidthMm - f.X);
+            f.Height = Clamp(Snap(_startH + (p.Y - _dragStart.Y) / PxPerMm), minH, _t.HeightMm - f.Y);
+        }
+        else
+        {
+            _selected.X = Clamp(Snap(_startX + (p.X - _dragStart.X) / PxPerMm), 0, MaxX(_selected));
+            _selected.Y = Clamp(Snap(_startY + (p.Y - _dragStart.Y) / PxPerMm), 0, MaxY(_selected));
+        }
         ShowSelectedNumbers();
         RefreshPreview();
     }
@@ -180,6 +224,7 @@ public partial class LayoutWindow : Window
         if (_dragBox == null) return;
         e.Pointer.Capture(null);
         _dragBox = null;
+        _resizing = false;
     }
 
     // Arrow keys nudge the selected field (not while typing in a box or choosing from a list)
@@ -187,7 +232,16 @@ public partial class LayoutWindow : Window
     {
         base.OnKeyDown(e);
         if (e.Handled || _selected == null) return;
-        if (e.Source is TextBox or ComboBox or ComboBoxItem or ListBox or ListBoxItem or Slider) return;
+        if (e.Source is TextBox or ComboBox or ComboBoxItem or Slider) return;
+
+        // The delete key (Backspace on a Mac keyboard) removes an added item
+        if (e.Key is Key.Delete or Key.Back && FieldKinds.IsCustom(_selected))
+        {
+            RemoveSelected();
+            e.Handled = true;
+            return;
+        }
+        if (e.Source is ListBox or ListBoxItem) return;
 
         var step = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 2.0 : 0.5;
         double dx = 0, dy = 0;
@@ -199,8 +253,8 @@ public partial class LayoutWindow : Window
             case Key.Down: dy = step; break;
             default: return;
         }
-        _selected.X = Clamp(Snap(_selected.X + dx), 0, _t.WidthMm - Math.Min(_selected.Width, _t.WidthMm));
-        _selected.Y = Clamp(Snap(_selected.Y + dy), 0, _t.HeightMm - 3);
+        _selected.X = Clamp(Snap(_selected.X + dx), 0, MaxX(_selected));
+        _selected.Y = Clamp(Snap(_selected.Y + dy), 0, MaxY(_selected));
         ShowSelectedNumbers();
         RefreshPreview();
         e.Handled = true;
@@ -225,9 +279,10 @@ public partial class LayoutWindow : Window
             EnabledCheck.IsChecked = field.Enabled;
             BoldCheck.IsChecked = field.Bold;
             AlignCombo.SelectedIndex = field.Align switch { "Center" => 1, "Right" => 2, _ => 0 };
-            FixedTextPanel.IsVisible = field.Key == FieldKeys.Crossing;
+            FixedTextPanel.IsVisible = field.Key == FieldKeys.Crossing && !FieldKinds.IsCustom(field);
             FixedTextBox.Text = field.Text ?? "";
         }
+        ShowCustom(field);
         _loading = false;
         ShowSelectedNumbers();
         RefreshPreview();
@@ -242,7 +297,145 @@ public partial class LayoutWindow : Window
         YBox.Text = Fmt(_selected.Y);
         WidthFieldBox.Text = Fmt(_selected.Width);
         FontBox.Text = Fmt(_selected.FontSize);
+        HeightFieldBox.Text = Fmt(_selected.Height);
+        ThicknessBox.Text = Fmt(_selected.Thickness);
         _loading = was;
+    }
+
+    // The settings that belong to each kind of added item (on the "Your items" tab)
+    private void ShowCustom(TemplateField? f)
+    {
+        var custom = f != null && FieldKinds.IsCustom(f);
+        var hasText = f == null || !custom || FieldKinds.HasText(f);
+        EnabledCheck.Content = custom ? "Print this item" : "Print this field";
+        FontPanel.IsVisible = hasText;
+        AlignPanel.IsVisible = hasText;
+        BoldCheck.IsVisible = hasText;
+        CustomPanel.IsVisible = custom;
+        NoCustomText.IsVisible = !custom;
+        if (!custom) return;
+
+        SourcePanel.IsVisible = f!.Kind == FieldKinds.Data;
+        CustomTextPanel.IsVisible = f.Kind == FieldKinds.Text;
+        PicturePanel.IsVisible = f.Kind == FieldKinds.Image;
+        ThicknessPanel.IsVisible = f.Kind is FieldKinds.Line or FieldKinds.Box;
+        CustomTitle.Text = FieldKinds.Label(f.Kind!);
+        HeightLabel.Text = f.Kind switch
+        {
+            FieldKinds.Data or FieldKinds.Text => "Height (mm, 0 = one line)",
+            FieldKinds.Line => "Drop (mm, 0 = level)",
+            _ => "Height (mm)"
+        };
+        CustomHint.Text = f.Kind switch
+        {
+            FieldKinds.Data => "Prints this detail of each cheque. The invoice reference and memo come from the cheque's \"pays for\" details.",
+            FieldKinds.Text => "Prints the same words on every cheque, for example your company name or \"Valid for 3 months\".",
+            FieldKinds.Line => "For example a line to sign on. Width is how long it is. With Width 0 and a Drop it stands upright.",
+            FieldKinds.Box => "A frame. It may go round the amount or the date, but not across them.",
+            _ => ""
+        } + " Drag the small square at the bottom-right corner on the cheque to change the size.";
+        SourceCombo.SelectedIndex = Array.FindIndex(DataSources.All, s => s.Key == f.Source);
+        CustomTextBox.Text = f.Kind == FieldKinds.Text ? f.Text ?? "" : "";
+    }
+
+    // The list shows the added items by what they print, so it is redrawn when their names change
+    private void RefreshList()
+    {
+        var was = _loading;
+        _loading = true;
+        FieldList.ItemsSource = null;
+        FieldList.ItemsSource = _t.Layout.Fields;
+        FieldList.SelectedItem = _selected;
+        _loading = was;
+    }
+
+    // ===== Adding and removing items =====
+
+    private async void AddItem_Click(object? sender, RoutedEventArgs e)
+    {
+        ErrorBanner.IsVisible = false;
+        if ((sender as Button)?.Tag is not string kind) return;
+        if (_t.Layout.Fields.Count(FieldKinds.IsCustom) >= CustomFields.MaxItems)
+        {
+            ShowError($"A layout can have at most {CustomFields.MaxItems} added items. Remove one first.");
+            return;
+        }
+
+        var f = CustomFields.Create(kind, _t);
+        if (kind == FieldKinds.Image && !await ChoosePicture(f)) return;
+
+        _t.Layout.Fields.Add(f);
+        _selected = f;
+        RefreshList();
+        BuildBoxes();
+        Select(f);
+        SettingsTabs.SelectedItem = ItemsTab;
+    }
+
+    private async void ChoosePicture_Click(object? sender, RoutedEventArgs e)
+    {
+        ErrorBanner.IsVisible = false;
+        if (_selected?.Kind != FieldKinds.Image || !await ChoosePicture(_selected)) return;
+        ShowSelectedNumbers();
+        RefreshPreview();
+    }
+
+    // Asks for a picture file and keeps it in the item, made smaller if needed, sized to keep its shape
+    private async Task<bool> ChoosePicture(TemplateField f)
+    {
+        var path = await Files.PickOpen(this, "Choose a picture (a logo or company stamp)", LogoType);
+        if (path == null) return false;
+        try
+        {
+            var (data, aspect) = PictureData(path);
+            f.ImageData = data;
+
+            double w = Math.Max(f.Width, 10), h = w * aspect;
+            if (h > 25) { h = 25; w = h / aspect; }
+            f.Width = Math.Max(2, Snap(w));
+            f.Height = Math.Max(2, Snap(h));
+            f.X = Clamp(f.X, 0, _t.WidthMm - f.Width);
+            f.Y = Clamp(f.Y, 0, _t.HeightMm - CustomFields.MicrClearBandMm - f.Height - 1);
+            return true;
+        }
+        catch (InvalidOperationException ex) { ShowError(ex.Message); }
+        catch (Exception) { ShowError("That file could not be opened as a picture. Use a PNG or JPG file."); }
+        return false;
+    }
+
+    // The picture as PNG, made smaller until it is small enough to keep inside the layout
+    private static (string Data, double Aspect) PictureData(string path)
+    {
+        using var source = new Bitmap(path);
+        var size = source.PixelSize;
+        var biggest = Math.Max(size.Width, size.Height);
+        foreach (var longest in new[] { 1000, 700, 500, 350 })
+        {
+            var s = biggest > longest ? (double)longest / biggest : 1.0;
+            var target = new PixelSize(Math.Max(1, (int)Math.Round(size.Width * s)), Math.Max(1, (int)Math.Round(size.Height * s)));
+            using var image = s < 1 ? source.CreateScaledBitmap(target, BitmapInterpolationMode.HighQuality) : null;
+            using var stream = new MemoryStream();
+            (image ?? source).Save(stream);
+            if (stream.Length <= CustomFields.MaxImageBytes)
+                return (Convert.ToBase64String(stream.ToArray()), (double)target.Height / target.Width);
+        }
+        throw new InvalidOperationException("That picture is too detailed to keep in the layout. Use a smaller or simpler picture (a logo with few colours works best).");
+    }
+
+    private void RemoveItem_Click(object? sender, RoutedEventArgs e) => RemoveSelected();
+
+    private async void RemoveSelected()
+    {
+        if (_selected == null || !FieldKinds.IsCustom(_selected)) return;
+        var f = _selected;
+        if (!await Dialogs.YesNo(this, $"Remove \"{f.Label}\" from the layout?\n\nNothing is saved until you click Save layout.",
+                                 "Cheque layout")) return;
+
+        _t.Layout.Fields.Remove(f);
+        _selected = null;
+        RefreshList();
+        BuildBoxes();
+        Select(_t.Layout.Fields.FirstOrDefault());
     }
 
     private void FieldText_Changed(object? sender, TextChangedEventArgs e) => FieldEdit();
@@ -256,10 +449,27 @@ public partial class LayoutWindow : Window
         _selected.Bold = BoldCheck.IsChecked == true;
         if (TryNum(XBox.Text, out var x)) _selected.X = x;
         if (TryNum(YBox.Text, out var y)) _selected.Y = y;
-        if (TryNum(WidthFieldBox.Text, out var w) && w > 0) _selected.Width = w;
+        if (TryNum(WidthFieldBox.Text, out var w) && (w > 0 || (w == 0 && _selected.Kind == FieldKinds.Line))) _selected.Width = w;
         if (TryNum(FontBox.Text, out var size) && size is > 0 and <= 72) _selected.FontSize = size;
         _selected.Align = AlignCombo.SelectedIndex switch { 1 => "Center", 2 => "Right", _ => "Left" };
-        if (_selected.Key == FieldKeys.Crossing) _selected.Text = FixedTextBox.Text;
+        if (_selected.Key == FieldKeys.Crossing && !FieldKinds.IsCustom(_selected)) _selected.Text = FixedTextBox.Text;
+
+        if (FieldKinds.IsCustom(_selected))
+        {
+            if (TryNum(HeightFieldBox.Text, out var h) && h >= 0) _selected.Height = h;
+            if (TryNum(ThicknessBox.Text, out var th) && th > 0) _selected.Thickness = th;
+            if (_selected.Kind == FieldKinds.Data && SourceCombo.SelectedIndex >= 0)
+                _selected.Source = DataSources.All[SourceCombo.SelectedIndex].Key;
+            if (_selected.Kind == FieldKinds.Text) _selected.Text = (CustomTextBox.Text ?? "").Replace("\r\n", "\n");
+
+            var label = CustomFields.AutoLabel(_selected);
+            if (label != _selected.Label)
+            {
+                _selected.Label = label;
+                RefreshList();
+                if (_boxes.TryGetValue(_selected, out var box)) ToolTip.SetTip(box, label);
+            }
+        }
         RefreshPreview();
     }
 
@@ -331,6 +541,9 @@ public partial class LayoutWindow : Window
         layout.FeedRotation = _t.Layout.FeedRotation;
         layout.FeedGuide = _t.Layout.FeedGuide;
         AddMissingFields(layout);
+        // The items the person added stay, unless the new layout brings its own
+        if (!layout.Fields.Any(FieldKinds.IsCustom))
+            layout.Fields.AddRange(_t.Layout.Fields.Where(FieldKinds.IsCustom));
         _t.WidthMm = width;
         _t.HeightMm = height;
         _t.Layout = layout;

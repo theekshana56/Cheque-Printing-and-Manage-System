@@ -313,13 +313,19 @@
         <Setter Property="HeadersVisibility" Value="Column"/>
         <Setter Property="GridLinesVisibility" Value="Horizontal"/>
         <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource LineSoftBrush}"/>
-        <Setter Property="RowHeight" Value="46"/>
+        <Setter Property="RowHeight" Value="40"/>
+        <!-- Table text a little smaller than the rest of the program, so everything in a row fits -->
+        <Setter Property="FontSize" Value="12"/>
         <Setter Property="Background" Value="White"/>
         <Setter Property="RowBackground" Value="White"/>
         <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="SelectionMode" Value="Single"/>
         <Setter Property="SelectionUnit" Value="FullRow"/>
+        <!-- Columns cannot be dragged to another place or to another width, and tables never scroll sideways -->
+        <Setter Property="CanUserReorderColumns" Value="False"/>
+        <Setter Property="CanUserResizeColumns" Value="False"/>
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
     </Style>
 
     <!-- Column headers: same left padding as the cell text (12 + the 2 the text column adds), sort arrow, resizable -->
@@ -340,9 +346,9 @@
         <Setter Property="Background" Value="#F2F4F7"/>
         <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="11"/>
         <Setter Property="Height" Value="40"/>
-        <Setter Property="Padding" Value="14,0"/>
+        <Setter Property="Padding" Value="10,0"/>
         <Setter Property="HorizontalContentAlignment" Value="Left"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="BorderThickness" Value="0,0,0,1"/>
@@ -368,8 +374,7 @@
                                       RenderTransformOrigin="0.5,0.5"/>
                             </Grid>
                         </Border>
-                        <Thumb x:Name="PART_LeftHeaderGripper" HorizontalAlignment="Left" Style="{StaticResource HeaderGripper}"/>
-                        <Thumb x:Name="PART_RightHeaderGripper" HorizontalAlignment="Right" Style="{StaticResource HeaderGripper}"/>
+                        <!-- No resize handles: column widths are set by the program -->
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="SortDirection" Value="Ascending">
@@ -392,7 +397,7 @@
     <!-- Money columns: amounts line up on the right, header too -->
     <Style x:Key="RightHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
         <Setter Property="HorizontalContentAlignment" Value="Right"/>
-        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="Padding" Value="8,0"/>
     </Style>
     <Style x:Key="RightCell" TargetType="TextBlock">
         <Setter Property="HorizontalAlignment" Value="Right"/>
@@ -406,7 +411,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="DataGridCell">
-                    <Border Background="{TemplateBinding Background}" Padding="12,0">
+                    <Border Background="{TemplateBinding Background}" Padding="8,0">
                         <ContentPresenter VerticalAlignment="Center"/>
                     </Border>
                 </ControlTemplate>

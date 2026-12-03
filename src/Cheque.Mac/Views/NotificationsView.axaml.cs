@@ -64,7 +64,8 @@ public partial class NotificationsView : UserControl
         if ((sender as Control)?.DataContext is not NotificationItem n) return;
         MarkRead(n);
         Main?.RefreshNotifications();
-        if (n.Kind == NotificationKinds.Payment) Main?.ShowPage("calendar");
+        if (n.ChequeId is long chequeId) Main?.OpenCheque(chequeId);          // returned, stale, needs approval
+        else if (n.Kind == NotificationKinds.Payment) Main?.ShowPage("calendar");
         else if (n.Key.StartsWith("backup|", StringComparison.Ordinal)) Main?.ShowPage("backup");
         else _ = LoadAsync();
     }

@@ -64,7 +64,7 @@ public class ActivityLogService
 
     private static readonly HashSet<string> RiskyActions = new()
     {
-        "LOGIN_FAILED", "USER_REMOVED", "USER_PASSWORD_RESET", "CHEQUE_VOIDED", "CHEQUE_REPRINTED", "CHEQUE_EDITED", "CHEQUE_BOOK_EDITED", "CHEQUE_BOOK_DELETED", "CHEQUE_DRAFT_DELETED",
+        "LOGIN_FAILED", "USER_REMOVED", "USER_PASSWORD_RESET", "CHEQUE_VOIDED", "CHEQUE_REPRINTED", "CHEQUE_EDITED", "CHEQUE_BOOK_EDITED", "CHEQUE_BOOK_DELETED", "CHEQUE_DRAFT_DELETED", "CHEQUE_NUMBER_CHANGED", "ROLE_CHANGED", "ROLE_DELETED", "USER_ROLE_CHANGED",
         "BACKUP_RESTORED", "PASSWORD_RESET", "RECOVERY_USED"
     };
 
@@ -95,6 +95,12 @@ public class ActivityLogService
                 return ("Deactivated payee " + Q(d), false);
             case "PAYEE_REACTIVATED":
                 return ("Reactivated payee " + Q(d), false);
+            case "AUTO_UPDATE_ON":
+                return ("Turned on automatic updates of the main PC", false);
+            case "AUTO_UPDATE_OFF":
+                return ("Turned off automatic updates of the main PC", true);
+            case "PAYEE_DELETED":
+                return ("Deleted payee " + Q(d), true);
             case "BANK_ACCOUNT_ADDED":
                 return ("Added bank account " + d, false);
             case "BANK_ACCOUNT_EDITED":
@@ -127,10 +133,48 @@ public class ActivityLogService
                 return ("Wrote cheque " + d, false);
             case "CHEQUE_EDITED":
                 return ("Edited draft cheque " + d, false);
+            case "CHEQUE_HANDWRITTEN":
+                return ("Recorded a cheque written by hand " + d, false);
+            case "AI_READING_ON":
+                return ("Turned on reading cheque photos with AI: " + d, true);
+            case "AI_READING_OFF":
+                return ("Turned off reading cheque photos with AI", false);
+            case "ROLE_ADDED":
+                return ("Made a new user role: " + d, false);
+            case "ROLE_CHANGED":
+                return ("Changed what a user role may do: " + d, true);
+            case "ROLE_DELETED":
+                return ("Deleted the user role " + Q(d), true);
+            case "USER_ROLE_CHANGED":
+                return ("Gave a user another role: " + d, true);
+            case "CHEQUE_NUMBER_CHANGED":
+                return ("Changed the number of a draft cheque: " + d, true);
+            case "CHEQUE_AUTO_CLEARED":
+                return ("Cheque cleared automatically (not confirmed by the bank yet) " + d, false);
+            case "CHEQUE_NOT_PAID_YET":
+                return ("Marked not paid yet (it had been cleared automatically) " + d, true);
+            case "CHEQUE_DETAILS_CHANGED":
+                return ("Changed the invoice number or memo of cheque " + d, false);
+            case "CHEQUE_FILE_ADDED":
+                return ("Attached a file to cheque " + d, false);
+            case "CHEQUE_FILE_REMOVED":
+                return ("Removed a file from draft cheque " + d, false);
             case "CHEQUE_DRAFT_DELETED":
                 return ("Deleted an unprinted draft cheque " + d, true);
             case "CHEQUE_DRAFT_VOIDED":
                 return ("Voided an unprinted cheque " + d, false);
+            case "CHEQUE_CLEARED":
+                return ("Marked cheque cleared " + d, false);
+            case "CHEQUE_RETURNED":
+                return ("Cheque RETURNED by the bank " + d, true);
+            case "CHEQUE_BANK_MARK_UNDONE":
+                return ("Undid cleared/returned on cheque " + d, true);
+            case "CHEQUE_APPROVED":
+                return ("Approved large cheque " + d, false);
+            case "CHEQUE_REPLACED":
+                return ("Replaced a returned cheque: " + d, false);
+            case "STATEMENT_IMPORTED":
+                return ("Imported a bank statement: " + d, false);
             case "CHEQUE_VOIDED":
                 return ("Voided a PRINTED cheque " + d, true);
             case "CHEQUE_LEAF_SPOILED":

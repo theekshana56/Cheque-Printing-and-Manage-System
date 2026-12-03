@@ -42,6 +42,21 @@
                     <TextBox x:Name="LargeBox" Width="200" HorizontalAlignment="Left"/>
                     <TextBlock Text="Cheques at or above this amount are flagged." Style="{StaticResource HintStyle}"/>
 
+                    <TextBlock Text="Approval limit (large cheques)" Style="{StaticResource LabelStyle}" Margin="0,18,0,0"/>
+                    <TextBox x:Name="ApprovalBox" Width="200" HorizontalAlignment="Left"/>
+                    <TextBlock Text="Cheques an accountant writes at or above this amount must be approved by the Admin before printing. Leave 0 to turn this off."
+                               Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>
+
+                    <!-- Cleared automatically: printed cheques taken as cleared some working days after their date -->
+                    <CheckBox x:Name="AutoClearCheck" Margin="0,20,0,0" Content="Clear printed cheques automatically"
+                              Checked="AutoClear_Changed" Unchecked="AutoClear_Changed"/>
+                    <StackPanel x:Name="AutoClearPanel" Orientation="Horizontal" Margin="24,8,0,0">
+                        <TextBox x:Name="AutoClearBox" Width="60"/>
+                        <TextBlock Text="working days after the cheque date" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="24,4,0,0"
+                               Text="Shown as &quot;Cleared (auto)&quot; until the bank statement or the Admin confirms it. If one was not paid, the Admin opens it (More › Not paid yet or Mark returned). Saturdays and Sundays are not counted, and only cheques that became due in the last 30 days are cleared."/>
+
                     <TextBlock Text="Voids per day before flagging" Style="{StaticResource LabelStyle}" Margin="0,18,0,0"/>
                     <TextBox x:Name="VoidsBox" Width="100" HorizontalAlignment="Left"/>
                     <TextBlock Text="If this many cheques are voided on one day, the day is flagged."
@@ -77,6 +92,22 @@
 
             <Border Style="{StaticResource Card}" Margin="0,20,0,0">
                 <StackPanel>
+                    <TextBlock Text="Reading photos of handwritten cheques" Style="{StaticResource LabelStyle}"/>
+                    <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap"
+                               Text="Without AI, the text recognition built into Windows reads the photo offline: good at the printed cheque number, weak at handwriting. With AI, the photo is sent to Claude (Anthropic) online, which also reads the handwritten payee, amount and date. The details are always checked before saving. AI needs internet and an API key from console.anthropic.com, with a small cost per photo."/>
+                    <CheckBox x:Name="AiCheck" Content="Read cheque photos with AI (online)" Margin="0,12,0,0"/>
+                    <TextBlock Text="API key" Style="{StaticResource LabelStyle}"/>
+                    <PasswordBox x:Name="AiKeyBox" Width="360" HorizontalAlignment="Left" AutomationProperties.Name="AI API key"/>
+                    <TextBlock x:Name="AiKeyHint" Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Content="Save" Style="{StaticResource SecondaryButton}" Click="AiSave_Click"/>
+                        <TextBlock x:Name="AiMessage" VerticalAlignment="Center" Margin="16,0,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,20,0,0">
+                <StackPanel>
                     <TextBlock Text="Other PCs in the office" Style="{StaticResource LabelStyle}"/>
                     <TextBlock x:Name="ServerText" Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>
                     <Button x:Name="ServerButton" Style="{StaticResource SecondaryButton}"
@@ -91,6 +122,11 @@
                                Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>
                     <Button Content="Check for updates" Style="{StaticResource SecondaryButton}"
                             HorizontalAlignment="Left" Margin="0,12,0,0" Click="Updates_Click"/>
+                    <!-- The Admin, on the main PC or a PC connected to it -->
+                    <CheckBox x:Name="AutoUpdateCheck" Margin="0,18,0,0" Visibility="Collapsed" Click="AutoUpdate_Click"
+                              Content="Update the main PC automatically" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="AutoUpdateHint" Visibility="Collapsed" Style="{StaticResource HintStyle}" TextWrapping="Wrap"
+                               Margin="24,4,0,0" Text="When this is on, the main PC installs new versions by itself: when a PC that already has the newer version signs in, or before 8:00 AM and after 7:00 PM. It keeps a copy of the company files first. When it is off, update the main PC by hand. Sharing stays on either way."/>
                 </StackPanel>
             </Border>
 

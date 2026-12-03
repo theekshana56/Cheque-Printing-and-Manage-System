@@ -86,16 +86,22 @@ public partial class ProfileWindow : Window
         };
         if (dlg.ShowDialog(this) != true) return;
 
+        System.Windows.Media.Imaging.BitmapSource picture;
         try
         {
             Mouse.OverrideCursor = Cursors.Wait;
-            _photo = PhotoHelper.Shrink(dlg.FileName);
-            ErrorBanner.Visibility = Visibility.Collapsed;
-            ShowPhoto();
+            picture = PhotoHelper.Load(dlg.FileName);
         }
-        catch (ArgumentException ex) { ShowError(ex.Message); }
-        catch (Exception ex) { ShowError("Could not read that picture: " + ex.Message); }
+        catch (ArgumentException ex) { ShowError(ex.Message); return; }
+        catch (Exception ex) { ShowError("Could not read that picture: " + ex.Message); return; }
         finally { Mouse.OverrideCursor = null; }
+
+        // The person places the photo in the circle (move, zoom, turn)
+        var crop = new PhotoCropWindow(picture) { Owner = this };
+        if (crop.ShowDialog() != true || crop.Result == null) return;
+        _photo = crop.Result;
+        ErrorBanner.Visibility = Visibility.Collapsed;
+        ShowPhoto();
     }
 
     private void RemovePhoto_Click(object sender, RoutedEventArgs e)

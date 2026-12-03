@@ -76,6 +76,19 @@ public partial class ChequePreviewWindow : Window
 
         switch (cheque.Status)
         {
+            case "PRINTED" when cheque.IsCleared:
+                // The bank has paid it: there is nothing left to print
+                ShowStamp("CLEARED", Color.FromRgb(0x17, 0x5C, 0xD3));
+                UseLastPrintChoices();
+                SetViewOnly(null, $"Cleared by the bank on {cheque.ClearDate}. It cannot be printed again.");
+                break;
+
+            case "PRINTED" when cheque.IsReturned:
+                ShowStamp("RETURNED", Color.FromRgb(0xB4, 0x23, 0x18));
+                UseLastPrintChoices();
+                SetViewOnly(null, $"Returned by the bank on {cheque.ClearDate}. It cannot be printed again: void it and write a new cheque.");
+                break;
+
             case "PRINTED":
                 ShowStamp("PRINTED", Color.FromRgb(0x02, 0x7A, 0x48));
                 UseLastPrintChoices();
@@ -88,6 +101,8 @@ public partial class ChequePreviewWindow : Window
                 SetViewOnly(null, "This cheque is void and cannot be printed.");
                 break;
         }
+
+        ApplyApprovalState();
 
         if (_template.Id == 0 && !_viewOnly)
         {
@@ -306,10 +321,48 @@ public partial class ChequePreviewWindow : Window
 
     // ===== Printing =====
 
+    // A large cheque not approved yet: nothing may be printed, not even a test page.
+    // The Admin can approve it here ("Approve and print"); anyone else waits for the Admin.
+    private void ApplyApprovalState()
+    {
+        if (_cheque.Status != "DRAFT" || !_cheque.NeedsApproval) return;
+        TestButton.IsEnabled = false;
+        if (Perms.Can(Permissions.ChequeApprove) && !MyOwnCheque)
+        {
+            PrintButtonText.Text = "Approve and print";
+            LeafHint.Text = "Above the approval limit. Approving it is recorded in the activity log.";
+        }
+        else
+        {
+            PrintButton.IsEnabled = false;
+            LeafHint.Text = "Above the approval limit: waiting for the Admin's approval. It cannot be printed or test-printed until then.";
+        }
+    }
+
+    // Someone who may approve still cannot approve a cheque they wrote themselves (the Admin can)
+    private bool MyOwnCheque => !Session.IsAdmin && string.Equals(_cheque.CreatedBy, Session.UserName, StringComparison.OrdinalIgnoreCase);
+
+    // Before anything goes to the printer: a cheque needing approval is stopped here, not after printing
+    private bool MayPrint()
+    {
+        try
+        {
+            AppDb.Cheques().CheckCanPrint(_cheque.Id);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex.Message);
+            return false;
+        }
+    }
+
     private void Test_Click(object sender, RoutedEventArgs e)
     {
         if (_reprint || _viewOnly) return;     // a printed cheque gets no unrecorded copies
+        if (!Perms.Check(Permissions.ChequePrint, this)) return;
         ErrorBanner.Visibility = Visibility.Collapsed;
+        if (!MayPrint()) return;
         try
         {
             var printer = PrintHelper.Print(ChequeRenderer.PrintPage(_template, _cheque, true, Options()),
@@ -345,9 +398,11 @@ public partial class ChequePreviewWindow : Window
 
         if (_viewOnly)
         {
-            if (_cheque.Status == "PRINTED") EnterReprint();       // "Reprint…": switch this screen to reprint
+            // "Reprint…": switch this screen to reprint (never once cleared or returned)
+            if (_cheque.CanReprint && Perms.Check(Permissions.ChequeReprint, this)) EnterReprint();
             return;
         }
+        if (!Perms.Check(_reprint ? Permissions.ChequeReprint : Permissions.ChequePrint, this)) return;
 
         var reason = ReasonBox.Text.Trim();
         if (_reprint && reason.Length == 0)
@@ -355,6 +410,29 @@ public partial class ChequePreviewWindow : Window
             ShowError("Please say why you are printing this cheque again.");
             ReasonBox.Focus();
             return;
+        }
+
+        if (!_reprint)
+        {
+            // A large cheque: the Admin approves it here first (recorded), anyone else is stopped
+            if (_cheque.NeedsApproval && Perms.Can(Permissions.ChequeApprove) && !MyOwnCheque)
+            {
+                if (MessageBox.Show(this,
+                        $"Cheque No. {_cheque.NumberText} ({Money.Currency} {_cheque.AmountText}) is above the approval limit.\n\n" +
+                        $"Written by {_cheque.CreatedBy}. Approve it and print?",
+                        "Approve and print", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                    return;
+                try
+                {
+                    AppDb.Cheques().Approve(_cheque.Id);
+                    _cheque.NeedsApproval = false;
+                    _cheque.ApprovedBy = Session.UserName;
+                    PrintButtonText.Text = "Print on cheque";
+                    TestButton.IsEnabled = true;
+                }
+                catch (Exception ex) { ShowError(ex.Message); return; }
+            }
+            if (!MayPrint()) return;                                  // checked again in the database, before the printer
         }
 
         try
@@ -443,6 +521,7 @@ public partial class ChequePreviewWindow : Window
     private void Edit_Click(object sender, RoutedEventArgs e)
     {
         if (_cheque.PrintSentAt != null) return;     // sent to the printer: it can only be printed again or voided
+        if (!Perms.Check(Permissions.ChequeWrite, this)) return;
         WantsEdit = true;
         DialogResult = true;
     }

@@ -25,6 +25,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        // Table columns: widths are set in each table (fixed for short values, shared for names), see Theme.xaml
         Directory.CreateDirectory(AppPaths.DataDir);
 
         // A mistake in one screen must not close the whole program and lose what the person was doing

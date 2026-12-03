@@ -1,11 +1,25 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Cheque.Mac.Views"
         x:Class="Cheque.Mac.Views.ChequeEditWindow"
-        Title="Write cheque" Width="560" SizeToContent="Height" CanResize="False"
+        Title="Write cheque" Width="940" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner">
     <StackPanel Margin="28,24">
+      <Grid ColumnDefinitions="*,32,*">
+      <!-- The cheque itself -->
+      <StackPanel>
         <TextBlock x:Name="HeadingText" Text="Write cheque" Classes="title"/>
-        <TextBlock x:Name="NumberText" Classes="hint" Margin="0,4,0,0"/>
+        <!-- The cheque number: the next leaf of the book. The Admin can click it and type another free number. -->
+        <StackPanel x:Name="NumberShowPanel" Orientation="Horizontal" Spacing="12" Margin="0,4,0,0">
+            <TextBlock x:Name="NumberText" Classes="hint" VerticalAlignment="Center" PointerReleased="NumberText_Click"/>
+            <Button x:Name="ChangeNumberButton" Classes="link" Padding="0" IsVisible="False" Click="ChangeNumber_Click">Change number</Button>
+        </StackPanel>
+        <StackPanel x:Name="NumberEditPanel" Orientation="Horizontal" Spacing="10" Margin="0,4,0,0" IsVisible="False">
+            <TextBlock Text="Cheque No." VerticalAlignment="Center" FontWeight="SemiBold"/>
+            <TextBox x:Name="NumberBox" Width="130" MaxLength="9" TextChanged="NumberBox_Changed"/>
+            <Button Classes="link" Padding="0" VerticalAlignment="Center" Click="UseNextNumber_Click">Use the next number</Button>
+        </StackPanel>
+        <TextBlock x:Name="NumberHint" Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0" IsVisible="False"/>
 
         <StackPanel x:Name="BookPanel">
             <TextBlock Text="Bank account and cheque book" Classes="label"/>
@@ -42,6 +56,15 @@
         <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="8" Padding="12,10" Margin="0,14,0,0">
             <TextBlock x:Name="WordsText" TextWrapping="Wrap" FontStyle="Italic"/>
         </Border>
+      </StackPanel>
+
+      <!-- What it pays for: invoice number, memo and the attached invoice (never printed) -->
+      <Border Grid.Column="1" Width="1" Background="{StaticResource LineBrush}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+      <StackPanel Grid.Column="2">
+        <TextBlock Text="What it pays for" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,0"/>
+        <local:ChequePapersPanel x:Name="Papers"/>
+      </StackPanel>
+      </Grid>
 
         <Border x:Name="ErrorBanner" Classes="error" Margin="0,14,0,0" IsVisible="False">
             <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>

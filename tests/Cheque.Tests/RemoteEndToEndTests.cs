@@ -262,13 +262,35 @@ public class RemoteEndToEndTests : IClassFixture<LiveServer>
     [Fact]
     public void Nobody_can_change_their_own_name_but_the_Admin_can_change_an_accountants()
     {
-        var (admin, _) = _s.SignIn("admin", LiveServer.AdminPassword);
-        Assert.Equal(403, Assert.Throws<ServerException>(() => admin.RenameUser("admin", "Someone Else")).Status);
-
+        // The accountant first: signing in as Admin again from this same PC ends the earlier Admin sign-in
         var (client, _, name) = _s.NewAccountant();
         Assert.Equal(403, Assert.Throws<ServerException>(() => client.RenameUser(name, "Another Name")).Status);
 
+        var (admin, _) = _s.SignIn("admin", LiveServer.AdminPassword);
+        Assert.Equal(403, Assert.Throws<ServerException>(() => admin.RenameUser("admin", "Someone Else")).Status);
         admin.RenameUser(name, "Named By Admin");
+    }
+
+    [Fact]
+    public void The_same_person_cannot_be_signed_in_on_two_computers_at_once()
+    {
+        // The Admin is signed in on the main PC itself
+        var onMainPc = new SignInPresence.Entry(SignInPresence.NewId(), "admin", "Admin", "MAIN-PC",
+                                                SignInPresence.OnThisPc, DateTime.UtcNow);
+        SignInPresence.Write(_s.Company, onMainPc);
+        try
+        {
+            var ex = Assert.Throws<ServerException>(() => _s.SignIn("admin", LiveServer.AdminPassword));
+            Assert.Equal(423, ex.Status);
+            Assert.Contains("MAIN-PC", ex.Message);
+        }
+        finally { SignInPresence.Remove(_s.Company, onMainPc.Id); }
+
+        // Signed out there: it works
+        var (admin, _) = _s.SignIn("admin", LiveServer.AdminPassword);
+        Assert.Contains(SignInPresence.Active(_s.Company, "admin"), e => e.Where == SignInPresence.OverNetwork);
+        admin.Logout();
+        Assert.DoesNotContain(SignInPresence.Active(_s.Company, "admin"), e => e.Where == SignInPresence.OverNetwork);
     }
 
     [Fact]

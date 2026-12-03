@@ -1,8 +1,44 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Cheque.Mac.Views.MainWindow"
-        Title="Cheque System" Width="1180" Height="720" CanResize="False"
+        Title="Cheque System" Width="1180" Height="720" MinWidth="1000" MinHeight="640" CanResize="True"
         WindowStartupLocation="CenterScreen">
+    <Window.Styles>
+        <!-- The account button at the top right: a white pill with the photo, name and role -->
+        <Style Selector="Button.me">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#B0B8C4"/>
+            <Setter Property="BorderThickness" Value="1.5"/>
+            <Setter Property="CornerRadius" Value="26"/>
+            <Setter Property="Padding" Value="4,4,14,4"/>
+        </Style>
+        <Style Selector="Button.me:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#F4F8FC"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+        </Style>
+        <Style Selector="Button.me:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#EAF2FB"/>
+        </Style>
+        <!-- The account menu -->
+        <Style Selector="FlyoutPresenter.account">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="10"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="MaxWidth" Value="360"/>
+        </Style>
+        <Style Selector="Button.menuitem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="14,9"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+        </Style>
+        <Style Selector="Button.menuitem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#F2F4F7"/>
+        </Style>
+    </Window.Styles>
     <Grid ColumnDefinitions="240,*">
 
         <!-- Menu -->
@@ -13,21 +49,6 @@
                     <TextBlock Text="Cheque System" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
 
-                <StackPanel DockPanel.Dock="Bottom" Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="6,0,0,2">
-                        <ContentControl x:Name="AvatarHost" Width="38" Height="38"/>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="UserText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="160"/>
-                            <TextBlock x:Name="RoleText" Classes="hint"/>
-                        </StackPanel>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="2,0,0,4">
-                        <Button Classes="link" Click="Profile_Click">My profile</Button>
-                        <Button Classes="link" Click="ChangePassword_Click">Password</Button>
-                    </StackPanel>
-                    <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                            Click="SignOut_Click">Sign out</Button>
-                </StackPanel>
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="2">
@@ -49,10 +70,48 @@
         </Border>
 
         <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
-            <DockPanel Margin="32,18,32,0">
+            <!-- Top bar: which company is open, Find, and the signed-in person (click for the account menu, like Windows) -->
+            <DockPanel Margin="32,14,24,0">
+                <Button x:Name="MeButton" DockPanel.Dock="Right" Classes="me" VerticalAlignment="Center" Margin="12,0,0,0"
+                        ToolTip.Tip="Your account">
+                    <StackPanel Orientation="Horizontal">
+                        <Border CornerRadius="21" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2" Padding="1"
+                                VerticalAlignment="Center">
+                            <ContentControl x:Name="AvatarHost" Width="36" Height="36"/>
+                        </Border>
+                        <StackPanel Margin="10,0,10,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="UserText" FontSize="14" FontWeight="SemiBold" MaxWidth="170" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="RoleText" FontSize="12" FontWeight="Normal" Foreground="{StaticResource TextSecondaryBrush}"
+                                       MaxWidth="170" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <TextBlock Text="▾" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource AccentBrush}"/>
+                    </StackPanel>
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="account">
+                            <StackPanel Width="300">
+                                <Border Background="#F4F6F9" CornerRadius="12" Padding="16,18">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <ContentControl x:Name="MenuAvatarHost" Width="72" Height="72" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="MyNameText" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,0"
+                                                   HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="MyRoleText" FontSize="12" Margin="0,2,0,0" HorizontalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextMutedBrush}"/>
+                                        <Button Classes="secondary" Margin="0,14,0,0" HorizontalAlignment="Center" Padding="16,7"
+                                                Click="Profile_Click" ToolTip.Tip="Name, photo and contact details">✎  Edit my profile</Button>
+                                    </StackPanel>
+                                </Border>
+                                <StackPanel Margin="0,8,0,0">
+                                    <Button Classes="menuitem" Click="ChangePassword_Click">🔑   Change my password</Button>
+                                    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Margin="8,6"/>
+                                    <Button Classes="menuitem" Click="SignOut_Click">⎋   Sign out</Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
                 <Button DockPanel.Dock="Right" Classes="secondary" VerticalAlignment="Center" Click="Find_Click"
                         ToolTip.Tip="Find cheques (⌘F)">Find cheques…</Button>
-                <StackPanel>
+                <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="CompanyTopText" FontSize="17" FontWeight="SemiBold"/>
                     <TextBlock x:Name="WhereTopText" Classes="hint"/>
                 </StackPanel>

@@ -20,6 +20,7 @@ public static class ServerSharing
 {
     public const string ServiceName = "ChequeSystemServer";
     public const string FirewallRule = "Cheque System Server";
+    public const string UpdaterTask = "Cheque System Updater";       // keeps the server running and up to date
 
     // The server runs under its own Windows account with only the rights it needs (not as SYSTEM)
     public const string ServiceAccount = @"NT SERVICE\" + ServiceName;
@@ -101,6 +102,7 @@ public static class ServerSharing
             netsh advfirewall firewall delete rule name="{FirewallRule}" >nul 2>&1
             netsh advfirewall firewall add rule name="{FirewallRule}" dir=in action=allow protocol=TCP localport={port} remoteip=localsubnet profile=any
             netsh advfirewall firewall set rule group="@FirewallAPI.dll,-28502" new enable=Yes >nul 2>&1
+            schtasks /Create /TN "{UpdaterTask}" /TR "\"{ExePath}\" --auto-update" /SC MINUTE /MO 5 /RU SYSTEM /RL HIGHEST /F >nul 2>&1
 
             """);
         foreach (var folder in SharedFolders()) script.Append(ShareCommands(folder));
@@ -118,6 +120,7 @@ public static class ServerSharing
             sc.exe stop {ServiceName} >nul 2>&1
             timeout /t 2 /nobreak >nul
             sc.exe delete {ServiceName} >nul 2>&1
+            schtasks /Delete /TN "{UpdaterTask}" /F >nul 2>&1
             netsh advfirewall firewall delete rule name="{FirewallRule}" >nul 2>&1
 
             """);

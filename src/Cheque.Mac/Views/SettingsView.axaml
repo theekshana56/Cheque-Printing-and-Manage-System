@@ -50,6 +50,30 @@
                 </StackPanel>
             </Border>
 
+            <Border Classes="card" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Approval of large cheques" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="A cheque of this amount or more, written by the Accountant, cannot be printed until the Admin approves it. The Admin's own cheques count as approved. Leave it empty or 0 to turn this off."/>
+                    <TextBlock Text="Needs approval from (LKR)" Classes="label"/>
+                    <TextBox x:Name="ApprovalBox" Width="220" HorizontalAlignment="Left" Watermark="0 = off"/>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Clear printed cheques automatically" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="A printed cheque is taken as cleared this many working days after its date, without anyone marking it. It shows as &quot;Cleared (auto)&quot; until the bank statement or the Admin confirms it; if one was not paid, the Admin opens it (More › Not paid yet or Mark returned). Saturdays and Sundays are not counted, and only cheques that became due in the last 30 days are cleared."/>
+                    <CheckBox x:Name="AutoClearCheck" Margin="0,12,0,0" Content="Clear printed cheques automatically"
+                              IsCheckedChanged="AutoClear_Changed"/>
+                    <StackPanel x:Name="AutoClearPanel" Orientation="Horizontal" Spacing="10" Margin="24,8,0,0">
+                        <TextBox x:Name="AutoClearBox" Width="70"/>
+                        <TextBlock Text="working days after the cheque date" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,16,0,0">
                 <Button Classes="primary" Click="Save_Click">Save settings</Button>
                 <TextBlock x:Name="MessageText" VerticalAlignment="Center" TextWrapping="Wrap"/>
@@ -73,6 +97,22 @@
                 </StackPanel>
             </Border>
 
+            <Border Classes="card" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Reading photos of handwritten cheques" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="With AI, the photo is sent to Claude (Anthropic) online, which reads the cheque number and the handwritten payee, amount and date. The details are always checked before saving. It needs internet and an API key from console.anthropic.com, with a small cost per photo. On Windows PCs, photos are also read offline without AI (cheque number mostly)."/>
+                    <CheckBox x:Name="AiCheck" Margin="0,10,0,0" Content="Read cheque photos with AI (online)"/>
+                    <TextBlock Text="API key" Classes="label"/>
+                    <TextBox x:Name="AiKeyBox" PasswordChar="•" Width="360" HorizontalAlignment="Left"/>
+                    <TextBlock x:Name="AiKeyHint" Classes="hint" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,10,0,0">
+                        <Button Classes="secondary" Click="AiSave_Click">Save</Button>
+                        <TextBlock x:Name="AiMessage" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <Border x:Name="ShareCard" Classes="card" Margin="0,16,0,0">
                 <StackPanel>
                     <TextBlock Text="Share with other computers" FontWeight="SemiBold" FontSize="16"/>
@@ -82,8 +122,23 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,14,0,0"
-                       Text="Program updates come in the next version of the Mac app."/>
+            <Border Classes="card" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="Program updates" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock x:Name="VersionText" Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,10,0,0">
+                        <Button x:Name="CheckButton" Classes="secondary" Click="CheckUpdate_Click">Check for updates</Button>
+                        <Button x:Name="InstallButton" Classes="primary" IsVisible="False" Click="InstallUpdate_Click">Download and install</Button>
+                    </StackPanel>
+                    <ProgressBar x:Name="UpdateProgress" Minimum="0" Maximum="1" Height="6" Margin="0,10,0,0" IsVisible="False"/>
+                    <TextBlock x:Name="UpdateText" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    <!-- The Admin, when this Mac works on a company kept on the main PC -->
+                    <CheckBox x:Name="AutoUpdateCheck" Margin="0,14,0,0" IsVisible="False" Click="AutoUpdate_Click"
+                              Content="Update the main PC automatically" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="AutoUpdateHint" Classes="hint" IsVisible="False" TextWrapping="Wrap" Margin="28,2,0,0"
+                               Text="When this is on, the main PC installs new versions by itself: when a PC that already has the newer version signs in, or before 8:00 AM and after 7:00 PM. It keeps a copy of the company files first. When it is off, update the main PC by hand. Sharing stays on either way."/>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

@@ -143,7 +143,11 @@ public class TemplateService
         if (!(t.Layout.CrossingGapMm >= 2 && t.Layout.CrossingGapMm <= 15))
             throw new InvalidOperationException("The gap between the crossing lines must be between 2 and 15 mm.");
 
-        foreach (var f in t.Layout.Fields.Where(f => f.Enabled))
+        // Items the person added: data fields, text boxes, pictures, lines and boxes
+        var custom = CustomFields.Problem(t);
+        if (custom != null) throw new InvalidOperationException(custom);
+
+        foreach (var f in t.Layout.Fields.Where(f => f.Enabled && !FieldKinds.IsCustom(f)))
         {
             // A boxed date is as wide as its eight boxes
             var width = f.Key == FieldKeys.Date && pitch > 0 ? pitch * 8 : f.Width;

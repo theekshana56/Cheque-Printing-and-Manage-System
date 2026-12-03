@@ -1,0 +1,58 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Cheque.Mac.Views.ChequePapersPanel"
+             DragDrop.AllowDrop="True">
+    <!-- What the cheque pays for: invoice number, memo and the attached invoice or bill (the same as on Windows).
+         Kept for the records, never printed on the cheque. Nothing is saved until the window's Save button. -->
+    <StackPanel>
+        <TextBlock Text="Invoice or bill number (optional)" Classes="label"/>
+        <TextBox x:Name="InvoiceBox" MaxLength="60"/>
+
+        <TextBlock Text="Memo (optional)" Classes="label"/>
+        <TextBox x:Name="MemoBox" MaxLength="300" Height="56" TextWrapping="Wrap" VerticalContentAlignment="Top"/>
+        <TextBlock Classes="hint" Margin="0,4,0,0" TextWrapping="Wrap" Text="For your records. It is printed on the cheque only if your cheque layout has a data field for it."/>
+
+        <DockPanel Margin="0,14,0,6">
+            <Button x:Name="AttachButton" DockPanel.Dock="Right" Classes="link" Click="Attach_Click"
+                    ToolTip.Tip="Attach the scanned invoice, quotation or bill (PDF or photo)">+ Attach file…</Button>
+            <TextBlock x:Name="FilesTitle" Text="Attached files" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </DockPanel>
+        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" Background="#F9FAFB" MinHeight="60">
+            <Grid>
+                <TextBlock x:Name="NoFilesText" Classes="hint" Margin="14,12" VerticalAlignment="Center"
+                           Text="No files yet. Click &quot;Attach file&quot;, or drag the invoice (PDF or photo) here."/>
+                <ScrollViewer MaxHeight="200">
+                    <ItemsControl x:Name="FileList" Margin="6,4">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                                        CornerRadius="6" Padding="10,6" Margin="0,3">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Classes="link" FontSize="12" Click="Open_Click">Open</Button>
+                                            <Button Classes="link" FontSize="12" Click="SaveCopy_Click">Save a copy</Button>
+                                            <Button Classes="link" FontSize="12" Click="Remove_Click" IsVisible="{Binding CanRemove}"
+                                                    Foreground="{StaticResource DangerBrush}">Remove</Button>
+                                        </StackPanel>
+                                        <Border DockPanel.Dock="Left" Background="{StaticResource AccentSoftBrush}" CornerRadius="4"
+                                                Padding="6,2" VerticalAlignment="Center" Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding File.KindText}" FontSize="10" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource AccentBrush}"/>
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding File.FileName}" FontSize="13" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding File.FileName}"/>
+                                            <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{StaticResource TextMutedBrush}"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+        <TextBlock x:Name="FilesHint" Classes="hint" Margin="0,6,0,0"/>
+    </StackPanel>
+</UserControl>

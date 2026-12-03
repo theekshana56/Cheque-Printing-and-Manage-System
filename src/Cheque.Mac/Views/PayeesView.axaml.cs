@@ -36,6 +36,7 @@ public partial class PayeesView : UserControl
 
     private async Task Open(Payee? payee)
     {
+        if (!Perms.Allowed(Cheque.Core.Permissions.PayeeEdit, Owner)) return;
         var win = new PayeeEditWindow(payee);
         await win.ShowDialog(Owner);
         if (win.Saved) Reload();
@@ -56,6 +57,7 @@ public partial class PayeesView : UserControl
 
     private async void Toggle_Click(object? sender, RoutedEventArgs e)
     {
+        if (!Perms.Allowed(Cheque.Core.Permissions.PayeeEdit, Owner)) return;
         if ((sender as Control)?.DataContext is not Payee p) return;
         if (p.IsActive && !await Dialogs.YesNo(Owner,
                 $"Deactivate \"{p.Name}\"?\n\nThey will no longer appear when you write new cheques. " +
@@ -68,8 +70,69 @@ public partial class PayeesView : UserControl
         catch (Exception ex) { await Dialogs.Warn(Owner, ex.Message); }
     }
 
+    // Only the Admin sees "Delete"
+    private void AdminOnly_Attached(object? sender, Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is Control c) c.IsVisible = Session.IsAdmin;
+    }
+
+    // Like QuickBooks: a payee can be deleted only when no cheque carries the name.
+    // Drafts can be deleted first; printed and void cheques are permanent, so then the payee can only be deactivated.
+    private async void Delete_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not Payee p) return;
+        const string title = "Delete payee";
+
+        try
+        {
+            var u = Db.Payees().Usage(p.Id);
+
+            if (u.Records > 0)
+            {
+                var text = $"\u201c{p.Name}\u201d cannot be deleted.\n\n" +
+                           $"{u.Records} printed or void cheque(s) carry this name. Those are permanent records, " +
+                           "so the payee must stay in the system.";
+                if (!p.IsActive)
+                {
+                    await Dialogs.Info(Owner, text + "\n\nThis payee is already inactive, so they do not appear when you write new cheques.", title);
+                    return;
+                }
+                if (await Dialogs.Show(Owner, text + "\n\nDeactivate them instead, so they no longer appear when you write new cheques?",
+                                       title, "Deactivate", "Cancel", false))
+                {
+                    Db.Payees().SetActive(p.Id, false);
+                    Reload();
+                }
+                return;
+            }
+
+            if (u.Drafts > 0)
+            {
+                if (await Dialogs.Show(Owner,
+                        $"\u201c{p.Name}\u201d still has {u.Drafts} draft cheque(s).\n\n" +
+                        "Delete those drafts first (Cheques \u203a More \u203a Delete draft), or change them to another payee. " +
+                        "Then come back and delete the payee.",
+                        title, "Show their drafts", "Close", false)
+                    && Owner is MainWindow main)
+                    main.ShowChequesFor(p.Name, "DRAFT");
+                return;
+            }
+
+            var plans = u.Plans > 0 ? $"\n\nTheir {u.Plans} planned payment(s) in the Calendar will be deleted too." : "";
+            if (!await Dialogs.Show(Owner,
+                    $"Delete \u201c{p.Name}\u201d for good?{plans}\n\nNo cheque carries this name. " +
+                    "The activity log keeps a record that the payee was deleted. This cannot be undone.",
+                    title, "Delete", "Cancel", true)) return;
+
+            Db.Payees().Delete(p.Id);
+            Reload();
+        }
+        catch (Exception ex) { await Dialogs.Warn(Owner, ex.Message, title); }
+    }
+
     private async void Import_Click(object? sender, RoutedEventArgs e)
     {
+        if (!Perms.Allowed(Cheque.Core.Permissions.PayeeEdit, Owner)) return;
         var path = await Files.PickOpen(Owner, "Choose the payee list", Files.Excel, Files.Csv);
         if (path == null) return;
         try

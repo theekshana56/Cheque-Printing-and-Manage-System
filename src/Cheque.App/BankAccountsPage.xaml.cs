@@ -35,6 +35,7 @@ public partial class BankAccountsPage : UserControl
 
     private void Layout_Click(object sender, RoutedEventArgs e)
     {
+        if (!Perms.Check(Permissions.BankLayout, this)) return;
         if (((FrameworkElement)sender).DataContext is not BankAccount a) return;
         var win = new TemplateDesignerWindow(a) { Owner = Window.GetWindow(this) };
         win.ShowDialog();
@@ -42,6 +43,7 @@ public partial class BankAccountsPage : UserControl
 
     private void OpenEdit(BankAccount? account)
     {
+        if (!Perms.Check(Permissions.BankEdit, this)) return;
         var win = new BankAccountEditWindow(account, AppDb.BankAccounts()) { Owner = Window.GetWindow(this) };
         if (win.ShowDialog() == true) Reload();
     }
@@ -62,6 +64,7 @@ public partial class BankAccountsPage : UserControl
 
     private void Books_Click(object sender, RoutedEventArgs e)
     {
+        if (!Perms.Check(Permissions.BankEdit, this)) return;
         if (((FrameworkElement)sender).DataContext is not BankAccount a) return;
         var win = new ChequeBooksWindow(a, AppDb.BankAccounts()) { Owner = Window.GetWindow(this) };
         win.ShowDialog();
@@ -69,6 +72,7 @@ public partial class BankAccountsPage : UserControl
 
     private void Toggle_Click(object sender, RoutedEventArgs e)
     {
+        if (!Perms.Check(Permissions.BankEdit, this)) return;
         if (((FrameworkElement)sender).DataContext is not BankAccount a) return;
 
         if (a.IsActive)

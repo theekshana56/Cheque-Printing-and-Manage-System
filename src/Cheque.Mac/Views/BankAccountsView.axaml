@@ -21,7 +21,7 @@
                         <DataGridTextColumn Header="Account name" Binding="{Binding AccountName}" Width="1.5*"/>
                         <DataGridTextColumn Header="Number" Binding="{Binding NumberMasked}" Width="100"/>
                         <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="80"/>
-                        <DataGridTemplateColumn Header="" Width="300">
+                        <DataGridTemplateColumn Header="" Width="270">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">

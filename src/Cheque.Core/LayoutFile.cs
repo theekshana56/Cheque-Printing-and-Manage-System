@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Text.Json;
 
 namespace Cheque.Core;
@@ -20,7 +21,9 @@ public static class LayoutFile
     }
 
     public static string Export(ChequeTemplate t) => JsonSerializer.Serialize(
-        new FileShape { Format = Marker, Version = 1, WidthMm = t.WidthMm, HeightMm = t.HeightMm, Layout = t.Layout },
+        // Version 2 has items the person added (data fields, text boxes, pictures, lines, boxes): an older
+        // Cheque System would drop them, so it refuses the file instead
+        new FileShape { Format = Marker, Version = t.Layout.Fields.Any(FieldKinds.IsCustom) ? 2 : 1, WidthMm = t.WidthMm, HeightMm = t.HeightMm, Layout = t.Layout },
         new JsonSerializerOptions { WriteIndented = true });
 
     public static (double WidthMm, double HeightMm, TemplateLayout Layout) Import(string json)
@@ -31,8 +34,8 @@ public static class LayoutFile
 
         if (file == null || file.Format != Marker || file.Layout?.Fields == null || file.Layout.Fields.Count == 0)
             throw new InvalidOperationException("This is not a cheque layout file made by Cheque System.");
-        if (file.Version != 1)
-            throw new InvalidOperationException("This layout file comes from a different version of Cheque System.");
+        if (file.Version is not (1 or 2))
+            throw new InvalidOperationException("This layout file comes from a newer version of Cheque System. Update Cheque System on this PC first.");
 
         return (file.WidthMm, file.HeightMm, file.Layout);
     }

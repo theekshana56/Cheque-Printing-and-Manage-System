@@ -1,0 +1,119 @@
+﻿<Window x:Class="Cheque.App.StatementImportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Cheque.App"
+        Title="Import bank statement" Width="1000" Height="700" MinWidth="820" MinHeight="520"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource AppWindow}">
+    <Border Style="{StaticResource Card}" Margin="20">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="Import bank statement" Style="{StaticResource TitleStyle}"/>
+                <TextBlock Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"
+                           Text="Download the account statement from online banking as Excel (.xlsx) or CSV, choose it here, and check what will be marked. Nothing changes until you click Apply."/>
+
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="280"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Bank account" Style="{StaticResource LabelStyle}"/>
+                        <ComboBox x:Name="AccountCombo" Height="38" VerticalContentAlignment="Center" SelectionChanged="Account_Changed"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Statement file" Style="{StaticResource LabelStyle}"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Choose file…" Style="{StaticResource SecondaryButton}" Click="Choose_Click" Margin="10,0,0,0"/>
+                            <TextBox x:Name="FileBox" IsReadOnly="True" Height="38" VerticalContentAlignment="Center"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Which column is which: guessed from the headings, can be changed -->
+                <UniformGrid x:Name="MappingPanel" Columns="5" Margin="0,12,0,0" IsEnabled="False">
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Date column" Style="{StaticResource LabelStyle}"/>
+                        <ComboBox x:Name="DateCombo" Height="34" SelectionChanged="Mapping_Changed"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Cheque number column" Style="{StaticResource LabelStyle}"/>
+                        <ComboBox x:Name="ChequeCombo" Height="34" SelectionChanged="Mapping_Changed"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Description column" Style="{StaticResource LabelStyle}"/>
+                        <ComboBox x:Name="DescCombo" Height="34" SelectionChanged="Mapping_Changed"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="Debit / withdrawal column" Style="{StaticResource LabelStyle}"/>
+                        <ComboBox x:Name="DebitCombo" Height="34" SelectionChanged="Mapping_Changed"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Credit / deposit column" Style="{StaticResource LabelStyle}"/>
+                        <ComboBox x:Name="CreditCombo" Height="34" SelectionChanged="Mapping_Changed"/>
+                    </StackPanel>
+                </UniformGrid>
+
+                <TextBlock x:Name="SummaryText" Style="{StaticResource HintStyle}" Margin="0,12,0,6" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Bottom">
+                <Border x:Name="ErrorBanner" Style="{StaticResource ErrorBanner}" Margin="0,10,0,0">
+                    <TextBlock x:Name="ErrorMessage" Style="{StaticResource ErrorStyle}" TextWrapping="Wrap"/>
+                </Border>
+                <DockPanel Margin="0,14,0,0" LastChildFill="False">
+                    <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="Apply" Style="{StaticResource PrimaryButton}"
+                            IsEnabled="False" Click="Apply_Click"/>
+                    <Button DockPanel.Dock="Right" Content="Cancel" Style="{StaticResource SecondaryButton}" IsCancel="True" Margin="0,0,10,0"/>
+                </DockPanel>
+            </StackPanel>
+
+            <DataGrid x:Name="LinesGrid" FontSize="12" RowHeight="34" local:DataGridAutoFit.Off="True">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="USE" Width="56" CanUserSort="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding Include, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEnabled="{Binding CanApply}" Click="Include_Click" HorizontalAlignment="Left"
+                                          AutomationProperties.Name="Use this line"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="DATE" Binding="{Binding DateText}" Width="96"/>
+                    <DataGridTextColumn Header="CHEQUE" Binding="{Binding NumberText}" Width="80"/>
+                    <DataGridTextColumn Header="AMOUNT" Binding="{Binding AmountText}" Width="110"
+                                        ElementStyle="{StaticResource RightCell}" HeaderStyle="{StaticResource RightHeader}"/>
+                    <DataGridTextColumn Header="DESCRIPTION" Binding="{Binding Line.Description}" Width="*">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                <Setter Property="ToolTip" Value="{Binding Line.Description}"/>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                    <DataGridTextColumn Header="WHAT WILL HAPPEN" Binding="{Binding Result}" Width="1.3*">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                <Setter Property="ToolTip" Value="{Binding Result}"/>
+                                <Setter Property="Foreground" Value="#667085"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Action}" Value="CLEAR">
+                                        <Setter Property="Foreground" Value="#175CD3"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Action}" Value="RETURN">
+                                        <Setter Property="Foreground" Value="#B42318"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
+    </Border>
+</Window>

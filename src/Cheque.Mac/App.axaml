@@ -23,15 +23,30 @@
         <FluentTheme />
         <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
 
-        <!-- Tables -->
+        <!-- Tables: compact text that fits the window (the same sizes as Windows). Columns stay where they are:
+             they cannot be dragged to another place or made wider, so every heading shows in full. -->
         <Style Selector="DataGrid">
             <Setter Property="Background" Value="White"/>
             <Setter Property="GridLinesVisibility" Value="Horizontal"/>
             <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource LineBrush}"/>
             <Setter Property="IsReadOnly" Value="True"/>
             <Setter Property="SelectionMode" Value="Single"/>
-            <Setter Property="CanUserResizeColumns" Value="True"/>
+            <Setter Property="CanUserResizeColumns" Value="False"/>
+            <Setter Property="CanUserReorderColumns" Value="False"/>
             <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="RowHeight" Value="36"/>
+        </Style>
+        <Style Selector="DataGridColumnHeader">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+            <Setter Property="Padding" Value="10,0,4,0"/>
+            <Setter Property="MinHeight" Value="34"/>
+        </Style>
+        <Style Selector="DataGrid Button.link">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="3,1"/>
         </Style>
 
         <!-- The status filters above a list (All, Draft, Printed, Void) -->

@@ -89,7 +89,9 @@ public class FindService
                      c.amount_cents AS AmountCents, c.payee_id AS PayeeId, p.name AS PayeeName,
                      a.id AS BankAccountId, a.bank_name AS BankName, a.account_name AS AccountName,
                      a.account_no_last4 AS Last4, c.void_reason AS VoidReason, c.void_note AS VoidNote,
-                     c.voided_at AS VoidedAt, c.created_by AS CreatedBy
+                     c.voided_at AS VoidedAt, c.created_by AS CreatedBy,
+                     c.invoice_ref AS InvoiceRef, c.memo AS Memo,
+                     c.clear_status AS ClearStatus, c.clear_auto AS ClearAuto
               FROM cheque c
               JOIN cheque_book b ON b.id = c.cheque_book_id
               JOIN bank_account a ON a.id = b.bank_account_id
@@ -109,6 +111,13 @@ public class FindService
             var sub = new List<string> { "No. " + number };
             if (date != null) sub.Add(date.Value.ToString("d MMM yyyy", En));
             sub.Add(bank);
+            if (!string.IsNullOrWhiteSpace(r.InvoiceRef)) sub.Add("Inv. " + r.InvoiceRef);
+            // What the bank did, so typing "returned" or "cleared" finds them
+            var atBank = r.ClearStatus == "CLEARED" ? (r.ClearAuto ? "cleared (auto)" : "cleared")
+                       : r.ClearStatus == "RETURNED" ? "returned"
+                       : r.Status == "PRINTED" ? "waiting to clear"
+                       : null;
+            if (atBank != null) sub.Add(atBank);
             if (reason != null) sub.Add(reason + (string.IsNullOrWhiteSpace(r.VoidNote) ? "" : ": " + r.VoidNote));
 
             yield return new FindEntry
@@ -125,7 +134,9 @@ public class FindService
                 BankAccountId = r.BankAccountId,
                 TitleWords = Finder.Words(title),
                 Words = Finder.Words(title, number, r.BankName, r.AccountName, r.Last4,
-                                     date?.ToString("yyyy-MM-dd", En), reason, r.VoidNote, r.CreatedBy)
+                                     date?.ToString("yyyy-MM-dd", En), reason, r.VoidNote, r.CreatedBy, r.InvoiceRef, r.Memo,
+                                     atBank, atBank == null ? null : atBank.StartsWith("cleared") ? "paid" + (r.ClearAuto ? " auto" : "")
+                                                         : atBank == "returned" ? "bounced dishonoured" : "uncleared pending")
             };
         }
     }
@@ -229,6 +240,10 @@ public class FindService
         public string? VoidNote { get; set; }
         public string? VoidedAt { get; set; }
         public string? CreatedBy { get; set; }
+        public string? InvoiceRef { get; set; }
+        public string? Memo { get; set; }
+        public string? ClearStatus { get; set; }
+        public bool ClearAuto { get; set; }
     }
 
     private class PayeeRowLite

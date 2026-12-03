@@ -37,12 +37,14 @@ public partial class PayeesPage : UserControl
 
     private void Open(Payee? payee)
     {
+        if (!Perms.Check(Permissions.PayeeEdit, this)) return;
         var win = new PayeeEditWindow(payee, AppDb.Payees()) { Owner = Window.GetWindow(this) };
         if (win.ShowDialog() == true) Reload();
     }
 
     private void Import_Click(object sender, RoutedEventArgs e)
     {
+        if (!Perms.Check(Permissions.PayeeEdit, this)) return;
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Choose the payee list",
@@ -106,6 +108,7 @@ public partial class PayeesPage : UserControl
 
     private void Toggle_Click(object sender, RoutedEventArgs e)
     {
+        if (!Perms.Check(Permissions.PayeeEdit, this)) return;
         if (((FrameworkElement)sender).DataContext is not Payee p) return;
 
         if (p.IsActive)
@@ -125,6 +128,68 @@ public partial class PayeesPage : UserControl
         catch (Exception ex)
         {
             MessageBox.Show(ex.Message, "Cheque System", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    // Only the Admin sees "Delete"
+    private void AdminOnly_Loaded(object sender, RoutedEventArgs e)
+        => ((FrameworkElement)sender).Visibility = Session.Role == "admin" ? Visibility.Visible : Visibility.Collapsed;
+
+    // Like QuickBooks: a payee can be deleted only when no cheque carries the name.
+    // Drafts can be deleted first; printed and void cheques are permanent, so then the payee can only be deactivated.
+    private void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not Payee p) return;
+        const string title = "Delete payee";
+
+        try
+        {
+            var u = AppDb.Payees().Usage(p.Id);
+
+            if (u.Records > 0)
+            {
+                var text = $"\u201c{p.Name}\u201d cannot be deleted.\n\n" +
+                           $"{u.Records} printed or void cheque(s) carry this name. Those are permanent records, " +
+                           "so the payee must stay in the system.";
+                if (!p.IsActive)
+                {
+                    MessageBox.Show(text + "\n\nThis payee is already inactive, so they do not appear when you write new cheques.",
+                                    title, MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                if (MessageBox.Show(text + "\n\nDeactivate them instead, so they no longer appear when you write new cheques?",
+                                    title, MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+                {
+                    AppDb.Payees().SetActive(p.Id, false);
+                    Reload();
+                }
+                return;
+            }
+
+            if (u.Drafts > 0)
+            {
+                if (MessageBox.Show(
+                        $"\u201c{p.Name}\u201d still has {u.Drafts} draft cheque(s).\n\n" +
+                        "Delete those drafts first (Cheques \u203a More \u203a Delete draft), or change them to another payee. " +
+                        "Then come back and delete the payee.\n\nShow their drafts now?",
+                        title, MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes
+                    && Window.GetWindow(this) is MainWindow main)
+                    main.GoTo("cheques", "DRAFT", request: new FindRequest("search", 0, Text: p.Name));
+                return;
+            }
+
+            var plans = u.Plans > 0 ? $"\n\nTheir {u.Plans} planned payment(s) in the Calendar will be deleted too." : "";
+            if (MessageBox.Show(
+                    $"Delete \u201c{p.Name}\u201d for good?{plans}\n\nNo cheque carries this name. " +
+                    "The activity log keeps a record that the payee was deleted. This cannot be undone.",
+                    title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+
+            AppDb.Payees().Delete(p.Id);
+            Reload();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }

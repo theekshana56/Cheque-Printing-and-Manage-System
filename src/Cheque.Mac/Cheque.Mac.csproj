@@ -40,4 +40,11 @@
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The vendor's public update key (the same one the Windows version uses). Updates are refused without it. -->
+    <Content Include="..\Cheque.App\update-public.txt" Link="update-public.txt" Condition="Exists('..\Cheque.App\update-public.txt')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>
