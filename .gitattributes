@@ -1,0 +1,4 @@
+# Mac build files must keep Mac (LF) line endings, or the script will not run on the Mac
+*.sh text eol=lf
+*.plist text eol=lf
+*.entitlements text eol=lf

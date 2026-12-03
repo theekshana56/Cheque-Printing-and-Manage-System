@@ -4,6 +4,7 @@ using Cheque.Core;
 // Vendor tool for publishing updates.
 //   keygen                               makes the signing key pair (once)
 //   sign <installer.exe> <version> <https-url> [notes]   makes update.json for a new release
+//   sign-mac <app.dmg> <version> <https-url> <arm64|x64> [notes]   makes update-mac-<arch>.json for the Mac app
 
 static string Arg(string[] a, int i) => i < a.Length ? a[i] : "";
 
@@ -12,6 +13,7 @@ if (args.Length == 0)
     Console.WriteLine("Usage:");
     Console.WriteLine("  keygen");
     Console.WriteLine("  sign <installer.exe> <version> <https-url-of-the-installer> [notes]");
+    Console.WriteLine("  sign-mac <app.dmg> <version> <https-url-of-the-dmg> <arm64|x64> [notes]");
     return 1;
 }
 
@@ -32,11 +34,16 @@ switch (args[0].ToLowerInvariant())
     }
 
     case "sign":
+    case "sign-mac":
     {
+        var mac = args[0].Equals("sign-mac", StringComparison.OrdinalIgnoreCase);
         var installer = Arg(args, 1);
         var version = Arg(args, 2);
         var url = Arg(args, 3);
-        var notes = Arg(args, 4);
+        var arch = mac ? Arg(args, 4).ToLowerInvariant() : "";
+        var notes = Arg(args, mac ? 5 : 4);
+        if (mac && arch is not ("arm64" or "x64")) { Console.WriteLine("Say which Mac the .dmg is for: arm64 (Apple chip) or x64 (Intel)."); return 1; }
+        if (mac && !url.EndsWith(".dmg", StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("The Mac update address must end with .dmg"); return 1; }
 
         if (!File.Exists(installer)) { Console.WriteLine("The installer file was not found."); return 1; }
         if (!File.Exists("update-private.key")) { Console.WriteLine("update-private.key was not found in this folder. Run keygen first."); return 1; }
@@ -57,8 +64,9 @@ switch (args[0].ToLowerInvariant())
         var problem = UpdateRules.Problem(manifest);
         if (problem != null) { Console.WriteLine(problem); return 1; }
 
-        File.WriteAllText("update.json", UpdateRules.ToJson(manifest));
-        Console.WriteLine("Made update.json. Upload it, together with the installer, to the place the program checks.");
+        var output = mac ? $"update-mac-{arch}.json" : "update.json";
+        File.WriteAllText(output, UpdateRules.ToJson(manifest));
+        Console.WriteLine($"Made {output}. Upload it, together with the installer, to the place the program checks.");
         Console.WriteLine($"  version {manifest.Version}  sha256 {manifest.Sha256}");
         return 0;
     }

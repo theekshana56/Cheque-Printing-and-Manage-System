@@ -50,7 +50,9 @@ dotnet publish "$root\src\Cheque.App\Cheque.App.csproj" -c Release -r win-x64 --
 if ($LASTEXITCODE -ne 0) { throw "Publish failed." }
 
 # The server part (used only on the main PC, when the Admin turns on "Share this database")
-dotnet publish "$root\src\Cheque.Server\Cheque.Server.csproj" -c Release -r win-x64 --self-contained true -o "$root\publish\server"
+# (with the same version number, so the other PCs can tell which version the main PC's server runs)
+$serverVersion = @(); if ($release) { $serverVersion = @("-p:Version=$Version") }
+dotnet publish "$root\src\Cheque.Server\Cheque.Server.csproj" -c Release -r win-x64 --self-contained true -o "$root\publish\server" @serverVersion
 if ($LASTEXITCODE -ne 0) { throw "Publish of the server failed." }
 
 Write-Host "3/3 Building the installer..."

@@ -12,3 +12,4 @@ publish/
 installer-output/
 *.csproj.user
 Sampath-cheque-scan.png 
+publish-mac/

@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheque System — Installations monitor</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+  :root {
+    --navy: #0F4C81; --navy2: #1D6FB8; --ink: #101828; --muted: #667085; --line: #EAECF0; --bg: #F5F7FA;
+    --green: #039855; --greenbg: #ECFDF3; --amber: #B54708; --amberbg: #FFFAEB; --red: #B42318; --redbg: #FEF3F2;
+    --blue: #175CD3; --bluebg: #EFF8FF; --grey: #475467; --greybg: #F2F4F7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink); background: var(--bg); }
+  button, input, select, textarea { font: inherit; }
+  .hidden { display: none !important; }
+
+  /* sign in */
+  #login { min-height: 100vh; display: grid; place-items: center; background: linear-gradient(135deg, var(--navy), var(--navy2)); }
+  .login-card { background: #fff; border-radius: 16px; padding: 32px; width: 360px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+  .login-card h1 { margin: 0 0 4px; font-size: 20px; }
+  .login-card p { margin: 0 0 20px; color: var(--muted); }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--grey); margin: 12px 0 4px; }
+  input, select, textarea { width: 100%; padding: 9px 11px; border: 1px solid #D0D5DD; border-radius: 8px; background: #fff; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid #84ADFF; border-color: var(--navy2); }
+  .btn { border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer; }
+  .btn.primary { background: var(--navy); color: #fff; }
+  .btn.primary:hover { background: #0b3c66; }
+  .btn.ghost { background: rgba(255,255,255,.14); color: #fff; }
+  .btn.ghost:hover { background: rgba(255,255,255,.24); }
+  .btn.light { background: #fff; color: var(--ink); border: 1px solid #D0D5DD; }
+  .btn.danger { background: #fff; color: var(--red); border: 1px solid #FDA29B; }
+  .error { color: var(--red); font-size: 13px; margin-top: 10px; min-height: 18px; }
+
+  /* app */
+  header { background: linear-gradient(135deg, var(--navy), var(--navy2)); color: #fff; padding: 16px 28px; display: flex; align-items: center; gap: 16px; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .sub { color: #B9D3EC; font-size: 12px; }
+  header .grow { flex: 1; }
+  main { padding: 22px 28px 40px; max-width: 1500px; margin: 0 auto; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .tile { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; cursor: pointer; transition: box-shadow .15s; }
+  .tile:hover { box-shadow: 0 4px 14px rgba(16,24,40,.08); }
+  .tile .n { font-size: 26px; font-weight: 700; }
+  .tile .l { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .tile .s { color: var(--muted); font-size: 12px; }
+  .bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .bar input { max-width: 300px; }
+  .bar select { width: auto; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: #F9FAFB; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #F9FAFB; }
+  .company { font-weight: 600; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .b-green { background: var(--greenbg); color: var(--green); }
+  .b-amber { background: var(--amberbg); color: var(--amber); }
+  .b-red { background: var(--redbg); color: var(--red); }
+  .b-blue { background: var(--bluebg); color: var(--blue); }
+  .b-grey { background: var(--greybg); color: var(--grey); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .empty { padding: 40px; text-align: center; color: var(--muted); }
+
+  /* details */
+  #shade { position: fixed; inset: 0; background: rgba(16,24,40,.35); }
+  #drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100%); background: #fff; box-shadow: -10px 0 40px rgba(0,0,0,.15); display: flex; flex-direction: column; }
+  #drawer .head { padding: 20px 24px; border-bottom: 1px solid var(--line); display: flex; align-items: start; gap: 10px; }
+  #drawer .head h2 { margin: 0; font-size: 18px; }
+  #drawer .body { padding: 20px 24px; overflow: auto; flex: 1; }
+  .facts { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; margin-bottom: 20px; }
+  .facts div:nth-child(odd) { color: var(--muted); }
+  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--grey); margin: 22px 0 8px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .event { border-left: 3px solid var(--line); padding: 6px 0 8px 12px; margin-bottom: 4px; }
+  .event.bad { border-color: #FDA29B; }
+  .event.good { border-color: #6CE9A6; }
+  .event pre { white-space: pre-wrap; word-break: break-word; font: 12px/1.4 Consolas, monospace; color: var(--grey); margin: 4px 0 0; max-height: 160px; overflow: auto; }
+  .quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .btn.small { padding: 5px 10px; font-size: 12px; font-weight: 600; background: var(--greybg); color: var(--ink); }
+  .btn.small:hover { background: #E4E7EC; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600; color: var(--red); margin-top: 14px; }
+  .check input { width: auto; }
+  .notice { background: var(--bluebg); color: var(--blue); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+  .tabs { display: flex; gap: 4px; background: rgba(255,255,255,.12); padding: 4px; border-radius: 10px; margin-left: 24px; }
+  .tabs button { border: 0; background: transparent; color: #DCE8F5; padding: 7px 14px; border-radius: 7px; font-weight: 600; cursor: pointer; }
+  .tabs button.on { background: #fff; color: var(--navy); }
+  .serial { font: 600 14px/1.3 Consolas, "SF Mono", monospace; letter-spacing: .03em; }
+  .bigserial { white-space: nowrap; font: 700 19px/1.3 Consolas, "SF Mono", monospace; letter-spacing: .04em; text-align: center; padding: 16px; background: var(--greybg); border-radius: 10px; margin: 14px 0 10px; user-select: all; }
+  td .btn.small { margin-right: 4px; }
+  #serialModal { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(16,24,40,.35); }
+  .devinfo { background: #F9FAFB; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 13px; }
+  .devinfo .facts { margin: 0; grid-template-columns: 110px 1fr; gap: 3px 10px; }
+  #serialModal .box { background: #fff; border-radius: 14px; padding: 24px; width: 520px; max-height: 92vh; overflow: auto; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+  #serialModal h2 { margin: 0 0 4px; font-size: 18px; }
+  #setModal { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(16,24,40,.35); }
+  #setModal .box { background: #fff; border-radius: 14px; padding: 24px; width: 420px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+  #setModal h2 { margin: 0 0 4px; font-size: 18px; }
+  .x { margin-left: auto; background: none; border: 0; font-size: 22px; cursor: pointer; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ===== Sign in (C-Range staff only: users made in Supabase > Authentication > Users) ===== -->
+<section id="login">
+  <form class="login-card" id="loginForm">
+    <h1>Cheque System monitor</h1>
+    <p>C-Range (PVT) LTD — staff sign-in</p>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button class="btn primary" style="width:100%;margin-top:18px" type="submit">Sign in</button>
+    <div class="error" id="loginError"></div>
+  </form>
+</section>
+
+<!-- ===== The monitor ===== -->
+<section id="app" class="hidden">
+  <header>
+    <div>
+      <h1>Cheque System — Installations</h1>
+      <div class="sub" id="updated">Loading…</div>
+    </div>
+    <div class="tabs">
+      <button id="tabDevices" class="on">Devices</button>
+      <button id="tabSerials">Serial numbers</button>
+    </div>
+    <div class="grow"></div>
+    <button class="btn ghost" id="openSettings" title="Trial length and rules for new devices">License defaults</button>
+    <button class="btn ghost" id="refresh">Refresh</button>
+    <button class="btn ghost" id="signout">Sign out</button>
+  </header>
+  <main>
+   <div id="viewDevices">
+    <div class="tiles" id="tiles"></div>
+    <div class="bar">
+      <input id="search" placeholder="Search company, PC, user, version…">
+      <select id="fActive">
+        <option value="">Any activity</option>
+        <option value="online">Active now</option>
+        <option value="today">Seen today</option>
+        <option value="quiet">Not seen for 7+ days</option>
+      </select>
+      <select id="fRole">
+        <option value="">All PCs</option>
+        <option>Main PC</option><option>Connected PC</option><option>Single PC</option>
+        <option>Connected Mac</option><option>Single Mac</option>
+      </select>
+      <select id="fLicense">
+        <option value="">Any license</option>
+        <option value="trial">On trial</option>
+        <option value="licensed">Licensed</option>
+        <option value="soon">Ending within 30 days</option>
+        <option value="ended">Ended</option>
+        <option value="blocked">Stopped (blocked)</option>
+        <option value="follows">Follows main PC</option>
+        <option value="attention">Needs attention</option>
+      </select>
+      <select id="fProblems">
+        <option value="">Problems: any</option>
+        <option value="yes">With problems (7 days)</option>
+        <option value="old">Not on newest version</option>
+      </select>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr>
+          <th>Company</th><th>PC</th><th>Version</th><th>Last seen</th><th>Server</th><th>Last user</th><th>License</th><th>Problems (7 days)</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty hidden" id="empty">No installations match.</div>
+    </div>
+   </div>
+
+   <!-- ===== Serial numbers: made here, given to the customer, typed in Settings > License > Activate ===== -->
+   <div id="viewSerials" class="hidden">
+    <div class="bar">
+      <input id="sSearch" placeholder="Search serial, company, note…">
+      <select id="sStatus">
+        <option value="">All serial numbers</option>
+        <option value="free">Not used yet</option>
+        <option value="used">In use</option>
+        <option value="revoked">Revoked</option>
+      </select>
+      <span style="flex:1"></span>
+      <button class="btn primary" id="newSerial">+ New serial number</button>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Serial number</th><th>Company</th><th>Valid</th><th>Status</th><th>Note</th><th></th></tr></thead>
+        <tbody id="serialRows"></tbody>
+      </table>
+      <div class="empty hidden" id="serialEmpty">No serial numbers yet. Click "New serial number".</div>
+    </div>
+   </div>
+  </main>
+</section>
+
+<!-- ===== One installation ===== -->
+<div id="shade" class="hidden"></div>
+<aside id="drawer" class="hidden">
+  <div class="head">
+    <div><h2 id="dTitle"></h2><div class="muted" id="dSub"></div></div>
+    <button class="x" id="dClose" aria-label="Close">×</button>
+  </div>
+  <div class="body">
+    <div class="facts" id="dFacts"></div>
+    <h3>License</h3>
+    <div id="dFollows" class="notice hidden">This PC is connected to a main PC, so it follows the main PC's license. Set the dates on the main PC.</div>
+    <div id="dLicBox">
+      <div class="row2">
+        <div><label for="dTrial">Trial ends</label><input id="dTrial" type="date"></div>
+        <div><label for="dUntil">License ends</label><input id="dUntil" type="date"></div>
+      </div>
+      <div class="quick">
+        <button class="btn small" data-q="trial+7">Trial +7 days</button>
+        <button class="btn small" data-q="trial+30">Trial +30 days</button>
+        <button class="btn small" data-q="lic+1">License 1 year</button>
+        <button class="btn small" data-q="lic+2">License 2 years</button>
+        <button class="btn small" data-q="lic0">No license</button>
+      </div>
+      <div class="row2" style="margin-top:6px">
+        <div><label for="dOnEnd">When it ends</label>
+          <select id="dOnEnd">
+            <option value="">Default</option>
+            <option value="readonly">Read-only: see and report, no new cheques</option>
+            <option value="lock">Lock: only a "license ended" message</option>
+            <option value="warning">Warning only: keeps working</option>
+          </select></div>
+        <div><label for="dOffline">Days allowed without internet</label><input id="dOffline" type="number" min="1" max="365"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="dBlocked"> Stop this device now (blocked)</label>
+    </div>
+    <button class="btn light" id="dMakeSerial" style="margin-top:12px">Make a serial number for this device</button>
+    <label for="dNote">Note (customer, contact, invoice…)</label>
+    <textarea id="dNote" rows="3"></textarea>
+    <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
+      <button class="btn primary" id="dSave">Save</button>
+      <span class="muted" id="dSaved"></span>
+      <span style="flex:1"></span>
+      <button class="btn danger" id="dDelete" title="Removes this device and its history from the monitor">Remove from monitor</button>
+    </div>
+    <p class="muted">Changes reach the device at its next report: when the program opens, every 30 minutes, or with Settings › License › Check now.</p>
+    <h3>History</h3>
+    <div id="dEvents"></div>
+  </div>
+</aside>
+
+<!-- ===== Make a serial number ===== -->
+<div id="serialModal" class="hidden">
+  <div class="box">
+    <div id="nsForm">
+      <h2>New serial number</h2>
+      <div class="muted">For one device: a company's main PC (its connected PCs follow it), or a single PC or Mac.</div>
+      <label for="nsCompanySel">Company</label>
+      <select id="nsCompanySel"></select>
+      <input id="nsCompany" class="hidden" maxlength="200" placeholder="Type the company name" style="margin-top:6px">
+      <label for="nsDevice">Device</label>
+      <select id="nsDevice"></select>
+      <div id="nsDeviceInfo" class="devinfo hidden"></div>
+      <div class="row2">
+        <div><label for="nsValid">Licensed for</label>
+          <select id="nsValid">
+            <option value="365">1 year from activation</option>
+            <option value="730">2 years from activation</option>
+            <option value="1095">3 years from activation</option>
+            <option value="1825">5 years from activation</option>
+            <option value="date">Until a date…</option>
+          </select></div>
+        <div><label for="nsUntil">Until</label><input id="nsUntil" type="date" disabled></div>
+      </div>
+      <label for="nsOnEnd">When it ends</label>
+      <select id="nsOnEnd">
+        <option value="">Default</option>
+        <option value="readonly">Read-only: see and report, no new cheques</option>
+        <option value="lock">Lock: only a "license ended" message</option>
+        <option value="warning">Warning only: keeps working</option>
+      </select>
+      <label for="nsNote">Note (invoice, contact…)</label>
+      <input id="nsNote" maxlength="300">
+      <div style="display:flex;gap:8px;margin-top:18px;align-items:center">
+        <button class="btn primary" id="nsCreate">Make serial number</button>
+        <button class="btn light" id="nsCancel">Cancel</button>
+        <span class="muted" id="nsMsg"></span>
+      </div>
+    </div>
+    <div id="nsDone" class="hidden">
+      <h2>Serial number ready</h2>
+      <div class="muted" id="nsDoneFor"></div>
+      <div class="bigserial" id="nsSerial"></div>
+      <div class="muted">Give it to the customer. They type it in <b>Settings › License › Activate</b> (or in the "license ended" window).</div>
+      <div style="display:flex;gap:8px;margin-top:18px;align-items:center">
+        <button class="btn primary" id="nsCopy">Copy</button>
+        <button class="btn light" id="nsClose">Close</button>
+        <span class="muted" id="nsCopied"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== License defaults for new devices ===== -->
+<div id="setModal" class="hidden">
+  <div class="box">
+    <h2>License defaults</h2>
+    <div class="muted">For devices that report for the first time. Each device can be changed on its own.</div>
+    <label for="sTrial">Free trial (days)</label>
+    <input id="sTrial" type="number" min="0" max="365">
+    <label for="sOnEnd">When a trial or license ends</label>
+    <select id="sOnEnd">
+      <option value="readonly">Read-only: see cheques, print reports, make backups; no new cheques</option>
+      <option value="lock">Lock: only a "license ended" message</option>
+      <option value="warning">Warning only: keeps working with a red bar</option>
+    </select>
+    <label for="sOffline">Days a device may work without internet</label>
+    <input id="sOffline" type="number" min="1" max="365">
+    <div class="muted" style="margin-top:6px">The license is checked over the internet. A device that cannot reach C-Range for longer than this stops as if its license ended, until it connects again.</div>
+    <div style="display:flex;gap:8px;margin-top:18px;align-items:center">
+      <button class="btn primary" id="sSave">Save</button>
+      <button class="btn light" id="sCancel">Cancel</button>
+      <span class="muted" id="sSaved"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== Fill these in once (Supabase > Project Settings > API). The same two values go in src/Cheque.Data/InstallMonitor.cs =====
+const SUPABASE_URL = "https://fzmjtsjjsqlyypwqtaha.supabase.co";      // e.g. https://abcdefgh.supabase.co
+const SUPABASE_KEY = "sb_publishable_xgwG-QQiMJGfeX9d7QN89w_YJhF2L1Z";      // the publishable ("anon public") key
+
+const ACTIVE_MIN = 40;        // PCs report every 30 minutes while the program is open (the main PC always)
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+if (!SUPABASE_URL || !SUPABASE_KEY) {
+  $("loginError").textContent = "Fill in SUPABASE_URL and SUPABASE_KEY at the bottom of this file first (see README.md).";
+}
+const db = SUPABASE_URL ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+let serials = [], view = "devices";
+let installs = [], events = [], settings = { trial_days: 30, on_end: "readonly", offline_days: 14 }, current = null, timer = null;
+
+// ----- sign in / out -----
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!db) return;
+  $("loginError").textContent = "";
+  const { error } = await db.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+  if (error) { $("loginError").textContent = error.message; return; }
+  start();
+});
+$("signout").onclick = async () => { await db.auth.signOut(); clearInterval(timer); location.reload(); };
+$("refresh").onclick = () => load();
+
+(async () => {
+  if (!db) return;
+  const { data } = await db.auth.getSession();
+  if (data.session) start();
+})();
+
+function start() {
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  load();
+  clearInterval(timer);
+  timer = setInterval(load, 60000);
+}
+
+// ----- data -----
+async function load() {
+  const since = new Date(Date.now() - 7 * 864e5).toISOString();
+  const [a, b, c, e4] = await Promise.all([
+    db.from("installs").select("*").order("company").order("last_seen", { ascending: false }),
+    db.from("events").select("*").gte("at", since).order("at", { ascending: false }).limit(5000),
+    db.from("license_settings").select("*").eq("id", 1),
+    db.from("serials").select("*").order("created_at", { ascending: false })
+  ]);
+  serials = e4 && !e4.error ? e4.data : [];
+  if (a.error || b.error) { $("updated").textContent = "Could not load: " + (a.error || b.error).message; return; }
+  installs = a.data; events = b.data;
+  if (!c.error && c.data && c.data[0]) settings = c.data[0];
+  $("updated").textContent = "Updated " + new Date().toLocaleTimeString() + " · refreshes every minute";
+  render();
+  renderSerials();
+  if (current) { const again = installs.find(i => i.install_id === current.install_id); if (again) openInstall(again, true); }
+}
+
+// ----- helpers -----
+const ver = v => (v || "0").split(".").map(n => parseInt(n, 10) || 0);
+const cmpVer = (a, b) => { const x = ver(a), y = ver(b); for (let i = 0; i < 4; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+const newest = () => installs.reduce((m, i) => cmpVer(i.app_version, m) > 0 ? i.app_version : m, "0");
+const minutesAgo = t => (Date.now() - new Date(t)) / 60000;
+const INFO = new Set(["installed", "updated"]);
+const problemsOf = id => events.filter(e => e.install_id === id && !INFO.has(e.kind));
+
+function seen(t) {
+  const m = minutesAgo(t);
+  if (m < ACTIVE_MIN) return `<span class="dot" style="background:var(--green)"></span>Active now`;
+  const d = new Date(t), today = new Date().toDateString() === d.toDateString();
+  const when = m < 60 * 24 * 2 ? (today ? "Today " : "Yesterday ") + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                               : Math.floor(m / 1440) + " days ago";
+  const colour = m < 1440 ? "var(--amber)" : m < 10080 ? "#98A2B3" : "var(--red)";
+  return `<span class="dot" style="background:${colour}"></span>${esc(when)}`;
+}
+
+// ----- the license of one device (the same rules as the program) -----
+const ACTION = { readonly: "Read-only", lock: "Lock", warning: "Warning only" };
+const todayStr = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" });   // yyyy-mm-dd
+const dayDiff = (a, b) => Math.round((new Date(a) - new Date(b)) / 864e5);
+const fmtDay = d => d ? new Date(d + "T00:00:00").toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—";
+
+function lic(i) {
+  if (i.role === "Connected PC" || i.role === "Connected Mac") return { kind: "follows", text: "Follows main PC", cls: "b-grey" };
+  if (i.license_status === "Blocked") return { kind: "blocked", text: "Stopped", cls: "b-red" };
+  const today = todayStr();
+  if (i.license_until && i.license_until >= today) {
+    const left = dayDiff(i.license_until, today);
+    return { kind: "licensed", soon: left < 30, left, text: left < 30 ? `Ends in ${left} days` : "Licensed", until: i.license_until,
+             cls: left < 30 ? "b-amber" : "b-green" };
+  }
+  if (i.trial_until && i.trial_until >= today) {
+    const left = dayDiff(i.trial_until, today);
+    return { kind: "trial", left, soon: left <= 7, text: `Trial · ${left} days`, until: i.trial_until, cls: "b-blue" };
+  }
+  if (!i.trial_until && !i.license_until) return { kind: "trial", text: "Trial (next report)", cls: "b-blue" };
+  return { kind: "ended", text: i.license_until ? "License ended" : "Trial ended", until: i.license_until || i.trial_until, cls: "b-red" };
+}
+
+function licenseBadge(i) {
+  const l = lic(i);
+  return `<span class="badge ${l.cls}">${esc(l.text)}</span>` + (l.until ? `<div class="muted">${l.kind === "ended" ? "ended" : "until"} ${esc(fmtDay(l.until))}</div>` : "");
+}
+const needsAttention = i => { const l = lic(i); return l.kind === "ended" || l.kind === "blocked" || l.soon; };
+
+// ----- the page -----
+function render() {
+  const top = newest();
+  const companies = new Set(installs.map(i => i.company).filter(Boolean));
+  const online = installs.filter(i => minutesAgo(i.last_seen) < ACTIVE_MIN).length;
+  const today = installs.filter(i => new Date(i.last_seen).toDateString() === new Date().toDateString()).length;
+  const onTop = installs.filter(i => cmpVer(i.app_version, top) === 0).length;
+  const probs = events.filter(e => !INFO.has(e.kind)).length;
+  const licCount = installs.filter(needsAttention).length;
+  const stopped = installs.filter(i => i.role === "Main PC" && i.server_running === false).length;
+
+  const tile = (n, l, s, f) => `<div class="tile" data-f='${f}'><div class="l">${l}</div><div class="n">${n}</div><div class="s">${s}</div></div>`;
+  $("tiles").innerHTML =
+    tile(installs.length, "Installations", `${companies.size} companies`, '{}') +
+    tile(online, "Active now", `${today} seen today`, '{"fActive":"online"}') +
+    tile(`${onTop}/${installs.length}`, "On newest version", `newest: ${esc(top)}`, '{"fProblems":"old"}') +
+    tile(probs, "Problems", "last 7 days", '{"fProblems":"yes"}') +
+    tile(stopped, "Main PC server stopped", "should be 0", '{"fRole":"Main PC"}') +
+    tile(licCount, "Licenses to check", "ended, stopped or ending soon", '{"fLicense":"attention"}');
+  document.querySelectorAll(".tile").forEach(t => t.onclick = () => {
+    ["fActive", "fRole", "fLicense", "fProblems"].forEach(id => $(id).value = "");
+    Object.entries(JSON.parse(t.dataset.f)).forEach(([k, v]) => $(k).value = v);
+    render();
+  });
+
+  const q = $("search").value.trim().toLowerCase();
+  const fa = $("fActive").value, fr = $("fRole").value, fl = $("fLicense").value, fp = $("fProblems").value;
+  const list = installs.filter(i => {
+    if (q && ![i.company, i.pc_name, i.last_user, i.app_version, i.role, i.note, i.ip, (i.macs || []).join(" ")].some(v => (v || "").toLowerCase().includes(q))) return false;
+    const m = minutesAgo(i.last_seen);
+    if (fa === "online" && m >= ACTIVE_MIN) return false;
+    if (fa === "today" && new Date(i.last_seen).toDateString() !== new Date().toDateString()) return false;
+    if (fa === "quiet" && m < 7 * 1440) return false;
+    if (fr && i.role !== fr) return false;
+    if (fl) {
+      const l = lic(i);
+      if (fl === "attention" ? !needsAttention(i) : fl === "soon" ? !(l.kind === "licensed" && l.soon) : l.kind !== fl) return false;
+    }
+    if (fp === "yes" && problemsOf(i.install_id).length === 0) return false;
+    if (fp === "old" && cmpVer(i.app_version, top) >= 0) return false;
+    return true;
+  });
+
+  $("rows").innerHTML = list.map(i => {
+    const p = problemsOf(i.install_id).length;
+    const old = cmpVer(i.app_version, top) < 0;
+    const server = i.role !== "Main PC" ? `<span class="muted">—</span>`
+      : i.server_running === false ? `<span class="badge b-red">Stopped</span>` : `<span class="badge b-green">Running</span>`;
+    return `<tr data-id="${esc(i.install_id)}">
+      <td><div class="company">${esc(i.company || "(no company open)")}</div><div class="muted">${esc(i.role)}</div></td>
+      <td>${esc(i.pc_name)}<div class="muted">${esc(i.os)}</div></td>
+      <td><span class="badge ${old ? "b-amber" : "b-green"}">${esc(i.app_version)}</span>${old ? '<div class="muted">update due</div>' : ""}</td>
+      <td>${seen(i.last_seen)}</td>
+      <td>${server}</td>
+      <td>${esc(i.last_user || "—")}</td>
+      <td>${licenseBadge(i)}</td>
+      <td>${p ? `<span class="badge b-red">${p}</span>` : `<span class="muted">none</span>`}</td>
+    </tr>`;
+  }).join("");
+  $("empty").classList.toggle("hidden", list.length > 0);
+  document.querySelectorAll("#rows tr").forEach(r => r.onclick = () => openInstall(installs.find(i => i.install_id === r.dataset.id)));
+}
+["search", "fActive", "fRole", "fLicense", "fProblems"].forEach(id => $(id).addEventListener("input", render));
+
+// ----- one installation -----
+async function openInstall(i, quiet) {
+  current = i;
+  $("dTitle").textContent = i.company || "(no company open)";
+  $("dSub").textContent = `${i.pc_name} · ${i.role}`;
+  const fact = (k, v) => `<div>${k}</div><div>${v}</div>`;
+  $("dFacts").innerHTML =
+    fact("Version", esc(i.app_version)) + fact("Last seen", seen(i.last_seen) + ` <span class="muted">(${esc(new Date(i.last_seen).toLocaleString())})</span>`) +
+    fact("First seen", esc(new Date(i.first_seen).toLocaleString())) + fact("Last user", esc(i.last_user || "—")) +
+    fact("Installed", esc(i.installed_at ? new Date(i.installed_at).toLocaleString() : "—")) +
+    fact("MAC addresses", esc((i.macs || []).join(", ") || "—")) +
+    fact("License now", licenseBadge(i)) +
+    fact("Serial number", (serials.filter(s => s.install_id === i.install_id).map(s => `<span class="serial">${esc(s.serial)}</span>`).join("<br>")) || "—") +
+    fact("Windows / macOS", esc(i.os)) + fact("Internet address", esc(i.ip || "—")) +
+    (i.role === "Main PC" ? fact("Server", i.server_running === false ? "Stopped" : "Running") : "") +
+    fact("Install number", `<span class="muted">${esc(i.install_id)}</span>`);
+  const follows = lic(i).kind === "follows";
+  $("dFollows").classList.toggle("hidden", !follows);
+  $("dLicBox").classList.toggle("hidden", follows);
+  $("dMakeSerial").classList.toggle("hidden", follows);
+  if (!quiet) {
+    $("dTrial").value = i.trial_until || ""; $("dUntil").value = i.license_until || "";
+    $("dOnEnd").value = i.on_end || ""; $("dOffline").value = i.offline_days || "";
+    $("dBlocked").checked = i.license_status === "Blocked";
+    $("dNote").value = i.note || ""; $("dSaved").textContent = "";
+  }
+  $("dOnEnd").options[0].textContent = `Default (${ACTION[settings.on_end] || "Read-only"})`;
+  $("dOffline").placeholder = `Default (${settings.offline_days})`;
+  $("shade").classList.remove("hidden"); $("drawer").classList.remove("hidden");
+
+  const { data, error } = await db.from("events").select("*").eq("install_id", i.install_id).order("at", { ascending: false }).limit(200);
+  $("dEvents").innerHTML = error ? `<div class="error">${esc(error.message)}</div>`
+    : data.length === 0 ? `<div class="muted">Nothing yet.</div>`
+    : data.map(e => `<div class="event ${INFO.has(e.kind) ? "good" : "bad"}">
+        <strong>${esc(e.kind)}</strong> <span class="muted">· ${esc(new Date(e.at).toLocaleString())} · ${esc(e.app_version || "")}</span>
+        ${e.message ? `<pre>${esc(e.message)}</pre>` : ""}</div>`).join("");
+}
+function closeInstall() { current = null; $("shade").classList.add("hidden"); $("drawer").classList.add("hidden"); }
+$("dClose").onclick = closeInstall; $("shade").onclick = closeInstall;
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeInstall(); });
+
+$("dSave").onclick = async () => {
+  const offline = parseInt($("dOffline").value, 10);
+  const { error } = await db.from("installs").update({
+    trial_until: $("dTrial").value || null,
+    license_until: $("dUntil").value || null,
+    on_end: $("dOnEnd").value || null,
+    offline_days: offline >= 1 && offline <= 365 ? offline : null,
+    license_status: $("dBlocked").checked ? "Blocked" : "Unknown",
+    note: $("dNote").value.trim() || null
+  }).eq("install_id", current.install_id);
+  $("dSaved").textContent = error ? "Not saved: " + error.message : "Saved.";
+  if (!error) load();
+};
+$("dDelete").onclick = async () => {
+  if (!confirm(`Remove ${current.pc_name} (${current.company}) and its history from the monitor?\n\nIf the program is still used there, it appears again at its next report.`)) return;
+  const { error } = await db.from("installs").delete().eq("install_id", current.install_id);
+  if (error) { alert(error.message); return; }
+  closeInstall(); load();
+};
+
+// ----- quick date buttons -----
+const addDays = (d, n) => { const x = new Date(d + "T00:00:00"); x.setDate(x.getDate() + n); return x.toLocaleDateString("en-CA"); };
+const addYears = (d, n) => { const x = new Date(d + "T00:00:00"); x.setFullYear(x.getFullYear() + n); return x.toLocaleDateString("en-CA"); };
+document.querySelectorAll(".quick button").forEach(b => b.onclick = () => {
+  const today = todayStr(), q = b.dataset.q;
+  const from = v => (v && v > today ? v : today);
+  if (q === "trial+7") $("dTrial").value = addDays(from($("dTrial").value), 7);
+  if (q === "trial+30") $("dTrial").value = addDays(from($("dTrial").value), 30);
+  if (q === "lic+1") $("dUntil").value = addYears(from($("dUntil").value), 1);
+  if (q === "lic+2") $("dUntil").value = addYears(from($("dUntil").value), 2);
+  if (q === "lic0") $("dUntil").value = "";
+  $("dSaved").textContent = "Not saved yet: click Save.";
+});
+
+// ----- license defaults -----
+$("openSettings").onclick = () => {
+  $("sTrial").value = settings.trial_days; $("sOnEnd").value = settings.on_end; $("sOffline").value = settings.offline_days;
+  $("sSaved").textContent = "";
+  $("setModal").classList.remove("hidden");
+};
+$("sCancel").onclick = () => $("setModal").classList.add("hidden");
+$("sSave").onclick = async () => {
+  const trial = parseInt($("sTrial").value, 10), offline = parseInt($("sOffline").value, 10);
+  if (!(trial >= 0 && trial <= 365) || !(offline >= 1 && offline <= 365)) { $("sSaved").textContent = "Use 0–365 days for the trial and 1–365 for offline."; return; }
+  const { error } = await db.from("license_settings").update({ trial_days: trial, on_end: $("sOnEnd").value, offline_days: offline }).eq("id", 1);
+  if (error) { $("sSaved").textContent = "Not saved: " + error.message; return; }
+  $("setModal").classList.add("hidden");
+  load();
+};
+
+// ===== Serial numbers =====
+const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";          // no 0/O or 1/I, so it is easy to read out
+function makeSerial() {
+  const bytes = crypto.getRandomValues(new Uint8Array(20));
+  const chars = Array.from(bytes, b => ALPHA[b % 32]).join("");
+  return "CRCS-" + chars.match(/.{5}/g).join("-");
+}
+
+function showView(v) {
+  view = v;
+  $("viewDevices").classList.toggle("hidden", v !== "devices");
+  $("viewSerials").classList.toggle("hidden", v !== "serials");
+  $("tabDevices").classList.toggle("on", v === "devices");
+  $("tabSerials").classList.toggle("on", v === "serials");
+}
+$("tabDevices").onclick = () => showView("devices");
+$("tabSerials").onclick = () => showView("serials");
+
+function serialValid(s) {
+  if (s.valid_until) return "Until " + fmtDay(s.valid_until);
+  const y = s.valid_days / 365;
+  return Number.isInteger(y) ? `${y} year${y > 1 ? "s" : ""} from activation` : `${s.valid_days} days from activation`;
+}
+function serialStatus(s) {
+  if (s.revoked) return `<span class="badge b-red">Revoked</span>`;
+  if (!s.install_id) {
+    const f = s.for_install && installs.find(i => i.install_id === s.for_install);
+    return `<span class="badge b-grey">Not used yet</span>` + (f ? `<div class="muted">for ${esc(f.pc_name)} · ${esc(f.role)}</div>` : "");
+  }
+  const dev = installs.find(i => i.install_id === s.install_id);
+  return `<span class="badge b-green">In use</span><div class="muted">${esc(dev ? dev.pc_name + " · " + (dev.company || "") : "device")}` +
+         `${s.activated_at ? " · since " + esc(new Date(s.activated_at).toLocaleDateString()) : ""}</div>`;
+}
+
+function renderSerials() {
+  const q = $("sSearch").value.trim().toLowerCase(), f = $("sStatus").value;
+  const list = serials.filter(s => {
+    if (q && ![s.serial, s.company, s.note].some(v => (v || "").toLowerCase().includes(q))) return false;
+    if (f === "free" && (s.install_id || s.revoked)) return false;
+    if (f === "used" && (!s.install_id || s.revoked)) return false;
+    if (f === "revoked" && !s.revoked) return false;
+    return true;
+  });
+  $("serialRows").innerHTML = list.map(s => `<tr data-serial="${esc(s.serial)}">
+      <td><span class="serial">${esc(s.serial)}</span><div class="muted">made ${esc(new Date(s.created_at).toLocaleDateString())}</div></td>
+      <td>${esc(s.company || "—")}</td>
+      <td>${esc(serialValid(s))}${s.on_end ? `<div class="muted">then ${esc(ACTION[s.on_end])}</div>` : ""}</td>
+      <td>${serialStatus(s)}</td>
+      <td class="muted">${esc(s.note || "")}</td>
+      <td style="white-space:nowrap">
+        <button class="btn small" data-a="copy">Copy</button>
+        ${s.install_id && !s.revoked ? `<button class="btn small" data-a="move" title="Frees it so it can be activated on another device">Move</button>` : ""}
+        ${s.revoked ? `<button class="btn small" data-a="restore">Restore</button>` : `<button class="btn small" data-a="revoke" title="Stops the license of the device using it">Revoke</button>`}
+        ${!s.install_id ? `<button class="btn small" data-a="delete">Delete</button>` : ""}
+      </td></tr>`).join("");
+  $("serialEmpty").classList.toggle("hidden", list.length > 0);
+  document.querySelectorAll("#serialRows button").forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    serialAction(b.dataset.a, serials.find(s => s.serial === b.closest("tr").dataset.serial));
+  });
+}
+["sSearch", "sStatus"].forEach(id => $(id).addEventListener("input", renderSerials));
+
+async function serialAction(a, s) {
+  if (!s) return;
+  if (a === "copy") { await navigator.clipboard.writeText(s.serial); return; }
+  if (a === "move") {
+    if (!confirm(`Free ${s.serial} so it can be activated on another device?\n\nThe device using it now loses this license at its next check.`)) return;
+    await db.from("installs").update({ license_until: null }).eq("install_id", s.install_id);
+    await db.from("serials").update({ install_id: null }).eq("serial", s.serial);
+  }
+  if (a === "revoke") {
+    if (!confirm(`Revoke ${s.serial}?\n\nIt can no longer be activated${s.install_id ? ", and the device using it loses this license at its next check" : ""}.`)) return;
+    if (s.install_id) await db.from("installs").update({ license_until: null }).eq("install_id", s.install_id);
+    await db.from("serials").update({ revoked: true, install_id: null }).eq("serial", s.serial);
+  }
+  if (a === "restore") await db.from("serials").update({ revoked: false }).eq("serial", s.serial);
+  if (a === "delete") {
+    if (!confirm(`Delete ${s.serial}? It was never used.`)) return;
+    await db.from("serials").delete().eq("serial", s.serial);
+  }
+  load();
+}
+
+// ----- make one -----
+// Devices that get their own license: a main PC (network) or a single PC / Mac. Connected PCs follow their main PC.
+const OWNS = i => !(i.role || "").startsWith("Connected");
+const licensable = () => installs.filter(OWNS);
+
+function fillCompanies(selected) {
+  const counts = {};
+  licensable().forEach(i => { if (i.company) counts[i.company] = (counts[i.company] || 0) + 1; });
+  const names = Object.keys(counts).sort((a, b) => a.localeCompare(b));
+  $("nsCompanySel").innerHTML = `<option value="">Choose a company…</option>` +
+    names.map(n => `<option value="${esc(n)}">${esc(n)} (${counts[n]} device${counts[n] > 1 ? "s" : ""})</option>`).join("") +
+    `<option value="__new">A new customer (not installed yet)…</option>`;
+  $("nsCompanySel").value = selected && counts[selected] ? selected : "";
+}
+
+function fillDevices(selectedId) {
+  const c = $("nsCompanySel").value;
+  $("nsCompany").classList.toggle("hidden", c !== "__new");
+  if (c === "__new" || c === "") {
+    $("nsDevice").innerHTML = c === "" ? `<option value="">Choose a company first</option>`
+                                       : `<option value="">Not installed yet: the first device to activate it</option>`;
+    $("nsDevice").disabled = true;
+    showDeviceInfo();
+    return;
+  }
+  const list = licensable().filter(i => i.company === c).sort((a, b) => new Date(b.last_seen) - new Date(a.last_seen));
+  $("nsDevice").disabled = false;
+  $("nsDevice").innerHTML = list.map(i => `<option value="${esc(i.install_id)}">${esc(i.pc_name)} · ${esc(i.role)} · ${esc(lic(i).text)}</option>`).join("") +
+    `<option value="">Any device of this company (the first to activate it)</option>`;
+  $("nsDevice").value = selectedId && list.some(i => i.install_id === selectedId) ? selectedId : (list[0] ? list[0].install_id : "");
+  showDeviceInfo();
+}
+
+function showDeviceInfo() {
+  const d = installs.find(i => i.install_id === $("nsDevice").value);
+  $("nsDeviceInfo").classList.toggle("hidden", !d);
+  if (!d) return;
+  const followers = installs.filter(i => i.company === d.company && !OWNS(i));
+  const f = (k, v) => `<div class="muted">${k}</div><div>${v}</div>`;
+  $("nsDeviceInfo").innerHTML = `<div class="facts">` +
+    f("Company", esc(d.company)) + f("Device", `${esc(d.pc_name)} · ${esc(d.role)}`) +
+    f("MAC", esc((d.macs || []).join(", ") || "—")) +
+    f("Installed", esc(d.installed_at ? new Date(d.installed_at).toLocaleString() : "—")) +
+    f("Last seen", seen(d.last_seen)) + f("License now", licenseBadge(d)) +
+    (d.role === "Main PC" ? f("Connected PCs", followers.length ? `${followers.length} (${esc(followers.map(x => x.pc_name).join(", "))}) follow it` : "none yet") : "") +
+    `</div>`;
+}
+
+function openSerialModal(device) {
+  ["nsCompany", "nsNote", "nsUntil"].forEach(id => $(id).value = "");
+  $("nsValid").value = "365"; $("nsUntil").disabled = true; $("nsOnEnd").value = ""; $("nsMsg").textContent = "";
+  $("nsOnEnd").options[0].textContent = `Default (${ACTION[settings.on_end] || "Read-only"})`;
+  fillCompanies(device && device.company);
+  fillDevices(device && device.install_id);
+  $("nsForm").classList.remove("hidden"); $("nsDone").classList.add("hidden");
+  $("serialModal").classList.remove("hidden");
+}
+$("newSerial").onclick = () => openSerialModal(null);
+$("dMakeSerial").onclick = () => current && openSerialModal(current);
+$("nsCompanySel").onchange = () => fillDevices(null);
+$("nsDevice").onchange = showDeviceInfo;
+$("nsValid").onchange = () => { $("nsUntil").disabled = $("nsValid").value !== "date"; };
+$("nsCancel").onclick = $("nsClose").onclick = () => $("serialModal").classList.add("hidden");
+$("nsCreate").onclick = async () => {
+  const c = $("nsCompanySel").value;
+  const company = c === "__new" ? $("nsCompany").value.trim() : c;
+  if (!company) { $("nsMsg").textContent = c === "__new" ? "Type the company name." : "Choose a company."; return; }
+  const byDate = $("nsValid").value === "date";
+  if (byDate && !($("nsUntil").value > todayStr())) { $("nsMsg").textContent = "Choose a date after today."; return; }
+  const device = c === "__new" ? null : installs.find(i => i.install_id === $("nsDevice").value) || null;
+  const row = {
+    serial: makeSerial(),
+    company,
+    for_install: device ? device.install_id : null,
+    valid_days: byDate ? null : parseInt($("nsValid").value, 10),
+    valid_until: byDate ? $("nsUntil").value : null,
+    on_end: $("nsOnEnd").value || null,
+    note: $("nsNote").value.trim() || null
+  };
+  $("nsCreate").disabled = true;
+  const { error } = await db.from("serials").insert(row);
+  $("nsCreate").disabled = false;
+  if (error) { $("nsMsg").textContent = "Not made: " + error.message; return; }
+  $("nsSerial").textContent = row.serial;
+  $("nsDoneFor").textContent = `${company}${device ? " · for " + device.pc_name + " (" + device.role + ")" : " · any device"} · ${serialValid(row)}`;
+  $("nsCopied").textContent = "";
+  $("nsForm").classList.add("hidden"); $("nsDone").classList.remove("hidden");
+  load();
+};
+$("nsCopy").onclick = async () => { await navigator.clipboard.writeText($("nsSerial").textContent); $("nsCopied").textContent = "Copied."; };
+</script>
+</body>
+</html>

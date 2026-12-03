@@ -1,5 +1,5 @@
 ﻿#define AppName "Cheque System"
-#define AppVersion "1.3.2"
+#define AppVersion "1.3.20"
 #define AppExe "Cheque.App.exe"
 
 [Setup]
@@ -53,25 +53,98 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 ; On a main PC that shares its data: run the server under its own Windows account (not SYSTEM) and make sure the
 ; database, key files and backups cannot be copied over the network. Does nothing on other PCs.
 Filename: "{app}\server\ChequeServer.exe"; Parameters: "--prepare-service"; Flags: runhidden skipifdoesntexist
-; If this PC shares its data (main PC), start the server again after the update. Harmless on other PCs.
-Filename: "{sys}\sc.exe"; Parameters: "start ChequeSystemServer"; Flags: runhidden
+; If this PC shares its data (main PC), start the server again after the update and wait until it really runs
+; (sharing stays on after every update). Harmless on other PCs.
+Filename: "{sys}\sc.exe"; Parameters: "start ChequeSystemServer"; Flags: runhidden; AfterInstall: WaitForServer
 Filename: "{app}\{#AppExe}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser
-; After an update started from inside the program (silent), open the program again
-Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: WizardSilent
+; After an update started from inside the program (silent), open the program again.
+; Not after the main PC's automatic update (/AUTO=1): nobody is sitting at it, and it runs as the system account.
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: WizardSilent and not AutoUpdate
 
 [UninstallRun]
 ; Removing the program also stops sharing. The data in C:\ProgramData\ChequeSystem is never touched.
 Filename: "{sys}\sc.exe"; Parameters: "stop ChequeSystemServer"; Flags: runhidden; RunOnceId: "StopServer"
 Filename: "{sys}\sc.exe"; Parameters: "delete ChequeSystemServer"; Flags: runhidden; RunOnceId: "DeleteServer"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Cheque System Server"""; Flags: runhidden; RunOnceId: "DeleteFirewallRule"
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Cheque System Updater"" /F"; Flags: runhidden; RunOnceId: "DeleteUpdaterTask"
+
+[UninstallDelete]
+; Downloaded updates of the main PC's automatic update
+Type: filesandordirs; Name: "{app}\updates"
 
 [Code]
-// Before files are replaced: stop the server so its files are not in use (only on a main PC that shares)
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+// Before files are replaced: stop the server so its files are not in use (only on a main PC that shares).
+// "sc stop" only asks the service to stop, so wait until it really has (up to 30 seconds), and close it if it
+// hangs: otherwise the old server could keep running after the update and the other PCs would see the old version.
+function ServerRunning(): Boolean;
 var
   ResultCode: Integer;
 begin
+  // findstr finds RUNNING or STOP_PENDING in the service state: exit code 0 means it is still running
+  Exec(ExpandConstant('{cmd}'), '/C sc query ChequeSystemServer | findstr /I "RUNNING STOP_PENDING"', '', SW_HIDE,
+       ewWaitUntilTerminated, ResultCode);
+  Result := ResultCode = 0;
+end;
+
+// Started by the main PC's automatic update ("Cheque System Updater")
+function AutoUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:auto|0}') = '1';
+end;
+
+// While this file exists, the updater task does not start the server (the installer does it at the end)
+function InstallingFile(): String;
+begin
+  Result := ExpandConstant('{commonappdata}\ChequeSystem\installing.txt');
+end;
+
+function ServiceExists(): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\sc.exe'), 'query ChequeSystemServer', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := ResultCode <> 1060;
+end;
+
+function ServerUp(): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{cmd}'), '/C sc query ChequeSystemServer | findstr /I "RUNNING"', '', SW_HIDE,
+       ewWaitUntilTerminated, ResultCode);
+  Result := ResultCode = 0;
+end;
+
+// After the update: the server must really be running again. Asks Windows to start it every 10 seconds, up to 1 minute.
+procedure WaitForServer();
+var
+  ResultCode, Waited: Integer;
+begin
+  Waited := 0;
+  while ServiceExists() and (not ServerUp()) and (Waited < 60000) do
+  begin
+    Sleep(2000);
+    Waited := Waited + 2000;
+    if (Waited mod 10000) = 0 then
+      Exec(ExpandConstant('{sys}\sc.exe'), 'start ChequeSystemServer', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+  DeleteFile(InstallingFile());
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode, Waited: Integer;
+begin
+  SaveStringToFile(InstallingFile(), GetDateTimeString('yyyy-mm-dd hh:nn:ss', '-', ':'), False);
   Exec(ExpandConstant('{sys}\sc.exe'), 'stop ChequeSystemServer', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  if ResultCode = 0 then Sleep(3000);
+  Waited := 0;
+  while ServerRunning() and (Waited < 30000) do
+  begin
+    Sleep(1000);
+    Waited := Waited + 1000;
+  end;
+  // Still there: close it, so its files can be replaced
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM ChequeServer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(1000);
   Result := '';
 end;
