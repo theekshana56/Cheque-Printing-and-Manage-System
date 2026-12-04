@@ -34,9 +34,28 @@ public partial class PhotoCropWindow : Window
 
     public PhotoCropWindow() : this(new WriteableBitmap(new PixelSize(16, 16), new Vector(96, 96))) { }
 
-    public PhotoCropWindow(Bitmap source)
+    // Logo: a rounded square instead of the circle. The whole logo can fit inside it (the space around it stays
+    // clear), and it is saved as a 256 x 256 PNG, so a see-through background stays see-through.
+    private readonly bool _logo;
+    public const int LogoSize = 256;
+
+    public PhotoCropWindow(Bitmap source, bool logo = false)
     {
         InitializeComponent();
+        _logo = logo;
+        if (logo)
+        {
+            Title = "Position the logo";
+            TitleText.Text = "Position the logo";
+            SubtitleText.Text = "Drag the logo to move it. Zoom with the slider or by scrolling. What is inside the square is the logo.";
+            Mask.Data = new Avalonia.Media.CombinedGeometry(Avalonia.Media.GeometryCombineMode.Exclude,
+                new Avalonia.Media.RectangleGeometry(new Rect(0, 0, View, View)),
+                new Avalonia.Media.RectangleGeometry(new Rect(Inset, Inset, Circle, Circle)) { RadiusX = 40, RadiusY = 40 });
+            CircleOutline.IsVisible = false;
+            SquareOutline.IsVisible = true;
+            FitButton.Content = "Fit whole logo";
+            UseButton.Content = "Use this logo";
+        }
         _source = source;
         (_photo, _format) = Avatar.ToPyramid(source);
         _sharpTimer.Tick += (_, _) => DrawSharp();
@@ -85,7 +104,8 @@ public partial class PhotoCropWindow : Window
     {
         var w = _source.PixelSize.Width;
         var h = _source.PixelSize.Height;
-        _baseScale = Circle / Math.Min(w, h);
+        // A photo just covers the circle; a logo just fits inside the square
+        _baseScale = Circle / (_logo ? Math.Max(w, h) : Math.Min(w, h));
         Photo.Source = _source;
         var wasReady = _ready;
         _ready = false;
@@ -104,8 +124,9 @@ public partial class PhotoCropWindow : Window
     {
         var w = _source.PixelSize.Width * Scale;
         var h = _source.PixelSize.Height * Scale;
-        _left = Math.Min(Inset, Math.Max(Inset + Circle - w, _left));
-        _top = Math.Min(Inset, Math.Max(Inset + Circle - h, _top));
+        // A logo smaller than the square stays in its middle on that side
+        _left = _logo && w <= Circle ? Inset + (Circle - w) / 2 : Math.Min(Inset, Math.Max(Inset + Circle - w, _left));
+        _top = _logo && h <= Circle ? Inset + (Circle - h) / 2 : Math.Min(Inset, Math.Max(Inset + Circle - h, _top));
         Photo.Width = w;
         Photo.Height = h;
         Canvas.SetLeft(Photo, _left);
@@ -114,7 +135,7 @@ public partial class PhotoCropWindow : Window
         // The clean view is drawn again once the photo stops moving
         SharpView.IsVisible = false;
         _sharpTimer.Stop();
-        _sharpTimer.Start();
+        if (!_logo) _sharpTimer.Start();       // a logo is small: the quick view is enough
     }
 
     // The whole square view, drawn from the photo's real pixels at the screen's own resolution (Retina too)
@@ -175,8 +196,26 @@ public partial class PhotoCropWindow : Window
 
     private void Cancel_Click(object? sender, RoutedEventArgs e) => Close();
 
+    // What is inside the square, drawn at 256 x 256 and kept as a PNG (the space around the logo stays clear)
+    private byte[] RenderLogo()
+    {
+        var k = LogoSize / Circle;
+        using var bitmap = new RenderTargetBitmap(new PixelSize(LogoSize, LogoSize), new Vector(96, 96));
+        using (var ctx = bitmap.CreateDrawingContext())
+        {
+            var size = _source.PixelSize;
+            ctx.DrawImage(_source, new Rect(0, 0, size.Width, size.Height),
+                          new Rect((_left - Inset) * k, (_top - Inset) * k, size.Width * Scale * k, size.Height * Scale * k));
+        }
+        using var ms = new MemoryStream();
+        bitmap.Save(ms);
+        return ms.ToArray();
+    }
+
     private async void Use_Click(object? sender, RoutedEventArgs e)
     {
+        if (_logo) { Result = RenderLogo(); Close(); return; }
+
         // The circle's square, in the photo's own pixels
         var x = (Inset - _left) / Scale;
         var y = (Inset - _top) / Scale;

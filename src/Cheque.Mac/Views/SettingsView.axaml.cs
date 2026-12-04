@@ -34,11 +34,43 @@ public partial class SettingsView : UserControl
     {
         try
         {
-            var (on, hasKey) = await Task.Run(() => Db.PhotoReading().Load());
+            var ai = Db.PhotoReading();
+            var ((on, hasKey), (model, provider)) = await Task.Run(() => (ai.Load(), ai.Details()));
             AiCheck.IsChecked = on;
-            AiKeyHint.Text = hasKey ? "A key is saved. Leave the box empty to keep it, or paste a new one." : "No key saved yet.";
+            AiModelBox.Text = model ?? "";
+            AiKeyHint.Text = hasKey ? $"A key is saved{(provider != null ? $" ({provider})" : "")}. Leave the box empty to keep it, or paste a new one."
+                                    : "No key saved yet.";
         }
         catch { AiKeyHint.Text = "Not available until the main PC is updated to this version."; }
+    }
+
+    // Checks the key typed in the box (or the saved one) with one tiny test picture
+    private async void AiTest_Click(object? sender, RoutedEventArgs e)
+    {
+        var typed = (AiKeyBox.Text ?? "").Trim();
+        var model = AiModelBox.Text;
+        AiTestButton.IsEnabled = false;
+        AiMessage.Foreground = new SolidColorBrush(Color.Parse("#667085"));
+        AiMessage.Text = "Testing… this takes a few seconds.";
+        try
+        {
+            var key = typed.Length > 0 ? typed : await Task.Run(() => Db.PhotoReading().StoredKey());
+            if (string.IsNullOrEmpty(key))
+            {
+                AiMessage.Foreground = new SolidColorBrush(Color.Parse("#B42318"));
+                AiMessage.Text = "Paste an API key in the box first (or save one).";
+                return;
+            }
+            var result = await Cheque.Data.ChequePhotoAi.TestAsync(key, model);
+            AiMessage.Foreground = new SolidColorBrush(Color.Parse("#027A48"));
+            AiMessage.Text = "\u2713  " + result + (typed.Length > 0 ? " Click Save to keep this key." : "");
+        }
+        catch (Exception ex)
+        {
+            AiMessage.Foreground = new SolidColorBrush(Color.Parse("#B42318"));
+            AiMessage.Text = "\u26A0  Not working: " + ex.Message;
+        }
+        finally { AiTestButton.IsEnabled = true; }
     }
 
     private async void AiSave_Click(object? sender, RoutedEventArgs e)
@@ -46,9 +78,10 @@ public partial class SettingsView : UserControl
         AiMessage.Text = "";
         var on = AiCheck.IsChecked == true;
         var key = AiKeyBox.Text;
+        var model = AiModelBox.Text;
         try
         {
-            await Task.Run(() => Db.PhotoReading().Save(on, key));
+            await Task.Run(() => Db.PhotoReading().Save(on, key, model));
             AiKeyBox.Text = "";
             AiMessage.Foreground = new SolidColorBrush(Color.Parse("#027A48"));
             AiMessage.Text = on ? "Saved. Cheque photos are read with AI." : "Saved. Cheque photos are not sent online.";

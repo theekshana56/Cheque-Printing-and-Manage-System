@@ -33,31 +33,11 @@
                 </DockPanel>
             </Border>
 
-            <!-- Greeting -->
-            <Border CornerRadius="12" Padding="22,16">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                        <GradientStop Color="#0F4C81" Offset="0"/>
-                        <GradientStop Color="#1D6FB8" Offset="1"/>
-                    </LinearGradientBrush>
-                </Border.Background>
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button Background="#26FFFFFF" Foreground="White" Click="Find_Click">Find</Button>
-                        <Button Background="White" Foreground="#0F4C81" FontWeight="SemiBold" Click="Write_Click">+ Write cheque</Button>
-                    </StackPanel>
-                    <StackPanel>
-                        <TextBlock x:Name="GreetingText" FontSize="20" FontWeight="SemiBold" Foreground="White"/>
-                        <TextBlock x:Name="SummaryText" Foreground="#E1ECF8" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                    </StackPanel>
-                </DockPanel>
-            </Border>
-
             <Border x:Name="AlertBox" Background="#FFFAEB" BorderBrush="#FEDF89" BorderThickness="1" CornerRadius="8" Padding="12,8" IsVisible="False">
                 <TextBlock x:Name="AlertText" TextWrapping="Wrap" Foreground="#93370D"/>
             </Border>
 
-            <!-- Numbers -->
+            <!-- Today in numbers (click one to open that list) -->
             <Grid x:Name="Tiles" ColumnDefinitions="*,12,*,12,*,12,*">
                 <Border Classes="tile" Tag="DRAFT" PointerReleased="Tile_Released">
                     <StackPanel>
@@ -68,8 +48,10 @@
                 <Border Grid.Column="2" Classes="tile" Tag="PRINTED" PointerReleased="Tile_Released">
                     <StackPanel>
                         <TextBlock Text="Printed today" Classes="hint"/>
-                        <TextBlock x:Name="PrintedNumber" Classes="number" Text="–"/>
-                        <TextBlock x:Name="PrintedSub" FontSize="12" FontWeight="SemiBold" Foreground="#027A48"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock x:Name="PrintedNumber" Classes="number" Text="–"/>
+                            <TextBlock x:Name="PrintedSub" FontSize="12" FontWeight="SemiBold" Foreground="#027A48" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
                 <Border Grid.Column="4" Classes="tile" Tag="VOID" PointerReleased="Tile_Released">
@@ -86,8 +68,8 @@
                 </Border>
             </Grid>
 
-            <Grid ColumnDefinitions="*,12,*">
-                <!-- Payments due -->
+            <Grid ColumnDefinitions="5*,12,9*">
+                <!-- Payments due: click one to fill the cheque form -->
                 <Border Classes="card" Padding="16,12">
                     <StackPanel>
                         <DockPanel>
@@ -99,8 +81,9 @@
                         <ItemsControl x:Name="DueList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
-                                        <Border Width="38" Height="38" CornerRadius="9" Background="{Binding Converter={x:Static local:DueColorConverter.Fill}}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,6" Background="Transparent" Cursor="Hand"
+                                          PointerReleased="Due_Released" ToolTip.Tip="Click to write this cheque">
+                                        <Border Width="34" Height="34" CornerRadius="8" Background="{Binding Converter={x:Static local:DueColorConverter.Fill}}">
                                             <TextBlock Text="{Binding Date.Day}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                        Foreground="{Binding Converter={x:Static local:DueColorConverter.Text}}"/>
                                         </Border>
@@ -116,41 +99,107 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Right column -->
-                <StackPanel Grid.Column="2" Spacing="12">
-                    <Border x:Name="RecentCard" Classes="card" Padding="16,12" IsVisible="False">
-                        <StackPanel>
+                <!-- Right column: the cheque form (write and print straight from here) -->
+                <Border x:Name="QuickCard" Grid.Column="2" Classes="card" Padding="16,12">
+                    <StackPanel>
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" Background="{StaticResource AccentSoftBrush}" CornerRadius="6" Padding="8,2"
+                                    VerticalAlignment="Center">
+                                <TextBlock x:Name="QuickNumber" Text="No. –" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{StaticResource AccentBrush}"/>
+                            </Border>
+                            <TextBlock Text="Write and print a cheque" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,2,0,0"
+                                   Text="Fill it in and print. Or click a payment on the left to fill it for you."/>
+
+                        <Border x:Name="QuickPlanBar" IsVisible="False" Margin="0,8,0,0" Padding="10,5" CornerRadius="8"
+                                Background="{StaticResource AccentSoftBrush}">
                             <DockPanel>
-                                <Button DockPanel.Dock="Right" Classes="link" Click="Activity_Click">Activity log</Button>
-                                <TextBlock Text="Latest activity" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
+                                <Button DockPanel.Dock="Right" Classes="link" Padding="0" Click="QuickClear_Click">Clear</Button>
+                                <TextBlock x:Name="QuickPlanText" FontSize="12" Foreground="{StaticResource AccentBrush}"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                             </DockPanel>
-                            <TextBlock x:Name="EmptyRecent" Classes="hint" Text="Nothing has happened yet." IsVisible="False"/>
-                            <ItemsControl x:Name="RecentList" Margin="0,6,0,0">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Margin="0,0,0,8">
-                                            <TextBlock Text="{Binding Sentence}" TextWrapping="Wrap"/>
-                                            <TextBlock Classes="hint" FontSize="12">
-                                                <Run Text="{Binding Who}"/><Run Text="  ·  "/><Run Text="{Binding WhenText}"/>
-                                            </TextBlock>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock x:Name="LogStatusText" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                        </StackPanel>
-                    </Border>
-                    <Border Classes="card" Padding="16,12">
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="Quick links" FontWeight="SemiBold" FontSize="15"/>
-                            <Button Classes="link" Padding="0,2" Click="Notifications_Click">
-                                <TextBlock x:Name="NotifyHint" Text="Notifications"/>
-                            </Button>
-                            <Button Classes="link" Padding="0,2" Click="Backup_Click">Backup</Button>
-                            <Button Classes="link" Padding="0,2" Click="Drafts_Click">Drafts waiting to print</Button>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
+                        </Border>
+
+                        <Grid ColumnDefinitions="3*,12,2*">
+                            <StackPanel>
+                                <TextBlock Text="Bank account and cheque book" Classes="label"/>
+                                <ComboBox x:Name="QuickBook" HorizontalAlignment="Stretch" SelectionChanged="QuickBook_Changed">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Date" Classes="label"/>
+                                <CalendarDatePicker x:Name="QuickDate" HorizontalAlignment="Stretch"
+                                                    SelectedDateChanged="QuickDate_Changed"/>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock x:Name="QuickNoBooks" Classes="hint" Foreground="{StaticResource DangerBrush}" Margin="0,6,0,0"
+                                   IsVisible="False" TextWrapping="Wrap"
+                                   Text="There is no cheque book with unused numbers. Add one under Bank accounts › Cheque books."/>
+
+                        <Grid ColumnDefinitions="3*,12,2*">
+                            <StackPanel>
+                                <TextBlock Text="Payee" Classes="label"/>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <AutoCompleteBox x:Name="QuickPayee" FilterMode="Contains" MinimumPrefixLength="0"
+                                                     Watermark="Type or choose the payee"
+                                                     TextChanged="QuickPayee_TextChanged" SelectionChanged="QuickPayee_Changed"/>
+                                    <Button Grid.Column="1" Classes="link" Margin="8,0,0,0" Click="QuickNewPayee_Click">+ New</Button>
+                                </Grid>
+                                <TextBlock Text="Memo (not printed)" Classes="label"/>
+                                <TextBox x:Name="QuickMemo" MaxLength="200"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Amount (LKR)" Classes="label"/>
+                                <TextBox x:Name="QuickAmount" Watermark="e.g. 25,000.00" FontWeight="SemiBold"
+                                         TextChanged="QuickAmount_Changed" KeyDown="QuickAmount_KeyDown"/>
+                                <!-- The amount as it prints: in words and in figures -->
+                                <Border Margin="0,8,0,0" Padding="10,6" CornerRadius="8" MinHeight="62" Background="#FAFBFD"
+                                        BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                                    <StackPanel>
+                                        <TextBlock x:Name="PreviewFigure" Text="—" FontWeight="SemiBold" FontSize="13"
+                                                   Foreground="{StaticResource AccentBrush}"/>
+                                        <TextBlock x:Name="PreviewWords" FontSize="11" FontStyle="Italic" TextWrapping="Wrap"
+                                                   Foreground="#475467" Margin="0,2,0,0" Text="Type the amount, for example 1,250.50"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border x:Name="QuickErrorBanner" Classes="error" Margin="0,10,0,0" IsVisible="False">
+                            <TextBlock x:Name="QuickErrorText" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+                        </Border>
+                        <TextBlock x:Name="QuickDoneText" IsVisible="False" Margin="0,10,0,0" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="#027A48" TextWrapping="Wrap"/>
+
+                        <DockPanel Margin="0,12,0,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+                                <Button x:Name="QuickSaveButton" Classes="secondary" Click="QuickSave_Click">Save draft</Button>
+                                <Button x:Name="QuickPrintButton" Classes="primary" Click="QuickPrint_Click">Save and print</Button>
+                            </StackPanel>
+                            <Button Classes="link" Padding="0" VerticalAlignment="Center" HorizontalAlignment="Left" Click="QuickMore_Click"
+                                    ToolTip.Tip="Open the full cheque window: invoice number, files and another cheque number">More options…</Button>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Shown instead of the cheque form to people who may not write cheques -->
+                <Border x:Name="ActionsCard" Grid.Column="2" Classes="card" Padding="16,12" IsVisible="False">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Quick links" FontWeight="SemiBold" FontSize="15"/>
+                        <Button Classes="link" Padding="0,2" Click="Notifications_Click">
+                            <TextBlock x:Name="NotifyHint" Text="Notifications"/>
+                        </Button>
+                        <Button Classes="link" Padding="0,2" Click="Backup_Click">Backup</Button>
+                        <Button Classes="link" Padding="0,2" Click="Drafts_Click">Drafts waiting to print</Button>
+                    </StackPanel>
+                </Border>
             </Grid>
         </StackPanel>
     </ScrollViewer>

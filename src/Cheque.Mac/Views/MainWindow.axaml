@@ -7,10 +7,12 @@
         <!-- The account button at the top right: a white pill with the photo, name and role -->
         <Style Selector="Button.me">
             <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#B0B8C4"/>
-            <Setter Property="BorderThickness" Value="1.5"/>
-            <Setter Property="CornerRadius" Value="26"/>
-            <Setter Property="Padding" Value="4,4,14,4"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="21"/>
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="Padding" Value="5,0,14,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.me:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="#F4F8FC"/>
@@ -38,32 +40,153 @@
         <Style Selector="Button.menuitem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="#F2F4F7"/>
         </Style>
+        <!-- The menu: icon and name of each item, and the narrow/wide button -->
+        <Style Selector="TextBlock.navicon">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.navlabel">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="Button.sideicon">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.sideicon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#F2F4F7"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+        </Style>
+        <!-- The small round buttons in the top bar -->
+        <Style Selector="Button.pill">
+            <Setter Property="CornerRadius" Value="21"/>
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
     </Window.Styles>
-    <Grid ColumnDefinitions="240,*">
+    <Grid x:Name="RootGrid" ColumnDefinitions="Auto,*">
 
-        <!-- Menu -->
-        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
-            <DockPanel Margin="14,20,14,16">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="6,0,0,14">
-                    <Image Source="avares://ChequeSystem/Assets/logo.png" Width="40" Height="40"/>
-                    <TextBlock Text="Cheque System" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <!-- Menu, in groups. The button at the top narrows it to icons only (the names show on hover). -->
+        <Border x:Name="Sidebar" Width="240" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
+            <!-- The menu slides to its new width (a quarter of a second) -->
+            <Border.Transitions>
+                <Transitions>
+                    <DoubleTransition Property="Width" Duration="0:0:0.26" Easing="CubicEaseInOut"/>
+                </Transitions>
+            </Border.Transitions>
+            <DockPanel x:Name="SideDock" Margin="14,20,14,16">
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="6,0,0,14">
+                    <!-- When the menu is narrow only the logo shows here: click it to make the menu wide again -->
+                    <StackPanel x:Name="BrandPanel" Orientation="Horizontal" Spacing="10" Background="Transparent"
+                                PointerReleased="Brand_Released">
+                        <Image Source="avares://ChequeSystem/Assets/logo.png" Width="40" Height="40"/>
+                        <TextBlock x:Name="BrandText" Text="Cheque System" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Button x:Name="CollapseButton" Grid.Column="1" Classes="sideicon" Click="Collapse_Click"
+                            ToolTip.Tip="Make the menu narrow">◧</Button>
+                </Grid>
+
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <Border Height="1" Background="{StaticResource LineBrush}" Margin="4,0,4,12"/>
+                    <!-- The main thing this program does, one click away on every page -->
+                    <Button x:Name="SideWriteButton" Classes="primary" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" Padding="12,9" Click="SideWrite_Click" ToolTip.Placement="Right"
+                            ToolTip.Tip="Write a new cheque">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="+" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="SideWriteText" Text="Write a cheque" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
-
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="2">
-                    <Button x:Name="HomeNav" Classes="nav" Tag="home" Click="Nav_Click">Home</Button>
-                    <Button x:Name="ChequesNav" Classes="nav" Tag="cheques" Click="Nav_Click">Cheques</Button>
-                    <Button x:Name="CalendarNav" Classes="nav" Tag="calendar" Click="Nav_Click">Calendar</Button>
-                    <Button x:Name="NotificationsNav" Classes="nav" Tag="notifications" Click="Nav_Click">Notifications</Button>
-                    <Button x:Name="PayeesNav" Classes="nav" Tag="payees" Click="Nav_Click">Payees</Button>
-                    <Button x:Name="BanksNav" Classes="nav" Tag="banks" Click="Nav_Click">Bank accounts</Button>
-                    <Button x:Name="BackupNav" Classes="nav" Tag="backup" Click="Nav_Click">Backup</Button>
-                    <Button x:Name="ActivityNav" Classes="nav" Tag="activity" Click="Nav_Click">Activity log</Button>
-                    <Button x:Name="ReportsNav" Classes="nav" Tag="reports" Click="Nav_Click">Reports</Button>
-                    <Button x:Name="UsersNav" Classes="nav" Tag="users" Click="Nav_Click">Users</Button>
-                    <Button x:Name="SettingsNav" Classes="nav" Tag="settings" Click="Nav_Click">Settings</Button>
-                    <Button x:Name="PrintTestNav" Classes="nav" Tag="printtest" Click="Nav_Click">Printer test</Button>
+                <StackPanel x:Name="NavPanel" Spacing="2">
+                    <Button x:Name="HomeNav" Classes="nav" Tag="home" Click="Nav_Click" ToolTip.Placement="Right">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="⌂" Classes="navicon"/>
+                            <TextBlock Text="Home" Classes="navlabel"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ChequesNav" Classes="nav" Tag="cheques" Click="Nav_Click" ToolTip.Placement="Right">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="✎" Classes="navicon"/>
+                            <TextBlock Text="Cheques" Classes="navlabel"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CalendarNav" Classes="nav" Tag="calendar" Click="Nav_Click" ToolTip.Placement="Right">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="▦" Classes="navicon"/>
+                            <TextBlock Text="Calendar" Classes="navlabel"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="NotificationsNav" Classes="nav" Tag="notifications" Click="Nav_Click" ToolTip.Placement="Right">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="✉" Classes="navicon"/>
+                            <TextBlock x:Name="NotificationsLabel" Text="Notifications" Classes="navlabel"/>
+                        </StackPanel>
+                    </Button>
+                    <Border Height="1" Background="{StaticResource LineBrush}" Margin="4,8"/>
+                    <Button x:Name="PayeesNav" Classes="nav" Tag="payees" Click="Nav_Click" ToolTip.Placement="Right">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="☺" Classes="navicon"/>
+                            <TextBlock Text="Payees" Classes="navlabel"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="BanksNav" Classes="nav" Tag="banks" Click="Nav_Click" ToolTip.Placement="Right">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="⌸" Classes="navicon"/>
+                            <TextBlock Text="Bank accounts" Classes="navlabel"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ReportsNav" Classes="nav" Tag="reports" Click="Nav_Click" ToolTip.Placement="Right">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="▤" Classes="navicon"/>
+                            <TextBlock Text="Reports" Classes="navlabel"/>
+                        </StackPanel>
+                    </Button>
+                    <Border Height="1" Background="{StaticResource LineBrush}" Margin="4,8"/>
+                    <Button x:Name="BackupNav" Classes="nav" Tag="backup" Click="Nav_Click" ToolTip.Placement="Right">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="⇪" Classes="navicon"/>
+                            <TextBlock Text="Backup" Classes="navlabel"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ActivityNav" Classes="nav" Tag="activity" Click="Nav_Click" ToolTip.Placement="Right">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="☰" Classes="navicon"/>
+                            <TextBlock Text="Activity log" Classes="navlabel"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="UsersNav" Classes="nav" Tag="users" Click="Nav_Click" ToolTip.Placement="Right">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="☻" Classes="navicon"/>
+                            <TextBlock Text="Users" Classes="navlabel"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="SettingsNav" Classes="nav" Tag="settings" Click="Nav_Click" ToolTip.Placement="Right">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="⚙" Classes="navicon"/>
+                            <TextBlock Text="Settings" Classes="navlabel"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="PrintTestNav" Classes="nav" Tag="printtest" Click="Nav_Click" ToolTip.Placement="Right">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="⎙" Classes="navicon"/>
+                            <TextBlock Text="Printer test" Classes="navlabel"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
                 </ScrollViewer>
             </DockPanel>
@@ -75,14 +198,11 @@
                 <Button x:Name="MeButton" DockPanel.Dock="Right" Classes="me" VerticalAlignment="Center" Margin="12,0,0,0"
                         ToolTip.Tip="Your account">
                     <StackPanel Orientation="Horizontal">
-                        <Border CornerRadius="21" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2" Padding="1"
-                                VerticalAlignment="Center">
-                            <ContentControl x:Name="AvatarHost" Width="36" Height="36"/>
-                        </Border>
-                        <StackPanel Margin="10,0,10,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="UserText" FontSize="14" FontWeight="SemiBold" MaxWidth="170" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock x:Name="RoleText" FontSize="12" FontWeight="Normal" Foreground="{StaticResource TextSecondaryBrush}"
-                                       MaxWidth="170" TextTrimming="CharacterEllipsis"/>
+                        <ContentControl x:Name="AvatarHost" Width="32" Height="32" VerticalAlignment="Center"/>
+                        <StackPanel Margin="8,0,8,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="UserText" FontSize="13" FontWeight="SemiBold" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="RoleText" FontSize="11" FontWeight="Normal" Foreground="{StaticResource TextSecondaryBrush}"
+                                       MaxWidth="150" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                         <TextBlock Text="▾" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource AccentBrush}"/>
                     </StackPanel>
@@ -109,16 +229,63 @@
                         </Flyout>
                     </Button.Flyout>
                 </Button>
-                <Button DockPanel.Dock="Right" Classes="secondary" VerticalAlignment="Center" Click="Find_Click"
-                        ToolTip.Tip="Find cheques (⌘F)">Find cheques…</Button>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="CompanyTopText" FontSize="17" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="WhereTopText" Classes="hint"/>
-                </StackPanel>
+                <!-- Print drafts and Find, beside the account button, on every page -->
+                <Button DockPanel.Dock="Right" Classes="primary pill" VerticalAlignment="Center" Margin="8,0,0,0"
+                        Click="TopDrafts_Click" ToolTip.Tip="The drafts waiting to print">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="⎙" VerticalAlignment="Center"/>
+                        <TextBlock Text="Print drafts" VerticalAlignment="Center"/>
+                        <Border x:Name="DraftCountBadge" IsVisible="False" Background="#33FFFFFF" CornerRadius="9" MinWidth="20"
+                                Height="18" Padding="6,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="DraftCountText" FontSize="11" FontWeight="Bold" Foreground="White"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </StackPanel>
+                </Button>
+                <Button DockPanel.Dock="Right" Classes="secondary pill" VerticalAlignment="Center" Margin="8,0,0,0" Click="Find_Click"
+                        ToolTip.Tip="Find cheques (⌘F)">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="⌕" VerticalAlignment="Center"/>
+                        <TextBlock Text="Find" VerticalAlignment="Center"/>
+                        <Border Background="#F2F4F7" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="5"
+                                Padding="5,0" VerticalAlignment="Center">
+                            <TextBlock Text="⌘F" FontFamily="Menlo, Consolas, monospace" FontSize="11" FontWeight="Normal"
+                                       Foreground="{StaticResource TextSecondaryBrush}"/>
+                        </Border>
+                    </StackPanel>
+                </Button>
+
+                <!-- The company: its logo (the Admin clicks it to add or change one), name and where its data is -->
+                <Border x:Name="CompanyCard" HorizontalAlignment="Left" VerticalAlignment="Center" Background="White"
+                        CornerRadius="14" Padding="6,6,18,6" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                        PointerReleased="CompanyCard_Released">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Border x:Name="CompanyLogoBox" Width="46" Height="46" CornerRadius="12" ClipToBounds="True"
+                                Background="{StaticResource AccentSoftBrush}">
+                            <Grid>
+                                <TextBlock x:Name="CompanyInitials" FontSize="15" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Image x:Name="CompanyLogoImage" Stretch="UniformToFill"/>
+                            </Grid>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center" MaxWidth="320">
+                            <TextBlock x:Name="CompanyTopText" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
+                                <Ellipse Width="7" Height="7" Fill="#12B76A" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="WhereTopText" Classes="hint" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
             </DockPanel>
             <ContentControl x:Name="PageHost" Grid.Row="1" Margin="32,16,32,8"/>
-            <TextBlock x:Name="VersionText" Grid.Row="2" Classes="hint" FontSize="11"
-                       HorizontalAlignment="Right" Margin="0,0,20,10"/>
+            <!-- The program version, at the bottom right; for the Admin the activity log check beside it -->
+            <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="14" HorizontalAlignment="Right" Margin="0,0,20,10">
+                <TextBlock x:Name="LogCheckText" FontSize="11" FontWeight="SemiBold" IsVisible="False" Cursor="Hand"
+                           VerticalAlignment="Center" PointerReleased="LogCheck_Released"
+                           ToolTip.Tip="Activity log check: verified means no record has been changed. Click to open the log."/>
+                <TextBlock x:Name="VersionText" Classes="hint" FontSize="11" VerticalAlignment="Center"/>
+            </StackPanel>
 
             <!-- A short notice in the corner (payment reminders), like the Windows pop-ups -->
             <Border x:Name="ToastBox" Grid.RowSpan="3" Width="340" HorizontalAlignment="Right" VerticalAlignment="Bottom"

@@ -8,30 +8,23 @@ using Cheque.Data;
 
 namespace Cheque.Mac.Views;
 
-// The dashboard (the same numbers as Windows): what is waiting today, payments due soon, and for the Admin
-// what needs attention and the latest activity
+// The dashboard (the same as Windows): what is waiting today, payments due soon and the cheque form, so a
+// cheque can be written and printed straight away. The Admin also sees what needs attention and the log check.
 public partial class HomeView : UserControl
 {
-    private int _drafts = -1;
-    private int _due = -1;
 
     public HomeView()
     {
         InitializeComponent();
-        var hour = DateTime.Now.Hour;
-        GreetingText.Text = $"{(hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening")}, {Session.DisplayName}";
-        SummaryText.Text = DateTime.Today.ToString("dddd, d MMMM yyyy", CultureInfo.InvariantCulture);
         AttentionTile.IsVisible = Session.IsAdmin;
-        RecentCard.IsVisible = Session.IsAdmin;
         if (!Session.IsAdmin) Tiles.ColumnDefinitions[6].Width = new GridLength(0);
+        SetUpQuickCheque();
         AttachedToVisualTree += async (_, _) => await LoadAsync();
     }
 
     private MainWindow? Main => TopLevel.GetTopLevel(this) as MainWindow;
 
-    private void Write_Click(object? sender, RoutedEventArgs e) => Main?.ShowCheques(null, writeNew: true);
     private void Drafts_Click(object? sender, RoutedEventArgs e) => Main?.ShowCheques("DRAFT");
-    private void Find_Click(object? sender, RoutedEventArgs e) => Main?.OpenFindWindow();
     private void Backup_Click(object? sender, RoutedEventArgs e) => Main?.ShowPage("backup");
     private void Calendar_Click(object? sender, RoutedEventArgs e) => Main?.ShowPage("calendar");
     private void Notifications_Click(object? sender, RoutedEventArgs e) => Main?.ShowPage("notifications");
@@ -44,27 +37,21 @@ public partial class HomeView : UserControl
         else Main?.ShowCheques(tag);
     }
 
-    private void ShowSummary()
-    {
-        if (_drafts < 0 || _due < 0) return;
-        var parts = new List<string>();
-        if (_drafts > 0) parts.Add($"{_drafts} {(_drafts == 1 ? "draft is" : "drafts are")} waiting to print");
-        if (_due > 0) parts.Add($"{_due} {(_due == 1 ? "payment is" : "payments are")} due soon");
-        SummaryText.Text = DateTime.Today.ToString("dddd, d MMMM yyyy", CultureInfo.InvariantCulture) + "   ·   " +
-                           (parts.Count == 0 ? "Everything is up to date." : string.Join(", and ", parts) + ".");
-    }
-
     private async Task LoadAsync()
     {
-        var isAdmin = Session.IsAdmin;
         _ = LoadDueAsync();
         _ = LoadNotificationCountAsync();
+        await LoadNumbersAsync();
+    }
+
+    // The drafts count (in the greeting), the alerts and the activity log check (again after a cheque is written here)
+    private async Task LoadNumbersAsync()
+    {
+        var isAdmin = Session.IsAdmin;
         _ = LoadTickerAsync();
         try
         {
             var data = await Task.Run(() => new DashboardService(Db.Open, Session.UserName).Load(isAdmin));
-            _drafts = data.DraftsWaiting;
-            ShowSummary();
             DraftsNumber.Text = data.DraftsWaiting.ToString(CultureInfo.InvariantCulture);
             PrintedNumber.Text = data.PrintedToday.ToString(CultureInfo.InvariantCulture);
             PrintedSub.Text = data.PrintedTodayCents > 0 ? $"{Money.Currency} {Money.Format(data.PrintedTodayCents)}" : "";
@@ -77,11 +64,9 @@ public partial class HomeView : UserControl
 
             if (!isAdmin) return;
             AttentionNumber.Text = data.NeedAttentionToday.ToString(CultureInfo.InvariantCulture);
-            if (data.NeedAttentionToday > 0) AttentionNumber.Foreground = Brush.Parse("#B54708");
-            LogStatusText.Text = data.LogOk ? "✓ Activity log verified: nothing has been changed" : $"⚠ Activity log altered at entry #{data.LogBrokenAt}";
-            LogStatusText.Foreground = Brush.Parse(data.LogOk ? "#027A48" : "#B42318");
-            RecentList.ItemsSource = data.Recent.Take(2).ToList();
-            EmptyRecent.IsVisible = data.Recent.Count == 0;
+            AttentionNumber.Foreground = Brush.Parse(data.NeedAttentionToday > 0 ? "#B54708" : "#101828");
+            // The activity log check sits beside the version number, at the bottom of the window
+            Main?.ShowLogCheck(data.LogOk, data.LogBrokenAt);
         }
         catch (Exception ex)
         {
@@ -95,8 +80,6 @@ public partial class HomeView : UserControl
         try
         {
             var due = await Task.Run(() => Db.Calendar().DueSoon(DateTime.Today));
-            _due = due.Count;
-            ShowSummary();
             DueEmpty.IsVisible = due.Count == 0;
             if (due.Count == 0) { DueList.ItemsSource = null; return; }
             DueTitle.Text = due.Any(i => i.Kind == CalendarItem.Overdue) ? "Payments need attention" : "Payments due soon";
@@ -105,8 +88,6 @@ public partial class HomeView : UserControl
         }
         catch
         {
-            _due = 0;
-            ShowSummary();
             DueSummary.Text = "The calendar could not be read just now.";
         }
     }

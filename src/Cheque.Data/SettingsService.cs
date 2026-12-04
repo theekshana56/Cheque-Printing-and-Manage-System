@@ -190,4 +190,36 @@ public class SettingsService
         tx.Commit();
     }
 
+    // ===== The company logo, shown at the top of every page (a small PNG, kept with the company's data) =====
+
+    private const string LogoKey = "company_logo";
+    public const int MaxLogoBytes = 200 * 1024;
+
+    public byte[]? CompanyLogo()
+    {
+        using var conn = _open();
+        var text = conn.ExecuteScalar<string?>("SELECT setting_value FROM app_setting WHERE setting_key = @key", new { key = LogoKey });
+        if (string.IsNullOrEmpty(text)) return null;
+        try { return Convert.FromBase64String(text); }
+        catch (FormatException) { return null; }
+    }
+
+    // null removes the logo
+    public void SaveCompanyLogo(byte[]? png)
+    {
+        if (png != null && png.Length > MaxLogoBytes)
+            throw new ArgumentException("That logo is too large. Please choose a smaller picture.");
+
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+        if (png == null)
+            conn.Execute("DELETE FROM app_setting WHERE setting_key = @key", new { key = LogoKey }, tx);
+        else
+            conn.Execute(
+                @"INSERT INTO app_setting (setting_key, setting_value) VALUES (@key, @value)
+                  ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value",
+                new { key = LogoKey, value = Convert.ToBase64String(png) }, tx);
+        new AuditWriter(conn).Write(_user, "SETTINGS_CHANGED", png == null ? "Company logo removed" : "Company logo changed", tx);
+        tx.Commit();
+    }
 }

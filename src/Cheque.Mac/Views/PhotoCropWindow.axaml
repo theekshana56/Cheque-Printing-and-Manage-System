@@ -4,8 +4,8 @@
         Title="Position your photo" SizeToContent="WidthAndHeight" CanResize="False"
         WindowStartupLocation="CenterOwner">
     <StackPanel Width="320" Margin="28,24">
-        <TextBlock Text="Position your photo" Classes="title"/>
-        <TextBlock Classes="hint" Margin="0,4,0,0"
+        <TextBlock x:Name="TitleText" Text="Position your photo" Classes="title"/>
+        <TextBlock x:Name="SubtitleText" Classes="hint" Margin="0,4,0,0" TextWrapping="Wrap"
                    Text="Drag the photo to move it. Zoom with the slider or by scrolling. What is inside the circle is your picture."/>
 
         <!-- The photo under a round window: what is inside the circle is kept -->
@@ -17,7 +17,7 @@
                 <!-- The same view drawn cleanly (no little squares when zoomed in), shown as soon as the photo stops moving -->
                 <Image x:Name="SharpView" Width="320" Height="320" Stretch="Fill" IsHitTestVisible="False" IsVisible="False"
                        RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                <Path IsHitTestVisible="False" Fill="#99101828">
+                <Path x:Name="Mask" IsHitTestVisible="False" Fill="#99101828">
                     <Path.Data>
                         <CombinedGeometry GeometryCombineMode="Exclude">
                             <CombinedGeometry.Geometry1>
@@ -29,7 +29,10 @@
                         </CombinedGeometry>
                     </Path.Data>
                 </Path>
-                <Ellipse IsHitTestVisible="False" Width="300" Height="300" Stroke="White" StrokeThickness="2"/>
+                <Ellipse x:Name="CircleOutline" IsHitTestVisible="False" Width="300" Height="300" Stroke="White" StrokeThickness="2"/>
+                <!-- For a logo: a rounded square, like the place it is shown in -->
+                <Rectangle x:Name="SquareOutline" IsHitTestVisible="False" Width="300" Height="300" RadiusX="40" RadiusY="40"
+                           Stroke="White" StrokeThickness="2" IsVisible="False"/>
             </Grid>
         </Border>
 
@@ -43,13 +46,13 @@
                    Text="This photo is small, so it can only be zoomed in a little before it gets blurry. A larger photo gives a sharper picture."/>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8" Margin="0,4,0,0">
-            <Button Classes="link" Click="Fit_Click" ToolTip.Tip="Zoom out and put the photo in the middle">Fit whole photo</Button>
+            <Button x:Name="FitButton" Classes="link" Click="Fit_Click" ToolTip.Tip="Zoom out and put the photo in the middle">Fit whole photo</Button>
             <Button Classes="link" Click="Rotate_Click" ToolTip.Tip="Turn the photo a quarter to the right">Rotate</Button>
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,18,0,0">
             <Button Classes="secondary" IsCancel="True" Click="Cancel_Click">Cancel</Button>
-            <Button Classes="primary" IsDefault="True" Click="Use_Click">Use this photo</Button>
+            <Button x:Name="UseButton" Classes="primary" IsDefault="True" Click="Use_Click">Use this photo</Button>
         </StackPanel>
     </StackPanel>
 </Window>

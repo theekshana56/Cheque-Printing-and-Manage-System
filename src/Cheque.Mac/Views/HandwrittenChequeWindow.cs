@@ -191,15 +191,16 @@ public class HandwrittenChequeWindow : Window
         _status.Text = "Reading the photo…";
         try
         {
-            var key = await Task.Run(() => Db.PhotoReading().ApiKey());
+            var ai = Db.PhotoReading();
+            var (key, model) = await Task.Run(() => (ai.ApiKey(), ai.Details().Model));
             if (key == null)
             {
                 _status.Text = "Reading photos with AI is turned off. Type the details from the photo.";
                 return;
             }
-            var reading = await ChequePhotoAi.ReadAsync(key, _photo, "image/png");
+            var reading = await ChequePhotoAi.ReadAsync(key, _photo, "image/png", model);
             var found = Fill(reading);
-            _status.Text = "Read by AI. " + (found.Length == 0
+            _status.Text = $"Read by {ChequePhotoAi.ProviderName(key)}. " + (found.Length == 0
                 ? "Nothing could be read clearly: type the details from the photo."
                 : $"Found {found}. Check every detail against the photo, and type what is missing.");
         }

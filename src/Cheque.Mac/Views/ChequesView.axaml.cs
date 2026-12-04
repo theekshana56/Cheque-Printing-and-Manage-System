@@ -156,14 +156,64 @@ public partial class ChequesView : UserControl
     private void HeaderMore_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button button) return;
-        var menu = new MenuFlyout();
-        var handwritten = new MenuItem { Header = "Add handwritten cheque (from a photo)…" };
-        handwritten.Click += (_, _) => Handwritten_Click(sender, e);
-        var spoil = new MenuItem { Header = "Skip a damaged leaf…" };
-        spoil.Click += (_, _) => Spoil_Click(sender, e);
-        menu.Items.Add(handwritten);
-        menu.Items.Add(spoil);
-        menu.ShowAt(button);
+        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+
+        Button Row(string icon, string iconBack, string iconColour, string title, string detail, Action run)
+        {
+            var row = new Button
+            {
+                Background = Avalonia.Media.Brushes.Transparent,
+                BorderThickness = new Avalonia.Thickness(0),
+                CornerRadius = new Avalonia.CornerRadius(8),
+                Padding = new Avalonia.Thickness(12, 10),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+                Content = new Grid
+                {
+                    ColumnDefinitions = new ColumnDefinitions("40,*"),
+                    Children =
+                    {
+                        new Border
+                        {
+                            Width = 30, Height = 30, CornerRadius = new Avalonia.CornerRadius(8),
+                            Background = Avalonia.Media.Brush.Parse(iconBack), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+                            Child = new TextBlock
+                            {
+                                Text = icon, FontSize = 15, Foreground = Avalonia.Media.Brush.Parse(iconColour),
+                                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+                            }
+                        },
+                        new StackPanel
+                        {
+                            [Grid.ColumnProperty] = 1,
+                            Children =
+                            {
+                                new TextBlock { Text = title, FontWeight = Avalonia.Media.FontWeight.SemiBold, FontSize = 14 },
+                                new TextBlock { Text = detail, FontSize = 12, Opacity = 0.7, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Avalonia.Thickness(0, 2, 0, 0) }
+                            }
+                        }
+                    }
+                }
+            };
+            row.Click += (_, _) => { flyout.Hide(); run(); };
+            return row;
+        }
+
+        flyout.Content = new StackPanel
+        {
+            Width = 320,
+            Spacing = 2,
+            Children =
+            {
+                Row("\U0001F4F7", "#EEF4FF", "#1D4ED8", "Add handwritten cheque", "A blank leaf filled in by hand: add it from the photo",
+                    () => Handwritten_Click(sender, e)),
+                Row("\u26A0", "#FEF3F2", "#B42318", "Skip a damaged leaf", "Record a torn or spoiled leaf so its number is not used",
+                    () => Spoil_Click(sender, e))
+            }
+        };
+        flyout.ShowAt(button);
     }
 
     // A blank leaf that was filled in by hand: recorded from the photo the client sent

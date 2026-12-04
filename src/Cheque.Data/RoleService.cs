@@ -65,10 +65,15 @@ public class RoleService
                new { userName }, tx);
 
     // Used by the other services: stops what the user's role does not allow. The Admin is never limited.
+    // A user with a saved role is held to it. A user without one (before the Admin opened the Users page) is held to
+    // the Accountant role for what an accountant could always do; for the rest (such as cleared and returned) the
+    // screens' own rules apply, as they always did.
     internal static void Require(IDbConnection conn, IDbTransaction? tx, string userName, string permission, long? amountCents = null)
     {
         if (string.Equals(userName, AdminUser, StringComparison.OrdinalIgnoreCase)) return;
-        var row = RoleOf(conn, tx, userName);
+        var saved = conn.QuerySingleOrDefault<RoleRow>(
+            SelectRoles + " JOIN user_role_member m ON m.role_id = r.id WHERE m.user_name = @userName", new { userName }, tx);
+        var row = saved ?? (Permissions.Standard.Contains(permission) ? RoleOf(conn, tx, userName) : null);
         if (row == null) return;                       // no roles in this database yet: the screens' own rules apply
         var access = UserAccess.From(ToRole(row));
         if (!access.Allows(permission))
