@@ -13,8 +13,6 @@ namespace Cheque.App;
 
 public partial class HomePage : UserControl
 {
-    private int _drafts = -1;
-    private int _due = -1;
 
     public HomePage() { InitializeComponent(); }
 
@@ -100,12 +98,6 @@ public partial class HomePage : UserControl
 
     private MainWindow? Main => Window.GetWindow(this) as MainWindow;
 
-    private void Write_Click(object sender, RoutedEventArgs e)
-    {
-        if (Perms.Check(Permissions.ChequeWrite, this)) Main?.GoTo("cheques", writeNew: true);
-    }
-    private void Drafts_Click(object sender, RoutedEventArgs e) => Main?.GoTo("cheques", "DRAFT");
-    private void Find_Click(object sender, RoutedEventArgs e) => Main?.OpenFind();
     private void Backup_Click(object sender, RoutedEventArgs e) => Main?.GoTo("backup");
     private void Calendar_Click(object sender, RoutedEventArgs e) => Main?.GoTo("calendar");
     private void Notifications_Click(object sender, RoutedEventArgs e) => Main?.GoTo("notifications");
@@ -119,32 +111,12 @@ public partial class HomePage : UserControl
         else Main?.GoTo("cheques", tag);
     }
 
-    private static string Greeting()
-    {
-        var hour = DateTime.Now.Hour;
-        return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-    }
-
-    // The line under the greeting: what needs doing today, in a few words
-    private void ShowSummary()
-    {
-        if (_drafts < 0 || _due < 0) return;
-        var parts = new List<string>();
-        if (_drafts > 0) parts.Add($"{_drafts} {(_drafts == 1 ? "draft is" : "drafts are")} waiting to print");
-        if (_due > 0) parts.Add($"{_due} {(_due == 1 ? "payment is" : "payments are")} due soon");
-        SummaryText.Text = parts.Count == 0
-            ? "Everything is up to date. Nothing is waiting for you."
-            : string.Join(", and ", parts) + ".";
-    }
-
     // The first few payments from the calendar that need doing soon
     private async Task LoadDueAsync()
     {
         try
         {
             var due = await Task.Run(() => AppDb.Calendar().DueSoon(DateTime.Today));
-            _due = due.Count;
-            ShowSummary();
 
             if (due.Count == 0)
             {
@@ -162,8 +134,6 @@ public partial class HomePage : UserControl
         }
         catch
         {
-            _due = 0;
-            ShowSummary();
             DueSummary.Text = "The calendar could not be read just now.";
         }
     }
@@ -182,25 +152,24 @@ public partial class HomePage : UserControl
     private async void Page_Loaded(object sender, RoutedEventArgs e)
     {
         var isAdmin = Session.Role == "admin";
-        DateText.Text = DateTime.Today.ToString("dddd, d MMMM yyyy", CultureInfo.InvariantCulture);
-        GreetingText.Text = $"{Greeting()}, {Session.DisplayName}";
+        SetUpQuickCheque();
 
         // The Accountant has three number tiles, the Admin four
         AdminTiles.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
         AttentionColumn.Width = isAdmin ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        HealthCard.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
-        RecentCard.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
 
         _ = LoadDueAsync();
         _ = LoadNotificationCountAsync();
-        _ = LoadTickerAsync();
+        await LoadNumbersAsync(isAdmin);
+    }
 
+    // The drafts count (in the banner), the alerts and the activity log check (again after a cheque is written here)
+    private async Task LoadNumbersAsync(bool isAdmin)
+    {
+        _ = LoadTickerAsync();
         try
         {
             var data = await Task.Run(() => new DashboardService(AppDb.Open, Session.UserName).Load(isAdmin));
-
-            _drafts = data.DraftsWaiting;
-            ShowSummary();
             DraftsNumber.Text = data.DraftsWaiting.ToString();
             PrintedNumber.Text = data.PrintedToday.ToString();
             PrintedSub.Text = data.PrintedTodayCents > 0 ? $"{Money.Currency} {Money.Format(data.PrintedTodayCents)}" : "";
@@ -208,11 +177,8 @@ public partial class HomePage : UserControl
 
             var notes = data.Alerts.ToList();
             if (data.BackupReminder != null) notes.Add(data.BackupReminder);
-            if (notes.Count > 0)
-            {
-                AlertText.Text = string.Join("\n", notes.Select(a => "•  " + a));
-                AlertBox.Visibility = Visibility.Visible;
-            }
+            AlertText.Text = string.Join("\n", notes.Select(a => "•  " + a));
+            AlertBox.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             if (!isAdmin) return;
 
@@ -222,22 +188,8 @@ public partial class HomePage : UserControl
             else
                 AttentionNumber.ClearValue(TextBlock.ForegroundProperty);
 
-            if (data.LogOk)
-            {
-                LogStatusText.Text = "Verified: nothing has been changed";
-                LogStatusText.Foreground = new SolidColorBrush(Color.FromRgb(0x02, 0x7A, 0x48));
-            }
-            else
-            {
-                LogStatusText.Text = $"Altered at entry #{data.LogBrokenAt}";
-                LogStatusText.Foreground = new SolidColorBrush(Color.FromRgb(0xB4, 0x23, 0x18));
-                HealthIcon.Background = new SolidColorBrush(Color.FromRgb(0xFE, 0xF3, 0xF2));
-                HealthGlyph.Text = "";
-                HealthGlyph.Foreground = new SolidColorBrush(Color.FromRgb(0xB4, 0x23, 0x18));
-            }
-
-            RecentList.ItemsSource = data.Recent.Take(15).ToList();
-            EmptyRecent.Visibility = data.Recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            // The activity log check sits beside the version number, at the bottom of the window
+            Main?.ShowLogCheck(data.LogOk, data.LogBrokenAt);
         }
         catch (Exception ex)
         {

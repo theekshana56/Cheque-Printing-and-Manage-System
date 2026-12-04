@@ -94,15 +94,21 @@
                 <StackPanel>
                     <TextBlock Text="Reading photos of handwritten cheques" Style="{StaticResource LabelStyle}"/>
                     <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap"
-                               Text="Without AI, the text recognition built into Windows reads the photo offline: good at the printed cheque number, weak at handwriting. With AI, the photo is sent to Claude (Anthropic) online, which also reads the handwritten payee, amount and date. The details are always checked before saving. AI needs internet and an API key from console.anthropic.com, with a small cost per photo."/>
+                               Text="Without AI, the text recognition built into Windows reads the photo offline: good at the printed cheque number, weak at handwriting. With AI, the photo is sent online to Google Gemini, OpenAI or Claude (Anthropic), whichever the API key is for, and the handwritten payee, amount and date are read too. The details are always checked before saving. A free Gemini key comes from aistudio.google.com (on the free plan Google may use and review the photos); OpenAI and Anthropic keys need credits."/>
                     <CheckBox x:Name="AiCheck" Content="Read cheque photos with AI (online)" Margin="0,12,0,0"/>
                     <TextBlock Text="API key" Style="{StaticResource LabelStyle}"/>
                     <PasswordBox x:Name="AiKeyBox" Width="360" HorizontalAlignment="Left" AutomationProperties.Name="AI API key"/>
                     <TextBlock x:Name="AiKeyHint" Style="{StaticResource HintStyle}" TextWrapping="Wrap"/>
+                    <TextBlock Text="Model (optional)" Style="{StaticResource LabelStyle}"/>
+                    <TextBox x:Name="AiModelBox" Width="240" HorizontalAlignment="Left" MaxLength="60" AutomationProperties.Name="AI model"/>
+                    <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap"
+                               Text="Leave empty for the usual one: gemini-3.8-flash for Gemini keys, gpt-6.1-terra for OpenAI keys, claude-sonnet-5-5 for Anthropic keys."/>
                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                         <Button Content="Save" Style="{StaticResource SecondaryButton}" Click="AiSave_Click"/>
-                        <TextBlock x:Name="AiMessage" VerticalAlignment="Center" Margin="16,0,0,0" TextWrapping="Wrap"/>
+                        <Button x:Name="AiTestButton" Content="Test AI" Style="{StaticResource SecondaryButton}" Click="AiTest_Click"
+                                Margin="10,0,0,0" ToolTip="Sends one tiny test picture to check the key and the model"/>
                     </StackPanel>
+                    <TextBlock x:Name="AiMessage" Margin="0,10,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 

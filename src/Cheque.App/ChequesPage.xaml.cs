@@ -169,17 +169,23 @@ public partial class ChequesPage : UserControl
     private void Write_Click(object sender, RoutedEventArgs e) => OpenEditor(null);
 
     // "More" next to "Write cheque": the less used ways of adding to the cheque list
+    // The menu card lines up with the right edge of the buttons (its own margin leaves room for the shadow)
     private void HeaderMore_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement button) return;
-        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        var handwritten = new MenuItem { Header = "Add handwritten cheque (from a photo)…" };
-        handwritten.Click += (_, _) => Handwritten_Click(sender, e);
-        var spoil = new MenuItem { Header = "Skip a damaged leaf…" };
-        spoil.Click += (_, _) => Spoil_Click(sender, e);
-        menu.Items.Add(handwritten);
-        menu.Items.Add(spoil);
-        menu.IsOpen = true;
+        MorePopup.HorizontalOffset = HeaderButtons.ActualWidth - (340 + 12 + 12) + 12;
+        MorePopup.IsOpen = !MorePopup.IsOpen;
+    }
+
+    private void MenuHandwritten_Click(object sender, RoutedEventArgs e)
+    {
+        MorePopup.IsOpen = false;
+        Handwritten_Click(sender, e);
+    }
+
+    private void MenuSpoil_Click(object sender, RoutedEventArgs e)
+    {
+        MorePopup.IsOpen = false;
+        Spoil_Click(sender, e);
     }
 
     // A blank leaf that was filled in by hand: recorded from the photo the client sent

@@ -48,6 +48,8 @@ public partial class MainWindow : Window
         CompanyTopText.Text = AppPaths.CompanyName;
         Cheque.Core.ChequePrintText.CompanyName = AppPaths.CompanyName;      // for a "Company name" data field on the cheque
         WhereTopText.Text = ServerConnection.IsOn ? $"Data on the main PC ({ServerConnection.ServerName})" : "On this PC";
+        ShowCompanyLogo(null);
+        Loaded += (_, _) => _ = LoadCompanyLogoAsync();
 
         // The account menu opens under the photo, lined up with its right edge (like other apps)
         AccountPopup.CustomPopupPlacementCallback = (popupSize, targetSize, _) => new[]
@@ -64,6 +66,8 @@ public partial class MainWindow : Window
         NavReports.Visibility = Perms.Show(Permissions.ReportsView);
         NavSettings.Visibility = adminOnly;
         NavUsers.Visibility = adminOnly;
+        SideWriteButton.Visibility = Perms.Show(Permissions.ChequeWrite);
+        SetMenuNarrow(MenuWasNarrow());
 
         Navigate("home");
         PreviewKeyDown += Shortcut_KeyDown;
@@ -98,6 +102,251 @@ public partial class MainWindow : Window
                   .FirstOrDefault(r => (string)r.Tag == key && r.Visibility == Visibility.Visible);
         if (nav != null && nav.IsChecked != true) nav.IsChecked = true;     // Nav_Checked opens the page
         else Navigate(key);
+    }
+
+    // ===== The menu: wide (icons and names) or narrow (icons only, the name shows beside the icon on hover) =====
+
+    private bool _menuNarrow;
+    private static string MenuFile => Path.Combine(AppPaths.DataDir, "ui", $"menu-narrow-{Session.UserName}");
+
+    private void Collapse_Click(object sender, RoutedEventArgs e) => ToggleMenu();
+
+    // The logo, when the menu is narrow: makes it wide again
+    private void Brand_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (_menuNarrow) ToggleMenu();
+    }
+
+    private void ToggleMenu()
+    {
+        SetMenuNarrow(!_menuNarrow, animate: true);
+        try
+        {
+            // Each person's choice is kept on this PC
+            Directory.CreateDirectory(Path.GetDirectoryName(MenuFile)!);
+            if (_menuNarrow) File.WriteAllText(MenuFile, "1");
+            else if (File.Exists(MenuFile)) File.Delete(MenuFile);
+        }
+        catch { /* only a preference */ }
+    }
+
+    private static bool MenuWasNarrow()
+    {
+        try { return File.Exists(MenuFile); }
+        catch { return false; }
+    }
+
+    private int _menuMove;      // the slide that is running (a second click starts a new one)
+
+    // The menu slides to its new width (a quarter of a second, only the one panel moves). The names are hidden
+    // before it narrows and shown after it has widened, so nothing is squeezed while it moves.
+    private void SetMenuNarrow(bool narrow, bool animate = false)
+    {
+        _menuNarrow = narrow;
+        var width = narrow ? 76.0 : 248.0;
+        var move = ++_menuMove;
+        if (!animate)
+        {
+            Sidebar.BeginAnimation(WidthProperty, null);
+            Sidebar.Width = width;
+            ShowMenuItems(narrow);
+            return;
+        }
+
+        if (narrow) ShowMenuItems(true);
+        var slide = new DoubleAnimation(Sidebar.ActualWidth, width, TimeSpan.FromMilliseconds(260))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+        };
+        slide.Completed += (_, _) =>
+        {
+            if (move != _menuMove) return;                  // another click came first
+            Sidebar.BeginAnimation(WidthProperty, null);
+            Sidebar.Width = width;
+            if (!narrow) ShowMenuItems(false);
+        };
+        Sidebar.BeginAnimation(WidthProperty, slide);
+    }
+
+    // Wide: the logo, the name and the button; every item with its name. Narrow: the logo and the icons only.
+    private void ShowMenuItems(bool narrow)
+    {
+        SideDock.Margin = new Thickness(narrow ? 10 : 16);
+        BrandText.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        CollapseButton.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetColumnSpan(BrandPanel, narrow ? 2 : 1);
+        BrandPanel.HorizontalAlignment = narrow ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        BrandPanel.Cursor = narrow ? Cursors.Hand : null;
+        BrandPanel.ToolTip = narrow ? NavTip("Make the menu wide") : null;
+
+        // Narrow: only the icons, in the middle
+        var label = (Style)FindResource("NavLabel");
+        var icon = (Style)FindResource("NavIcon");
+        foreach (var nav in NavPanel.Children.OfType<RadioButton>())
+        {
+            foreach (var text in Descendants(nav).OfType<TextBlock>())
+            {
+                if (text.Style == label) text.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+                else if (text.Style == icon) text.TextAlignment = narrow ? TextAlignment.Center : TextAlignment.Left;
+            }
+            nav.Padding = narrow ? new Thickness(0) : new Thickness(14, 0, 14, 0);
+            nav.HorizontalContentAlignment = narrow ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+            nav.ToolTip = narrow ? NavTip(System.Windows.Automation.AutomationProperties.GetName(nav)) : null;
+        }
+
+        // The number of new notifications sits on the bell when there is no room beside it
+        Grid.SetColumn(BellBadge, narrow ? 0 : 2);
+        BellBadge.HorizontalAlignment = narrow ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
+        BellBadge.VerticalAlignment = narrow ? VerticalAlignment.Top : VerticalAlignment.Center;
+        BellBadge.Margin = narrow ? new Thickness(0, -6, -4, 0) : new Thickness(10, 0, 0, 0);
+        BellBadge.MinWidth = narrow ? 16 : 20;
+        BellBadge.Height = narrow ? 16 : 18;
+        BellBadge.Padding = narrow ? new Thickness(4, 0, 4, 0) : new Thickness(6, 0, 6, 0);
+
+        SideWriteText.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        SideWriteButton.MinWidth = narrow ? 0 : 120;
+        SideWriteButton.Padding = narrow ? new Thickness(0) : new Thickness(20, 0, 20, 0);
+        SideWriteButton.ToolTip = narrow ? NavTip("Write a cheque  (Ctrl+N)") : "Write a new cheque (Ctrl+N)";
+        UpdateBadgeTexts.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        UpdateBadge.ToolTip = narrow ? NavTip("A new version is available") : null;
+    }
+
+    private ToolTip NavTip(string text) => new() { Content = text, Style = (Style)FindResource("NavTip") };
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+        {
+            yield return child;
+            foreach (var deeper in Descendants(child)) yield return deeper;
+        }
+    }
+
+    // ===== The activity log check (Admin), beside the version number =====
+
+    public void ShowLogCheck(bool ok, long? brokenAt)
+    {
+        if (Session.Role != "admin") return;
+        var colour = ok ? Color.FromRgb(0x02, 0x7A, 0x48) : Color.FromRgb(0xB4, 0x23, 0x18);
+        LogCheckText.Text = ok ? "Verified" : $"Altered (entry #{brokenAt})";
+        LogCheckText.Foreground = new SolidColorBrush(colour);
+        LogCheckGlyph.Text = ok ? "\uE83D" : "\uE7BA";
+        LogCheckGlyph.Foreground = new SolidColorBrush(colour);
+        LogCheckIcon.Background = new SolidColorBrush(ok ? Color.FromRgb(0xE7, 0xF6, 0xEC) : Color.FromRgb(0xFE, 0xF3, 0xF2));
+        LogCheck.Visibility = Visibility.Visible;
+    }
+
+    private void LogCheck_Click(object sender, MouseButtonEventArgs e) => GoTo("activity");
+
+    // ===== The top bar =====
+
+    private void TopFind_Click(object sender, RoutedEventArgs e) => OpenFind();
+    private void TopDrafts_Click(object sender, RoutedEventArgs e) => GoTo("cheques", "DRAFT");
+
+    // How many drafts are waiting to print, on the "Print drafts" button (again when a page opens or a cheque is saved)
+    public async System.Threading.Tasks.Task RefreshDraftCountAsync()
+    {
+        try
+        {
+            var count = await System.Threading.Tasks.Task.Run(() => AppDb.Cheques().List(null, "DRAFT", 1000).Count);
+            DraftCountText.Text = count > 99 ? "99+" : count.ToString();
+            DraftCountBadge.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch { DraftCountBadge.Visibility = Visibility.Collapsed; /* only a count */ }
+    }
+
+    private bool _hasLogo;
+
+    // The company logo: a picture the Admin chose, or the company's initials
+    private void ShowCompanyLogo(System.Windows.Media.ImageSource? logo)
+    {
+        CompanyInitials.Text = Avatar.Initials(AppPaths.CompanyName);
+        CompanyLogoFill.Background = logo == null ? null : new ImageBrush(logo) { Stretch = Stretch.UniformToFill };
+        _hasLogo = logo != null;
+        CompanyInitials.Visibility = logo == null ? Visibility.Visible : Visibility.Collapsed;
+        CompanyLogoBox.Background = logo == null ? (Brush)FindResource("AccentSoftBrush") : Brushes.White;
+        CompanyLogoBox.BorderBrush = (Brush)FindResource("LineSoftBrush");
+        CompanyLogoBox.BorderThickness = new Thickness(logo == null ? 0 : 1);
+        CompanyLogoFill.CornerRadius = new CornerRadius(logo == null ? 12 : 11);
+
+        var isAdmin = Session.Role == "admin";
+        CompanyCard.Cursor = isAdmin ? Cursors.Hand : null;
+        CompanyCard.ToolTip = isAdmin ? (logo == null ? "Click to add the company logo" : "Click to change or remove the company logo") : null;
+    }
+
+    private async System.Threading.Tasks.Task LoadCompanyLogoAsync()
+    {
+        try
+        {
+            var bytes = await System.Threading.Tasks.Task.Run(() => new SettingsService(AppDb.Open, Session.UserName).CompanyLogo());
+            ShowCompanyLogo(PhotoHelper.ToImage(bytes));
+        }
+        catch { /* the initials stay */ }
+    }
+
+    // The Admin adds, changes or removes the logo. Everyone sees it (it is kept with the company's data).
+    private void CompanyCard_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (Session.Role != "admin") return;
+        if (!_hasLogo) { ChooseCompanyLogo(); return; }
+
+        var menu = new ContextMenu { PlacementTarget = CompanyCard, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var change = new MenuItem { Header = "Change the logo…" };
+        change.Click += (_, _) => ChooseCompanyLogo();
+        var remove = new MenuItem { Header = "Remove the logo" };
+        remove.Click += (_, _) => SaveCompanyLogo(null);
+        menu.Items.Add(change);
+        menu.Items.Add(remove);
+        menu.IsOpen = true;
+    }
+
+    private void ChooseCompanyLogo()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose the company logo",
+            Filter = "Pictures (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp|All files (*.*)|*.*"
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            // The Admin moves and zooms it into the rounded square, the same way as a profile photo
+            System.Windows.Media.Imaging.BitmapSource picture;
+            Mouse.OverrideCursor = Cursors.Wait;
+            try { picture = PhotoHelper.Load(dlg.FileName); }
+            finally { Mouse.OverrideCursor = null; }
+            var crop = new PhotoCropWindow(picture, logo: true) { Owner = this };
+            if (crop.ShowDialog() != true || crop.Result == null) return;
+            if (crop.Result.Length > SettingsService.MaxLogoBytes)
+                throw new ArgumentException("That logo is too detailed to keep small. Please choose a simpler picture.");
+            SaveCompanyLogo(crop.Result);
+        }
+        catch (ArgumentException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Company logo", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Could not read that picture: " + ex.Message, "Company logo", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void SaveCompanyLogo(byte[]? png)
+    {
+        try
+        {
+            new SettingsService(AppDb.Open, Session.UserName).SaveCompanyLogo(png);
+            ShowCompanyLogo(PhotoHelper.ToImage(png));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Could not save the logo: " + ex.Message, "Company logo", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void SideWrite_Click(object sender, RoutedEventArgs e)
+    {
+        if (Perms.Check(Permissions.ChequeWrite, this)) GoTo("cheques", writeNew: true);
     }
 
     // Ctrl+N writes a cheque, Ctrl+F opens Find, F5 loads the page again
@@ -136,6 +385,7 @@ public partial class MainWindow : Window
     private void Navigate(string key)
     {
         _current = key;
+        _ = RefreshDraftCountAsync();
         var status = _chequeStatus;
         var writeNew = _writeNew;
         var request = _request;
@@ -172,7 +422,7 @@ public partial class MainWindow : Window
         var role = Perms.RoleName;
         MyNameText.Text = Session.DisplayName;
         MyRoleText.Text = string.IsNullOrWhiteSpace(_myTitle) ? role : $"{role}  \u00B7  {_myTitle}";
-        MyAvatarHost.Child = Avatar.Make(38, Session.DisplayName, Session.UserName, _myPhoto);
+        MyAvatarHost.Child = Avatar.Make(32, Session.DisplayName, Session.UserName, _myPhoto);
         MenuAvatarHost.Child = Avatar.Make(72, Session.DisplayName, Session.UserName, _myPhoto);
         TopNameText.Text = Session.DisplayName;
         TopRoleText.Text = role;
@@ -285,17 +535,17 @@ public partial class MainWindow : Window
                 "This short tour shows you around. It takes about a minute. You can skip it now and take it again any time with \"Take the tour\" under your photo at the top right.",
                 Page: "home"),
             new("The menu",
-                "Every part of the program is one click away here. The page you are on is highlighted.",
+                "Every part of the program is one click away here. The page you are on is highlighted. The button at the top makes the menu narrow (icons only) or wide again.",
                 () => NavPanel, "home"),
             new("Home",
-                "Today at a glance: drafts waiting to print, cheques printed and voided today, and reminders such as a cheque book running out or a backup that is due. Click a number to open that list.",
+                "Today at a glance: the payments that need doing, with the cheque form beside them to write and print a cheque straight away, and reminders such as a cheque book running out or a backup that is due.",
                 () => NavHome, "home"),
             new("Write a cheque",
-                "Start a new cheque here, or press Ctrl+N on any page. \"Save and print\" saves it and takes you straight to printing.",
-                () => InPage("WriteButton"), "home"),
+                "Start a new cheque here from any page, or press Ctrl+N. On Home the cheque form is ready to fill in. \"Save and print\" saves it and takes you straight to printing.",
+                () => SideWriteButton, "home"),
             new("Find anything",
                 "Find a cheque by payee, cheque number, date range, amount range, status or bank account. Fill in what you know and click Find. Press Ctrl+F on any page to open it.",
-                () => InPage("FindButton"), "home"),
+                () => FindButton, "home"),
             new("Bank accounts",
                 "Start here the first time: add your bank account and its cheque books. \"Layout\" sets where each detail prints on that bank's cheque leaf.",
                 () => NavBanks, "banks"),

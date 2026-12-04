@@ -106,14 +106,15 @@ public partial class HandwrittenChequeWindow : Window
             string how;
             string? aiProblem = null;
 
-            var key = await Task.Run(() => new PhotoReadingService(AppDb.Open, Session.UserName, Session.Cipher).ApiKey());
+            var ai = AppDb.PhotoReading();
+            var (key, model) = await Task.Run(() => (ai.ApiKey(), ai.Details().Model));
             if (key != null)
             {
-                try { reading = await ChequePhotoAi.ReadAsync(key, photo, "image/jpeg"); }
+                try { reading = await ChequePhotoAi.ReadAsync(key, photo, "image/jpeg", model); }
                 catch (InvalidOperationException ex) { aiProblem = ex.Message; }
             }
 
-            if (reading != null) how = "Read by AI.";
+            if (reading != null) how = $"Read by {ChequePhotoAi.ProviderName(key!)}.";
             else
             {
                 var text = await ChequeOcr.ReadTextAsync(photo);

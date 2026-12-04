@@ -29,22 +29,143 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- The name of a menu item (hidden when the menu is narrow) -->
+        <Style x:Key="NavLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <!-- A thin line between the groups of the menu -->
+        <Style x:Key="NavDivider" TargetType="Border">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Background" Value="{StaticResource LineSoftBrush}"/>
+            <Setter Property="Margin" Value="4,6"/>
+        </Style>
+        <!-- The narrow/wide button at the top of the menu -->
+        <Style x:Key="SideIconButton" TargetType="Button">
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="8" BorderBrush="Transparent" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#F2F4F7"/>
+                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- The name bubble beside an icon when the menu is narrow -->
+        <Style x:Key="NavTip" TargetType="ToolTip">
+            <Setter Property="Placement" Value="Right"/>
+            <Setter Property="HorizontalOffset" Value="10"/>
+            <Setter Property="HasDropShadow" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Background="{StaticResource AccentBrush}" CornerRadius="8" Padding="12,7">
+                            <ContentPresenter TextElement.Foreground="White" TextElement.FontSize="13"
+                                              TextElement.FontWeight="SemiBold"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- The small round buttons in the top bar -->
+        <Style x:Key="TopPill" TargetType="Button">
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="21" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#F5F8FB"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="TopPillPrimary" TargetType="Button" BasedOn="{StaticResource TopPill}">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="21" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#9EC5EA"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="248"/>
+            <ColumnDefinition x:Name="SideColumn" Width="Auto"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- Sidebar -->
-        <Border Background="White" BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="0,0,1,0">
-            <DockPanel Margin="16">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,4,0,20">
-                    <Image Source="pack://application:,,,/Assets/logo.png" Width="40" Height="40"
-                           RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Cheque System logo"/>
-                    <TextBlock Text="Cheque System" FontSize="15" FontWeight="SemiBold"
-                     VerticalAlignment="Center" Margin="10,0,0,0"/>
-                </StackPanel>
+        <!-- Sidebar: the menu in groups. The button at the top narrows it to icons only (the names show on hover). -->
+        <Border x:Name="Sidebar" Width="248" Background="White" BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="0,0,1,0">
+            <DockPanel x:Name="SideDock" Margin="16">
+                <Grid DockPanel.Dock="Top" Margin="4,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <!-- When the menu is narrow only the logo shows here: click it to make the menu wide again -->
+                    <StackPanel x:Name="BrandPanel" Orientation="Horizontal" Background="Transparent"
+                                MouseLeftButtonUp="Brand_Click">
+                        <Image Source="pack://application:,,,/Assets/logo.png" Width="40" Height="40"
+                               RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Cheque System logo"/>
+                        <TextBlock x:Name="BrandText" Text="Cheque System" FontSize="15" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    </StackPanel>
+                    <Button x:Name="CollapseButton" Grid.Column="1" Style="{StaticResource SideIconButton}" Click="Collapse_Click"
+                            ToolTip="Make the menu narrow" AutomationProperties.Name="Make the menu narrow or wide">
+                        <TextBlock Text="&#xE90C;" FontFamily="Segoe MDL2 Assets" FontSize="16"/>
+                    </Button>
+                </Grid>
 
                 <StackPanel x:Name="AccountPanel" DockPanel.Dock="Bottom" Margin="0,12,0,0">
                     <!-- Shown when a newer version of the program is out -->
@@ -66,36 +187,45 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE896;" Style="{StaticResource NavIcon}" FontSize="14" Width="24"
                                        Foreground="{StaticResource AccentBrush}"/>
-                            <StackPanel>
+                            <StackPanel x:Name="UpdateBadgeTexts">
                                 <TextBlock x:Name="UpdateBadgeTitle" Text="New version available" FontSize="13"
                                            FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
                                 <TextBlock x:Name="UpdateBadgeText" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
                             </StackPanel>
                         </StackPanel>
                     </Button>
+                    <Border Style="{StaticResource NavDivider}" Margin="4,0,4,12"/>
+                    <!-- The main thing this program does, one click away on every page -->
+                    <Button x:Name="SideWriteButton" Style="{StaticResource PrimaryButton}" Height="42" Click="SideWrite_Click"
+                            HorizontalAlignment="Stretch" ToolTip="Write a new cheque (Ctrl+N)" AutomationProperties.Name="Write a cheque">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="SideWriteText" Text="Write a cheque" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer x:Name="NavScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel x:Name="NavPanel">
                     <RadioButton x:Name="NavHome" Tag="home" GroupName="Nav" IsChecked="True"
                                  Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Home">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE80F;" Style="{StaticResource NavIcon}"/>
-                            <TextBlock Text="Home" VerticalAlignment="Center"/>
+                            <TextBlock Text="Home" Style="{StaticResource NavLabel}"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="NavCheques" Tag="cheques" GroupName="Nav"
                                  Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Cheques">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE8A5;" Style="{StaticResource NavIcon}"/>
-                            <TextBlock Text="Cheques" VerticalAlignment="Center"/>
+                            <TextBlock Text="Cheques" Style="{StaticResource NavLabel}"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="NavCalendar" Tag="calendar" GroupName="Nav"
                                  Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Calendar">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE787;" Style="{StaticResource NavIcon}"/>
-                            <TextBlock Text="Calendar" VerticalAlignment="Center"/>
+                            <TextBlock Text="Calendar" Style="{StaticResource NavLabel}"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="NavNotifications" Tag="notifications" GroupName="Nav"
@@ -107,8 +237,8 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="&#xE7E7;" Style="{StaticResource NavIcon}"/>
-                            <TextBlock Grid.Column="1" Text="Notifications" VerticalAlignment="Center"/>
-                            <!-- How many are new -->
+                            <TextBlock Grid.Column="1" Text="Notifications" Style="{StaticResource NavLabel}"/>
+                            <!-- How many are new (on the bell when the menu is narrow) -->
                             <Border x:Name="BellBadge" Grid.Column="2" Visibility="Collapsed" Background="#D92D20"
                                     CornerRadius="9" MinWidth="20" Height="18" Padding="6,0" Margin="10,0,0,0"
                                     VerticalAlignment="Center">
@@ -117,53 +247,55 @@
                             </Border>
                         </Grid>
                     </RadioButton>
+                    <Border Style="{StaticResource NavDivider}"/>
                     <RadioButton x:Name="NavPayees" Tag="payees" GroupName="Nav"
                                  Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Payees">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE716;" Style="{StaticResource NavIcon}"/>
-                            <TextBlock Text="Payees" VerticalAlignment="Center"/>
+                            <TextBlock Text="Payees" Style="{StaticResource NavLabel}"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="NavBanks" Tag="banks" GroupName="Nav"
                                  Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Bank accounts">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE825;" Style="{StaticResource NavIcon}"/>
-                            <TextBlock Text="Bank accounts" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </RadioButton>
-                    <RadioButton x:Name="NavBackup" Tag="backup" GroupName="Nav"
-                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Backup">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE74E;" Style="{StaticResource NavIcon}"/>
-                            <TextBlock Text="Backup" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </RadioButton>
-                    <RadioButton x:Name="NavActivity" Tag="activity" GroupName="Nav"
-                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Activity log">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE81C;" Style="{StaticResource NavIcon}"/>
-                            <TextBlock Text="Activity log" VerticalAlignment="Center"/>
+                            <TextBlock Text="Bank accounts" Style="{StaticResource NavLabel}"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="NavReports" Tag="reports" GroupName="Nav"
                                  Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Reports">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE9D2;" Style="{StaticResource NavIcon}"/>
-                            <TextBlock Text="Reports" VerticalAlignment="Center"/>
+                            <TextBlock Text="Reports" Style="{StaticResource NavLabel}"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <Border Style="{StaticResource NavDivider}"/>
+                    <RadioButton x:Name="NavBackup" Tag="backup" GroupName="Nav"
+                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Backup">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74E;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Backup" Style="{StaticResource NavLabel}"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavActivity" Tag="activity" GroupName="Nav"
+                                 Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Activity log">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE81C;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Activity log" Style="{StaticResource NavLabel}"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="NavUsers" Tag="users" GroupName="Nav"
                                  Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Users">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE716;" Style="{StaticResource NavIcon}"/>
-                            <TextBlock Text="Users" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE77B;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Users" Style="{StaticResource NavLabel}"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="NavSettings" Tag="settings" GroupName="Nav"
                                  Style="{StaticResource NavButton}" Checked="Nav_Checked" AutomationProperties.Name="Settings">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE713;" Style="{StaticResource NavIcon}"/>
-                            <TextBlock Text="Settings" VerticalAlignment="Center"/>
+                            <TextBlock Text="Settings" Style="{StaticResource NavLabel}"/>
                         </StackPanel>
                     </RadioButton>
                 </StackPanel>
@@ -173,30 +305,28 @@
 
         <!-- Page area, with the "new version" bar above it -->
         <DockPanel Grid.Column="1">
-            <!-- Top bar: which company is open, and the signed-in person (click for the account menu) -->
+            <!-- Top bar: the company (logo, name, where its data is), then Find, Print drafts and the signed-in person -->
             <DockPanel DockPanel.Dock="Top" Margin="32,14,24,0" LastChildFill="False">
                 <ToggleButton x:Name="MeButton" DockPanel.Dock="Right" Cursor="Hand" Focusable="True"
+                              Height="{Binding ActualHeight, ElementName=FindButton}" MinHeight="42"
+                              VerticalAlignment="Center" FocusVisualStyle="{x:Null}"
                               IsChecked="{Binding IsOpen, ElementName=AccountPopup, Mode=TwoWay}"
                               AutomationProperties.Name="Account menu">
                     <ToggleButton.Template>
                         <ControlTemplate TargetType="ToggleButton">
-                            <Border x:Name="Bd" CornerRadius="26" Padding="4,4,14,4" Background="White"
-                                    BorderBrush="#B0B8C4" BorderThickness="1.5">
-                                <Border.Effect>
-                                    <DropShadowEffect BlurRadius="10" ShadowDepth="1" Opacity="0.12" Color="#101828"/>
-                                </Border.Effect>
-                                <StackPanel Orientation="Horizontal">
-                                    <ContentPresenter/>
-                                </StackPanel>
+                            <!-- The same round shape and height as Find and Print drafts -->
+                            <Border x:Name="Bd" CornerRadius="21" Padding="5,0,14,0" Background="White"
+                                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                                <ContentPresenter VerticalAlignment="Center"/>
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Bd" Property="Background" Value="#F4F8FC"/>
-                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                    <Setter TargetName="Bd" Property="Background" Value="#F5F8FB"/>
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
                                 </Trigger>
                                 <Trigger Property="IsChecked" Value="True">
-                                    <Setter TargetName="Bd" Property="Background" Value="#EAF2FB"/>
-                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                    <Setter TargetName="Bd" Property="Background" Value="#F5F8FB"/>
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
                                 </Trigger>
                                 <Trigger Property="IsKeyboardFocused" Value="True">
                                     <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
@@ -205,24 +335,68 @@
                         </ControlTemplate>
                     </ToggleButton.Template>
                     <StackPanel Orientation="Horizontal">
-                        <Border CornerRadius="21" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2" Padding="1"
-                                VerticalAlignment="Center">
-                            <Border x:Name="MyAvatarHost" Width="38" Height="38"/>
-                        </Border>
+                        <Border x:Name="MyAvatarHost" Width="32" Height="32" VerticalAlignment="Center"/>
                         <StackPanel Margin="10,0,10,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="TopNameText" FontSize="14" FontWeight="SemiBold" MaxWidth="180"
+                            <TextBlock x:Name="TopNameText" FontSize="13" FontWeight="SemiBold" MaxWidth="150" LineHeight="16"
                                        Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock x:Name="TopRoleText" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            <TextBlock x:Name="TopRoleText" FontSize="11" LineHeight="14" Foreground="{StaticResource TextSecondaryBrush}"/>
                         </StackPanel>
-                        <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"
-                                   Foreground="{StaticResource AccentBrush}"/>
+                        <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center"
+                                   Foreground="{StaticResource TextSecondaryBrush}"/>
                     </StackPanel>
                 </ToggleButton>
-                <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
-                    <TextBlock x:Name="CompanyTopText" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"
-                               TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="WhereTopText" FontSize="12" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
+
+                <!-- Print drafts and Find, beside the account button, on every page: small round buttons -->
+                <Button DockPanel.Dock="Right" Style="{StaticResource TopPillPrimary}" Margin="0,0,10,0"
+                        Click="TopDrafts_Click" ToolTip="The drafts waiting to print" AutomationProperties.Name="Print drafts">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="Print drafts" VerticalAlignment="Center"/>
+                        <Border x:Name="DraftCountBadge" Visibility="Collapsed" Background="#33FFFFFF" CornerRadius="9" MinWidth="20"
+                                Height="18" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="DraftCountText" FontSize="11" FontWeight="Bold" Foreground="White"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="FindButton" DockPanel.Dock="Right" Style="{StaticResource TopPill}" Margin="0,0,8,0"
+                        Click="TopFind_Click" ToolTip="Find a cheque by payee, number, date or amount" AutomationProperties.Name="Find">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="Find" VerticalAlignment="Center"/>
+                        <Border Background="#F2F4F7" BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="1" CornerRadius="5"
+                                Padding="5,0" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Ctrl+F" FontFamily="Consolas" FontSize="11" FontWeight="Normal"
+                                       Foreground="{StaticResource TextSecondaryBrush}"/>
+                        </Border>
+                    </StackPanel>
+                </Button>
+
+                <!-- The company: its logo (the Admin clicks it to add or change one), name and where its data is -->
+                <Border x:Name="CompanyCard" DockPanel.Dock="Left" Background="White" CornerRadius="14" Padding="6,6,18,6"
+                        BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="1" VerticalAlignment="Center"
+                        MouseLeftButtonUp="CompanyCard_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Border x:Name="CompanyLogoBox" Width="46" Height="46" CornerRadius="12"
+                                Background="{StaticResource AccentSoftBrush}">
+                            <Grid>
+                                <TextBlock x:Name="CompanyInitials" FontSize="15" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <!-- The logo fills the rounded square (it was placed in the square when it was chosen) -->
+                                <Border x:Name="CompanyLogoFill" CornerRadius="12" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            </Grid>
+                        </Border>
+                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center" MaxWidth="320">
+                            <TextBlock x:Name="CompanyTopText" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                <Ellipse x:Name="WhereDot" Width="7" Height="7" Fill="#12B76A" VerticalAlignment="Center" Margin="0,1,6,0"/>
+                                <TextBlock x:Name="WhereTopText" FontSize="12" Foreground="{StaticResource TextMutedBrush}"
+                                           TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
             </DockPanel>
 
             <!-- The account menu, like other apps: photo and name, edit profile, tour, password, sign out -->
@@ -310,9 +484,22 @@
                 </DockPanel>
             </Border>
 
-            <!-- The program version, at the bottom right -->
-            <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,0,24,8"
-                       FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
+            <!-- The program version, at the bottom right; for the Admin the activity log check beside it -->
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,24,8">
+                <Border x:Name="LogCheck" Visibility="Collapsed" Background="Transparent" Cursor="Hand" Margin="0,0,14,0"
+                        MouseLeftButtonUp="LogCheck_Click" VerticalAlignment="Center"
+                        ToolTip="Activity log check: verified means no record has been changed. Click to open the log.">
+                    <StackPanel Orientation="Horizontal">
+                        <Border x:Name="LogCheckIcon" Width="20" Height="20" CornerRadius="5" Background="#E7F6EC">
+                            <TextBlock x:Name="LogCheckGlyph" Text="&#xE83D;" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                       Foreground="#027A48" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock x:Name="LogCheckText" FontSize="12" FontWeight="SemiBold" Foreground="#027A48"
+                                   VerticalAlignment="Center" Margin="6,0,0,0"/>
+                    </StackPanel>
+                </Border>
+                <TextBlock x:Name="VersionText" FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+            </StackPanel>
 
             <ContentControl x:Name="PageHost" Margin="32,16,32,12"/>
         </DockPanel>

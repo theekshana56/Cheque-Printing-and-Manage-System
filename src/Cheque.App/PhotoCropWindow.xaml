@@ -6,8 +6,8 @@
         Style="{StaticResource AppWindow}">
     <Border Style="{StaticResource Card}" Margin="24">
         <StackPanel Width="320">
-            <TextBlock Text="Position your photo" Style="{StaticResource TitleStyle}"/>
-            <TextBlock Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"
+            <TextBlock x:Name="TitleText" Text="Position your photo" Style="{StaticResource TitleStyle}"/>
+            <TextBlock x:Name="SubtitleText" Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"
                        Text="Drag the photo to move it. Zoom with the slider or the mouse wheel. What is inside the circle is your picture."/>
 
             <!-- The photo under a round window: what is inside the circle is kept -->
@@ -21,19 +21,22 @@
                     <!-- The same view drawn cleanly (no little squares when zoomed in), shown as soon as the photo stops moving -->
                     <Image x:Name="SharpView" Width="320" Height="320" Stretch="Fill" IsHitTestVisible="False" Visibility="Hidden"
                            RenderOptions.BitmapScalingMode="HighQuality"/>
-                    <Path IsHitTestVisible="False" Fill="#99101828">
+                    <Path x:Name="Mask" IsHitTestVisible="False" Fill="#99101828">
                         <Path.Data>
                             <CombinedGeometry GeometryCombineMode="Exclude">
                                 <CombinedGeometry.Geometry1>
                                     <RectangleGeometry Rect="0,0,320,320"/>
                                 </CombinedGeometry.Geometry1>
                                 <CombinedGeometry.Geometry2>
-                                    <EllipseGeometry Center="160,160" RadiusX="150" RadiusY="150"/>
+                                    <EllipseGeometry x:Name="MaskHole" Center="160,160" RadiusX="150" RadiusY="150"/>
                                 </CombinedGeometry.Geometry2>
                             </CombinedGeometry>
                         </Path.Data>
                     </Path>
-                    <Ellipse IsHitTestVisible="False" Width="300" Height="300" Stroke="White" StrokeThickness="2"/>
+                    <Ellipse x:Name="CircleOutline" IsHitTestVisible="False" Width="300" Height="300" Stroke="White" StrokeThickness="2"/>
+                    <!-- For a logo: a rounded square, like the place it is shown in -->
+                    <Rectangle x:Name="SquareOutline" IsHitTestVisible="False" Width="300" Height="300" RadiusX="40" RadiusY="40"
+                               Stroke="White" StrokeThickness="2" Visibility="Collapsed"/>
                 </Grid>
             </Border>
 
@@ -51,7 +54,7 @@
                        Text="This photo is small, so it can only be zoomed in a little before it gets blurry. A larger photo gives a sharper picture."/>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
-                <Button Content="Fit whole photo" Style="{StaticResource LinkButton}" Click="Fit_Click"
+                <Button x:Name="FitButton" Content="Fit whole photo" Style="{StaticResource LinkButton}" Click="Fit_Click"
                         ToolTip="Zoom out and put the photo in the middle"/>
                 <Button Content="Rotate" Style="{StaticResource LinkButton}" Click="Rotate_Click" Margin="8,0,0,0"
                         ToolTip="Turn the photo a quarter to the right"/>
@@ -59,7 +62,7 @@
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
                 <Button Content="Cancel" Style="{StaticResource SecondaryButton}" IsCancel="True" Click="Cancel_Click" Margin="0,0,10,0"/>
-                <Button Content="Use this photo" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="Use_Click"/>
+                <Button x:Name="UseButton" Content="Use this photo" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="Use_Click"/>
             </StackPanel>
         </StackPanel>
     </Border>

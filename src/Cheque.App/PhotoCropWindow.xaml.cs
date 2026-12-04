@@ -31,9 +31,27 @@ public partial class PhotoCropWindow : Window
 
     public byte[]? Result { get; private set; }
 
-    public PhotoCropWindow(BitmapSource source)
+    // Logo: a rounded square instead of the circle. The whole logo can fit inside it (the space around it stays
+    // clear), and it is saved as a 256 x 256 PNG, so a see-through background stays see-through.
+    private readonly bool _logo;
+    public const int LogoSize = 256;
+
+    public PhotoCropWindow(BitmapSource source, bool logo = false)
     {
         InitializeComponent();
+        _logo = logo;
+        if (logo)
+        {
+            Title = "Position the logo";
+            TitleText.Text = "Position the logo";
+            SubtitleText.Text = "Drag the logo to move it. Zoom with the slider or the mouse wheel. What is inside the square is the logo.";
+            Mask.Data = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(0, 0, View, View)),
+                                             new RectangleGeometry(new Rect(Inset, Inset, Circle, Circle), 40, 40));
+            CircleOutline.Visibility = Visibility.Collapsed;
+            SquareOutline.Visibility = Visibility.Visible;
+            FitButton.Content = "Fit whole logo";
+            UseButton.Content = "Use this logo";
+        }
         _source = source;
         _photo = PhotoHelper.ToPyramid(source);
         _sharpTimer.Tick += (_, _) => DrawSharp();
@@ -47,7 +65,8 @@ public partial class PhotoCropWindow : Window
 
     private void Reset()
     {
-        _baseScale = Circle / Math.Min(_source.PixelWidth, _source.PixelHeight);
+        // A photo just covers the circle; a logo just fits inside the square
+        _baseScale = Circle / (_logo ? Math.Max(_source.PixelWidth, _source.PixelHeight) : Math.Min(_source.PixelWidth, _source.PixelHeight));
         Photo.Source = _source;
         _ready = false;
         ZoomSlider.Maximum = Math.Clamp(MaxEnlarge / _baseScale, 1, MaxZoom);
@@ -65,17 +84,18 @@ public partial class PhotoCropWindow : Window
     {
         var w = _source.PixelWidth * Scale;
         var h = _source.PixelHeight * Scale;
-        _left = Math.Min(Inset, Math.Max(Inset + Circle - w, _left));
-        _top = Math.Min(Inset, Math.Max(Inset + Circle - h, _top));
+        // A logo smaller than the square stays in its middle on that side
+        _left = _logo && w <= Circle ? Inset + (Circle - w) / 2 : Math.Min(Inset, Math.Max(Inset + Circle - w, _left));
+        _top = _logo && h <= Circle ? Inset + (Circle - h) / 2 : Math.Min(Inset, Math.Max(Inset + Circle - h, _top));
         Photo.Width = w;
         Photo.Height = h;
         Canvas.SetLeft(Photo, _left);
         Canvas.SetTop(Photo, _top);
 
-        // The clean view is drawn again once the photo stops moving
+        // The clean view is drawn again once the photo stops moving (a logo is small: the quick view is enough)
         SharpView.Visibility = Visibility.Hidden;
         _sharpTimer.Stop();
-        _sharpTimer.Start();
+        if (!_logo) _sharpTimer.Start();
     }
 
     // The whole square view, drawn from the photo's real pixels at the screen's own resolution
@@ -172,8 +192,28 @@ public partial class PhotoCropWindow : Window
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 
+    // What is inside the square, drawn at 256 x 256 and kept as a PNG (the space around the logo stays clear)
+    private byte[] RenderLogo()
+    {
+        var k = LogoSize / Circle;
+        var visual = new DrawingVisual();
+        RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
+        using (var dc = visual.RenderOpen())
+            dc.DrawImage(_source, new Rect((_left - Inset) * k, (_top - Inset) * k,
+                                           _source.PixelWidth * Scale * k, _source.PixelHeight * Scale * k));
+        var bitmap = new RenderTargetBitmap(LogoSize, LogoSize, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var ms = new System.IO.MemoryStream();
+        encoder.Save(ms);
+        return ms.ToArray();
+    }
+
     private void Use_Click(object sender, RoutedEventArgs e)
     {
+        if (_logo) { Result = RenderLogo(); DialogResult = true; return; }
+
         // The circle's square, in the photo's own pixels
         var x = (Inset - _left) / Scale;
         var y = (Inset - _top) / Scale;

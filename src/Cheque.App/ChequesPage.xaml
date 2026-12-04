@@ -3,6 +3,34 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Cheque.App"
              Loaded="Page_Loaded">
+    <UserControl.Resources>
+        <!-- A row of the "More" menu: an icon, a title and one line saying what it does -->
+        <Style x:Key="MenuRowButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Row" Background="Transparent" CornerRadius="8" Padding="12,10">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#F2F4F7"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#EEF4FF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#E4E7EC"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
     <DockPanel>
         <StackPanel DockPanel.Dock="Top">
             <Grid>
@@ -15,11 +43,63 @@
                     <TextBlock Text="Write cheques, correct drafts and void mistakes. Nothing is ever deleted."
                      Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"/>
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                    <Button Content="More ▾" Style="{StaticResource SecondaryButton}" Click="HeaderMore_Click" Margin="0,0,10,0"
-                  ToolTip="Add a cheque written by hand, or skip a damaged leaf"/>
+                <StackPanel x:Name="HeaderButtons" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button Style="{StaticResource SecondaryButton}" Click="HeaderMore_Click" Margin="0,0,10,0"
+                            AutomationProperties.Name="More ways to add a cheque">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="More" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" Margin="8,2,0,0"/>
+                        </StackPanel>
+                    </Button>
                     <Button Content="Write cheque" Style="{StaticResource PrimaryButton}" Click="Write_Click"/>
                 </StackPanel>
+
+                <!-- The "More" menu: a card under the buttons, closed by clicking anywhere else -->
+                <Popup x:Name="MorePopup" PlacementTarget="{Binding ElementName=HeaderButtons}" Placement="Bottom"
+                       StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                    <Border Margin="12,6,12,16" Width="340" Background="White" BorderBrush="#E4E7EC" BorderThickness="1"
+                            CornerRadius="12" Padding="6">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="18" ShadowDepth="4" Direction="270" Opacity="0.14" Color="#101828"/>
+                        </Border.Effect>
+                        <StackPanel>
+                            <Button Style="{StaticResource MenuRowButton}" Click="MenuHandwritten_Click">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="40"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="30" Height="30" CornerRadius="8" Background="#EEF4FF" VerticalAlignment="Top">
+                                        <TextBlock Text="&#xE722;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                                   Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="Add handwritten cheque" FontWeight="SemiBold" FontSize="14"/>
+                                        <TextBlock Text="A blank leaf filled in by hand: add it from the photo"
+                                                   FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                            <Button Style="{StaticResource MenuRowButton}" Click="MenuSpoil_Click" Margin="0,2,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="40"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="30" Height="30" CornerRadius="8" Background="#FEF3F2" VerticalAlignment="Top">
+                                        <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                                   Foreground="#B42318" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="Skip a damaged leaf" FontWeight="SemiBold" FontSize="14"/>
+                                        <TextBlock Text="Record a torn or spoiled leaf so its number is not used"
+                                                   FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </Popup>
             </Grid>
 
             <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
