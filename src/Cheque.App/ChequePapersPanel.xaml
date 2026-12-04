@@ -8,10 +8,10 @@
         <TextBlock Text="Invoice or bill number (optional)" Style="{StaticResource LabelStyle}"/>
         <TextBox x:Name="InvoiceBox" MaxLength="60" AutomationProperties.Name="Invoice number"/>
 
-        <TextBlock Text="Memo (optional)" Style="{StaticResource LabelStyle}"/>
+        <TextBlock x:Name="MemoLabel" Text="Memo (optional)" Style="{StaticResource LabelStyle}"/>
         <TextBox x:Name="MemoBox" MaxLength="300" Height="Auto" MinHeight="56" Padding="12,8" TextWrapping="Wrap"
                  AcceptsReturn="False" VerticalContentAlignment="Top" AutomationProperties.Name="Memo"/>
-        <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Text="For your records. It is printed on the cheque only if your cheque layout has a data field for it."/>
+        <TextBlock x:Name="MemoHint" Style="{StaticResource HintStyle}" TextWrapping="Wrap" Text="For your records. It is printed on the cheque only if your cheque layout has a data field for it."/>
 
         <DockPanel Margin="0,18,0,6">
             <Button x:Name="AttachButton" DockPanel.Dock="Right" Content="+ Attach file…" Style="{StaticResource LinkButton}"

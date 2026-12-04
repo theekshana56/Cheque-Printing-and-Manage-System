@@ -1,5 +1,5 @@
 ﻿#define AppName "Cheque System"
-#define AppVersion "1.3.21"
+#define AppVersion "1.3.22"
 #define AppExe "Cheque.App.exe"
 
 [Setup]

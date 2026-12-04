@@ -1,0 +1,269 @@
+﻿<UserControl x:Class="Cheque.App.ChequeLeaf"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- A cheque written on a picture of the leaf itself (like QuickBooks' Write Checks): the bank and book above
+         it, then the crossing, number, date, payee, amount in words and in figures, memo and signature where they
+         are on a Sri Lankan cheque. The leaf is tinted in the bank's colour. -->
+    <UserControl.Resources>
+        <!-- A box on the leaf: white, thin border; blue when typing in it -->
+        <Style x:Key="LeafBox" TargetType="TextBox">
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd" Background="White" BorderBrush="{StaticResource LineStrongBrush}" BorderThickness="1"
+                                CornerRadius="3">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="2,0" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="1.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- A line on the leaf to write on (only a line under it) -->
+        <Style x:Key="LeafLine" TargetType="TextBox">
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="VerticalContentAlignment" Value="Bottom"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd" Background="Transparent" BorderBrush="{StaticResource LineStrongBrush}" BorderThickness="0,0,0,1">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="2,0,2,2" VerticalAlignment="Bottom"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="0,0,0,2"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#66FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- The cheque number: looks printed on the leaf; the Admin clicks it once and types another number -->
+        <Style x:Key="LeafNumber" TargetType="TextBox">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="Foreground" Value="#C01D1D"/>
+            <Setter Property="Width" Value="86"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="MaxLength" Value="9"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="4">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="2,0" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="IsReadOnly" Value="False"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#80FFFFFF"/>
+                            </MultiTrigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="LeafLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="Margin" Value="0,0,8,4"/>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <!-- Above the leaf: which account and cheque book -->
+        <DockPanel x:Name="BookRow" Margin="0,0,0,8">
+            <Border x:Name="LeftChip" DockPanel.Dock="Right" Background="#F2F4F7" CornerRadius="6" Padding="10,0" Margin="8,0,0,0"
+                    VerticalAlignment="Stretch">
+                <TextBlock x:Name="LeftText" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+            </Border>
+            <Grid>
+                <ComboBox x:Name="BookCombo" Height="34" VerticalContentAlignment="Center" SelectionChanged="Book_Changed"
+                          AutomationProperties.Name="Bank account and cheque book">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <!-- Editing a draft: its book cannot change -->
+                <TextBlock x:Name="AccountText" Visibility="Collapsed" FontWeight="SemiBold" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"/>
+            </Grid>
+        </DockPanel>
+        <TextBlock x:Name="NoBooksNote" Style="{StaticResource ErrorStyle}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"
+                   Text="There is no cheque book with unused numbers. Add a bank account and a cheque book first."/>
+
+        <!-- The leaf -->
+        <Border x:Name="Leaf" CornerRadius="10" BorderThickness="1" Padding="16,12,16,10" BorderBrush="#AFCBEF" Background="#EFF5FF">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Top: the crossing, the bank, the number and the date -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="CrossingButton" Width="96" Height="46" Margin="-6,-4,8,0" Cursor="Hand" Click="Crossing_Click"
+                            Focusable="True" AutomationProperties.Name="Crossing" VerticalAlignment="Top">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Background="Transparent" CornerRadius="6">
+                                    <ContentPresenter/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#40FFFFFF"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <Grid>
+                            <!-- Two lines with the words between, turned like a real crossing -->
+                            <Grid x:Name="CrossingMark" RenderTransformOrigin="0.5,0.5">
+                                <Grid.RenderTransform>
+                                    <RotateTransform Angle="-22"/>
+                                </Grid.RenderTransform>
+                                <Border x:Name="CrossingLines" BorderBrush="{StaticResource TextBrush}" BorderThickness="0,1.5,0,1.5"
+                                        Width="104" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock x:Name="CrossingText" Text="A/C PAYEE ONLY" FontSize="8.5" FontWeight="Bold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource TextBrush}"/>
+                                </Border>
+                            </Grid>
+                            <TextBlock x:Name="NoCrossingText" Text="+ crossing" FontSize="11" Visibility="Collapsed"
+                                       Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="0,0,10,0">
+                        <TextBlock x:Name="BankNameText" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="BranchText" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                            <TextBlock Text="Date" Style="{StaticResource LeafLabel}" VerticalAlignment="Center"/>
+                            <TextBox x:Name="DayBox" Style="{StaticResource LeafBox}" Width="30" MaxLength="2" FontFamily="Consolas"
+                                     TextChanged="DatePart_Changed" PreviewTextInput="Digits_Only" AutomationProperties.Name="Day"/>
+                            <TextBox x:Name="MonthBox" Style="{StaticResource LeafBox}" Width="30" MaxLength="2" Margin="3,0,0,0" FontFamily="Consolas"
+                                     TextChanged="DatePart_Changed" PreviewTextInput="Digits_Only" AutomationProperties.Name="Month"/>
+                            <TextBox x:Name="YearBox" Style="{StaticResource LeafBox}" Width="48" MaxLength="4" Margin="3,0,0,0" FontFamily="Consolas"
+                                     TextChanged="DatePart_Changed" PreviewTextInput="Digits_Only" AutomationProperties.Name="Year"/>
+                            <Button x:Name="CalendarButton" Style="{StaticResource LinkButton}" Padding="4,0" Margin="2,0,0,0"
+                                    Click="Calendar_Click" ToolTip="Choose the date on a calendar" IsTabStop="False">
+                                <TextBlock Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
+                            </Button>
+                            <Popup x:Name="CalendarPopup" PlacementTarget="{Binding ElementName=CalendarButton}" Placement="Bottom"
+                                   StaysOpen="False" AllowsTransparency="True">
+                                <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="4">
+                                    <Calendar x:Name="DateCalendar" SelectedDatesChanged="Calendar_Picked"/>
+                                </Border>
+                            </Popup>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Pay ... or bearer -->
+                <DockPanel Grid.Row="1" Margin="0,14,0,0">
+                    <TextBlock Text="Pay" Style="{StaticResource LeafLabel}"/>
+                    <Button DockPanel.Dock="Right" Content="+ New" Style="{StaticResource LinkButton}" Padding="4,0" Margin="8,0,0,2"
+                            VerticalAlignment="Bottom" Click="NewPayee_Click" ToolTip="Add a new payee" IsTabStop="False"/>
+                    <TextBlock DockPanel.Dock="Right" Text="or bearer" Style="{StaticResource LeafLabel}" Margin="8,0,0,4"/>
+                    <ComboBox x:Name="PayeeCombo" IsEditable="True" DisplayMemberPath="Name" TextSearch.TextPath="Name" Height="32"
+                              VerticalContentAlignment="Center" AutomationProperties.Name="Payee"
+                              TextBoxBase.TextChanged="Payee_TextChanged" SelectionChanged="Payee_Changed"/>
+                </DockPanel>
+
+                <!-- Rupees in words, and the amount box -->
+                <DockPanel Grid.Row="2" Margin="0,12,0,0">
+                    <Border DockPanel.Dock="Right" BorderBrush="{StaticResource TextBrush}" BorderThickness="1.5" CornerRadius="4"
+                            Background="White" Margin="12,0,0,0" Width="170" Height="36" VerticalAlignment="Bottom">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Text="Rs." FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                            <TextBox x:Name="AmountBox" BorderThickness="0" Background="Transparent" FontSize="16" FontWeight="SemiBold"
+                                     HorizontalContentAlignment="Right" VerticalContentAlignment="Center" Height="32" Padding="0,0,6,0"
+                                     TextChanged="Amount_Changed" KeyDown="Amount_KeyDown" LostKeyboardFocus="Amount_LostFocus"
+                                     AutomationProperties.Name="Amount in rupees">
+                                <TextBox.Template>
+                                    <ControlTemplate TargetType="TextBox">
+                                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
+                                    </ControlTemplate>
+                                </TextBox.Template>
+                            </TextBox>
+                        </DockPanel>
+                    </Border>
+                    <TextBlock Text="Rupees" Style="{StaticResource LeafLabel}"/>
+                    <Border BorderBrush="{StaticResource LineStrongBrush}" BorderThickness="0,0,0,1" MinHeight="28" VerticalAlignment="Bottom">
+                        <TextBlock x:Name="WordsText" FontStyle="Italic" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Bottom"
+                                   Margin="2,0,2,2" Foreground="{StaticResource TextBrush}"/>
+                    </Border>
+                </DockPanel>
+
+                <!-- Memo (not printed) and the signature place -->
+                <Grid Grid.Row="3" Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="28"/>
+                        <ColumnDefinition Width="170"/>
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <TextBlock Text="Memo" Style="{StaticResource LeafLabel}"/>
+                        <TextBox x:Name="MemoBox" Style="{StaticResource LeafLine}" MaxLength="300" AutomationProperties.Name="Memo"
+                                 ToolTip="For your records: what it pays for. Not printed on the cheque."/>
+                    </DockPanel>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
+                        <Line X1="0" X2="1" Stretch="Fill" Stroke="{StaticResource LineStrongBrush}" StrokeThickness="1"
+                              StrokeDashArray="4 3" Margin="0,22,0,0"/>
+                        <TextBlock Text="Signature (signed by hand)" FontSize="10" Foreground="{StaticResource TextMutedBrush}"
+                                   HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- The number strip at the bottom left, as on a real leaf: the cheque number first (the Admin clicks it
+                     once and types another), then the rest of the strip (only a picture) -->
+                <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="-4,8,0,0">
+                    <TextBlock Text="&#x2448;" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                    <TextBox x:Name="NumberBox" Style="{StaticResource LeafNumber}" TextChanged="Number_Changed"
+                             LostKeyboardFocus="Number_LostFocus" AutomationProperties.Name="Cheque number"/>
+                    <TextBlock x:Name="MicrText" FontFamily="Consolas" FontSize="13" VerticalAlignment="Center"
+                               Foreground="{StaticResource TextSecondaryBrush}" IsHitTestVisible="False"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <TextBlock x:Name="NumberHint" Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="2,6,0,0" Visibility="Collapsed"/>
+    </StackPanel>
+</UserControl>

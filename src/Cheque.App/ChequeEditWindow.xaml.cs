@@ -1,25 +1,23 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Windows;
-using System.Windows.Controls;
 using Cheque.Core;
 using Cheque.Data;
 
 namespace Cheque.App;
 
+// Writing or editing one cheque, on a picture of the cheque leaf. The invoice number and files are under it.
 public partial class ChequeEditWindow : Window
 {
     private readonly ChequeService _service = AppDb.Cheques();
     private readonly ChequeRow? _existing;
-    private List<Payee> _payees = new();
+    private readonly ChequePrefill? _prefill;
+    private bool _savedAny;                    // "Save and new" saved at least one cheque
 
     // The Admin can give the cheque another free number of the book (like an invoice number in QuickBooks)
     private readonly bool _canChangeNumber = Session.Role == "admin";
-    private bool _editingNumber;
 
-    // Set when the person chose "Save and print"; SavedChequeId is the cheque that was saved
+    // Set when the person chose "Save and print"; SavedChequeId is the cheque that was saved (the last one)
     public bool PrintAfterSave { get; private set; }
     public long? SavedChequeId { get; private set; }
 
@@ -28,194 +26,101 @@ public partial class ChequeEditWindow : Window
     {
         InitializeComponent();
         _existing = existing;
+        _prefill = prefill;
         Papers.ShowError = ShowError;
+        Papers.ShowMemo = false;                 // the memo is written on the leaf
         Papers.Load(existing, prefill);
-        LoadPayees(null);
+        Leaf.Changed += () => ErrorBanner.Visibility = Visibility.Collapsed;
+        // Enter in the amount box: the main button
+        Leaf.EnterPressed += () =>
+        {
+            if (SavePrintButton.Visibility == Visibility.Visible) SavePrint_Click(this, new RoutedEventArgs());
+            else Save_Click(this, new RoutedEventArgs());
+        };
 
         if (existing == null)
         {
             HeadingText.Text = "Write cheque";
-            DatePick.SelectedDate = DateTime.Today;
-
             var books = _service.OpenBooks();
-            BookCombo.ItemsSource = books;
-            if (books.Count == 0)
-            {
-                NoBooksNote.Visibility = Visibility.Visible;
-                SaveButton.IsEnabled = false;
-                SavePrintButton.IsEnabled = false;
-            }
-            else
-            {
-                BookCombo.SelectedIndex = 0;
-            }
-
+            Leaf.LoadNew(books, null, _canChangeNumber);
+            if (books.Count == 0) SaveButton.IsEnabled = SaveNewButton.IsEnabled = SavePrintButton.IsEnabled = false;
             if (prefill != null)
-            {
-                if (prefill.BankAccountId is long account &&
-                    books.FirstOrDefault(b => b.BankAccountId == account) is BookChoice fromAccount)
-                    BookCombo.SelectedItem = fromAccount;
-                PayeeCombo.SelectedItem = _payees.FirstOrDefault(p => p.Id == prefill.PayeeId);
-                if (prefill.AmountCents > 0)
-                    AmountBox.Text = (prefill.AmountCents / 100m).ToString("0.00", CultureInfo.InvariantCulture);
-                DatePick.SelectedDate = prefill.Date;
-            }
+                Leaf.Prefill(prefill.BankAccountId, prefill.PayeeId, null, prefill.AmountCents, prefill.Date, prefill.Memo);
+            // "Save and new" only for a plain new cheque (one from a plan goes back to the plan when saved)
+            SaveNewButton.Visibility = prefill == null ? Visibility.Visible : Visibility.Collapsed;
+            if (!string.IsNullOrWhiteSpace(prefill?.InvoiceRef)) PapersExpander.IsExpanded = true;
         }
         else
         {
             HeadingText.Text = "Edit draft cheque";
-            NumberText.Text = "Cheque No. " + existing.NumberText;
-            BookPanel.Visibility = Visibility.Collapsed;
-            InfoText.Text = existing.BankText;
-            InfoText.Visibility = Visibility.Visible;
-
-            PayeeCombo.SelectedItem = _payees.FirstOrDefault(p => p.Id == existing.PayeeId);
-            if (existing.AmountCents is long c)
-                AmountBox.Text = (c / 100m).ToString("0.00", CultureInfo.InvariantCulture);
-            if (DateTime.TryParse(existing.ChequeDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
-                DatePick.SelectedDate = d;
+            Leaf.LoadExisting(existing, _canChangeNumber && existing.PrintSentAt == null);
+            SaveNewButton.Visibility = Visibility.Collapsed;
+            ClearButton.Visibility = Visibility.Collapsed;
+            if (!string.IsNullOrWhiteSpace(existing.InvoiceRef) || existing.AttachmentCount > 0) PapersExpander.IsExpanded = true;
         }
 
-        if (_canChangeNumber)
-        {
-            ChangeNumberButton.Visibility = Visibility.Visible;
-            NumberText.Cursor = System.Windows.Input.Cursors.Hand;
-            NumberText.ToolTip = "Click to type another number from the same book";
-        }
-        UpdateWords();
-        // With the payee already chosen (from Find), start at the amount
+        // A role that may write but not print saves drafts only
+        if (!Perms.Can(Permissions.ChequePrint)) SavePrintButton.Visibility = Visibility.Collapsed;
+
+        // With the payee already chosen (from Find or a plan), start at the amount
         Loaded += (_, _) =>
         {
-            if (existing == null && prefill != null && PayeeCombo.SelectedItem != null && prefill.AmountCents == 0) AmountBox.Focus();
-            else PayeeCombo.Focus();
+            if (existing == null && prefill != null && prefill.PayeeId != 0 && prefill.AmountCents == 0) Leaf.FocusAmount();
+            else Leaf.FocusPayee();
         };
-    }
-
-    // Active payees, plus the cheque's own payee even if they were deactivated since
-    private void LoadPayees(HashSet<long>? before)
-    {
-        _payees = AppDb.Payees().Search("", true)
-                       .Where(p => p.IsActive || p.Id == _existing?.PayeeId)
-                       .ToList();
-        PayeeCombo.ItemsSource = _payees;
-
-        if (before != null)
-            PayeeCombo.SelectedItem = _payees.FirstOrDefault(p => !before.Contains(p.Id));   // the new one
     }
 
     private void ShowError(string message)
     {
+        SavedText.Visibility = Visibility.Collapsed;
         ErrorMessage.Text = "⚠  " + message;
         ErrorBanner.Visibility = Visibility.Visible;
     }
 
-    private void Book_Changed(object sender, SelectionChangedEventArgs e)
+    private void Clear_Click(object sender, RoutedEventArgs e)
     {
-        if (BookCombo.SelectedItem is BookChoice b)
-            NumberText.Text = "Cheque No. " + b.NextNumber.ToString("D6");
-        if (_editingNumber) ShowNumberEdit(false);          // another book: back to its next number
+        Leaf.Clear();
+        Leaf.Date = DateTime.Today;
+        Papers.Load(null);
+        ErrorBanner.Visibility = Visibility.Collapsed;
+        Leaf.FocusPayee();
     }
 
-    // ===== Changing the cheque number (Admin) =====
-
-    private long? CurrentBookId => _existing?.BookId ?? (BookCombo.SelectedItem as BookChoice)?.BookId;
-    private int? UsualNumber => _existing?.Number ?? (BookCombo.SelectedItem as BookChoice)?.NextNumber;
-
-    private void NumberText_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void Cancel_Click(object sender, RoutedEventArgs e)
     {
-        if (_canChangeNumber) ShowNumberEdit(true);
-    }
-
-    private void ChangeNumber_Click(object sender, RoutedEventArgs e) => ShowNumberEdit(true);
-
-    private void UseNextNumber_Click(object sender, RoutedEventArgs e) => ShowNumberEdit(false);
-
-    private void ShowNumberEdit(bool edit)
-    {
-        if (edit && (!_canChangeNumber || CurrentBookId == null)) return;
-        _editingNumber = edit;
-        NumberShowPanel.Visibility = edit ? Visibility.Collapsed : Visibility.Visible;
-        NumberEditPanel.Visibility = edit ? Visibility.Visible : Visibility.Collapsed;
-        NumberHint.Visibility = edit ? Visibility.Visible : Visibility.Collapsed;
-        if (!edit) { ShowInBookList(null); return; }
-
-        NumberBox.Text = UsualNumber?.ToString("D6") ?? "";
-        NumberBox.Focus();
-        NumberBox.SelectAll();
-        CheckNumber();
-    }
-
-    // The book list shows the number as it is typed, in place of "next ..." (new cheques only)
-    private void ShowInBookList(int? number, bool usable = true)
-    {
-        foreach (var b in BookCombo.Items.OfType<BookChoice>())
-        {
-            var mine = ReferenceEquals(b, BookCombo.SelectedItem);
-            b.ChosenNumber = mine ? number : null;
-            b.ChosenUsable = !mine || usable;
-        }
-    }
-
-    // The number typed in the box, or null when it is not a number
-    private int? TypedNumber()
-        => int.TryParse(NumberBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n > 0 ? n : null;
-
-    private void NumberBox_Changed(object sender, TextChangedEventArgs e) => CheckNumber();
-
-    // Says straight away whether the typed number's leaf is free
-    private void CheckNumber()
-    {
-        ShowInBookList(null);
-        if (!_editingNumber || CurrentBookId is not long bookId) return;
-        if (TypedNumber() is not int n)
-        {
-            NumberHint.Text = "Type the number printed on the cheque leaf (digits only).";
-            return;
-        }
-        if (n == UsualNumber)
-        {
-            NumberHint.Text = _existing == null ? "This is the book's next number." : "This is the cheque's own number.";
-            return;
-        }
-        ShowInBookList(n);                                   // at once, with every key typed
-        try
-        {
-            var problem = _service.NumberProblem(bookId, n, _existing?.Id);
-            NumberHint.Text = problem != null
-                ? "\u26A0  " + problem
-                : $"\u2713  No. {n:D6} is free. Any numbers skipped before it stay free and are used for the next cheques.";
-            if (problem != null) ShowInBookList(n, usable: false);
-        }
-        catch (Exception ex) { NumberHint.Text = "\u26A0  " + ex.Message; }
-    }
-
-    private void Amount_Changed(object sender, TextChangedEventArgs e) => UpdateWords();
-
-    private void UpdateWords()
-    {
-        if (WordsText == null) return;
-
-        var text = AmountBox.Text.Trim();
-        if (Money.TryParseCents(text, out var cents))
-            WordsText.Text = AmountInWords.English(cents);
-        else
-            WordsText.Text = text.Length == 0
-                ? "Type the amount, for example 1,250.50"
-                : "That is not a valid amount. Use numbers with up to 2 decimals, for example 1,250.50";
-    }
-
-    private void NewPayee_Click(object sender, RoutedEventArgs e)
-    {
-        var before = _payees.Select(p => p.Id).ToHashSet();
-        var win = new PayeeEditWindow(null, AppDb.Payees()) { Owner = this };
-        if (win.ShowDialog() == true) LoadPayees(before);
+        // Cheques saved with "Save and new" are kept: the list behind is loaded again
+        if (_savedAny) DialogResult = true;
     }
 
     private void SavePrint_Click(object sender, RoutedEventArgs e)
     {
         PrintAfterSave = true;
-        Save_Click(sender, e);
-        if (DialogResult != true) PrintAfterSave = false;     // not saved (a message is shown): nothing to print
+        if (!SaveCheque()) { PrintAfterSave = false; return; }    // not saved (a message is shown): nothing to print
+        DialogResult = true;
+    }
+
+    private void Save_Click(object sender, RoutedEventArgs e)
+    {
+        if (SaveCheque()) DialogResult = true;
+    }
+
+    // Saves this one as a draft and starts the next, in the same book
+    private void SaveNew_Click(object sender, RoutedEventArgs e)
+    {
+        if (!SaveCheque()) return;
+        _savedAny = true;
+        var saved = SavedChequeId is long id ? _service.Get(id) : null;
+        Leaf.RefreshBooks(_service.OpenBooks());
+        Leaf.Clear();
+        Papers.Load(null);
+        PapersExpander.IsExpanded = false;
+        if (saved != null)
+        {
+            SavedText.Text = $"✓  Cheque No. {saved.NumberText} to {saved.PayeeText} for {Money.Currency} {saved.AmountText} was saved as a draft. " +
+                             "Write the next one.";
+            SavedText.Visibility = Visibility.Visible;
+        }
+        Leaf.FocusPayee();
     }
 
     // The cheque is saved already: a problem with the files must not lose it, so it is only told
@@ -230,58 +135,52 @@ public partial class ChequeEditWindow : Window
         }
     }
 
-    private void Save_Click(object sender, RoutedEventArgs e)
+    private bool SaveCheque()
     {
         ErrorBanner.Visibility = Visibility.Collapsed;
+        SavedText.Visibility = Visibility.Collapsed;
 
-        if (PayeeCombo.SelectedItem is not Payee payee)
+        if (Leaf.NumberProblem() is string numberProblem) { ShowError(numberProblem); return false; }
+        if (Leaf.Date is not DateTime date) { ShowError("Type the cheque date (day, month and year)."); return false; }
+        if (Leaf.ChosenPayee() is not Payee payee)
         {
-            ShowError("Choose the payee from the list. If they are not there, click “+ New payee”.");
-            return;
+            ShowError("Choose the payee from the list. If they are not there, click “+ New”.");
+            Leaf.FocusPayee();
+            return false;
         }
-        if (!Money.TryParseCents(AmountBox.Text, out var cents))
+        if (!Leaf.TryAmount(out var cents))
         {
             ShowError("Enter a valid amount greater than zero, for example 1,250.50.");
-            return;
+            Leaf.FocusAmount();
+            return false;
         }
-        if (DatePick.SelectedDate is not DateTime date)
-        {
-            ShowError("Choose the cheque date.");
-            return;
-        }
+        if (Perms.AmountProblem(cents) is string limit) { ShowError(limit); return false; }
 
+        Papers.Memo = Leaf.Memo;                  // the memo written on the leaf
         try
         {
             if (_existing == null)
             {
-                if (BookCombo.SelectedItem is not BookChoice book)
-                {
-                    ShowError("Choose the cheque book.");
-                    return;
-                }
-                int? number = null;
-                if (_editingNumber)
-                {
-                    number = TypedNumber();
-                    if (number == null) { ShowError("Type the cheque number (digits only), or click “Use the next number”."); return; }
-                }
-                SavedChequeId = _service.CreateDraft(book.BookId, payee.Id, cents, date, Papers.InvoiceRef, Papers.Memo, number);
-                SaveFiles(() => Papers.SaveFiles(SavedChequeId.Value));
+                if (Leaf.Book is not BookChoice book) { ShowError("Choose the bank account and cheque book."); return false; }
+                SavedChequeId = _service.CreateDraft(book.BookId, payee.Id, cents, date, Papers.InvoiceRef, Leaf.Memo,
+                                                     Leaf.ChosenNumber, Leaf.Crossing);
+                var id = SavedChequeId.Value;
+                SaveFiles(() => Papers.SaveFiles(id));
             }
             else
             {
-                if (_editingNumber)
-                {
-                    if (TypedNumber() is not int number) { ShowError("Type the cheque number (digits only), or click “Use the next number”."); return; }
+                if (Leaf.ChosenNumber is int number)
                     _service.ChangeNumber(_existing.Id, number);      // first, so a number already in use stops the save
-                }
                 _service.UpdateDraft(_existing.Id, payee.Id, cents, date);
+                if (Leaf.Crossing != _existing.Crossing) _service.SetCrossing(_existing.Id, Leaf.Crossing);
                 SavedChequeId = _existing.Id;
                 SaveFiles(() => Papers.Apply(_existing.Id));
             }
-            DialogResult = true;
+            return true;
         }
         catch (InvalidOperationException ex) { ShowError(ex.Message); }
+        catch (ArgumentException ex) { ShowError(ex.Message); }
         catch (Exception ex) { ShowError("Could not save: " + ex.Message); }
+        return false;
     }
 }

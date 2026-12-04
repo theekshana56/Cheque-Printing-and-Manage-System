@@ -38,8 +38,35 @@ public partial class HomePage : UserControl
                 TickerStrip.Children.Add(Summary("Cleared (auto)", auto.Count, auto.Sum(c => c.AmountCents ?? 0), "#2E90FA", "#F5FAFF", "AUTO"));
             TickerStrip.Children.Add(Summary("Returned", returned.Count, returned.Sum(c => c.AmountCents ?? 0), "#B42318", "#FEF3F2", "RETURNED"));
             TickerBar.Visibility = Visibility.Visible;
+            GlowOnceAfterSignIn();
         }
         catch { TickerBar.Visibility = Visibility.Collapsed; /* the bar is extra */ }
+    }
+
+    // The bar's border glows blue twice when Home is first shown after signing in, so it is seen straight away
+    private static WeakReference<Window>? _glowedFor;
+
+    private void GlowOnceAfterSignIn()
+    {
+        var window = Window.GetWindow(this);
+        if (window == null || (_glowedFor != null && _glowedFor.TryGetTarget(out var w) && ReferenceEquals(w, window))) return;
+        _glowedFor = new WeakReference<Window>(window);
+
+        var blue = Color.FromRgb(0x2E, 0x90, 0xFA);
+        var line = ((SolidColorBrush)FindResource("LineBrush")).Color;
+        var brush = new SolidColorBrush(blue);
+        TickerBar.BorderBrush = brush;
+        TickerBar.BorderThickness = new Thickness(2);
+        var glow = new System.Windows.Media.Animation.ColorAnimationUsingKeyFrames { BeginTime = TimeSpan.FromSeconds(0.3) };
+        glow.KeyFrames.Add(new System.Windows.Media.Animation.LinearColorKeyFrame(line, TimeSpan.FromSeconds(0.6)));
+        glow.KeyFrames.Add(new System.Windows.Media.Animation.LinearColorKeyFrame(blue, TimeSpan.FromSeconds(1.2)));
+        glow.KeyFrames.Add(new System.Windows.Media.Animation.LinearColorKeyFrame(line, TimeSpan.FromSeconds(2.4)));
+        glow.Completed += (_, _) =>
+        {
+            TickerBar.BorderBrush = (Brush)FindResource("LineBrush");
+            TickerBar.BorderThickness = new Thickness(1);
+        };
+        brush.BeginAnimation(SolidColorBrush.ColorProperty, glow);
     }
 
     // Two short lines, so every part fits in its share of the bar: the name above, the count and the total below.
@@ -60,7 +87,7 @@ public partial class HomePage : UserControl
         line.Children.Add(chip);
         line.Children.Add(new TextBlock
         {
-            Text = total, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 0, 0, 0),
+            Text = total, FontSize = 14, FontWeight = FontWeights.Bold, Margin = new Thickness(8, 0, 0, 0),
             TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
             Foreground = (Brush)new BrushConverter().ConvertFromString(fore)!
         });
@@ -130,7 +157,8 @@ public partial class HomePage : UserControl
             DueEmpty.Visibility = Visibility.Collapsed;
             DueTitle.Text = due.Any(i => i.Kind == CalendarItem.Overdue) ? "Payments need attention" : "Payments due soon";
             DueSummary.Text = CalendarRules.ReminderText(due);
-            DueList.ItemsSource = due.Take(30).ToList();
+            // Only the three most urgent (the oldest first); "See all" opens the calendar
+            DueList.ItemsSource = due.OrderBy(i => i.Date).Take(3).ToList();
         }
         catch
         {
@@ -154,9 +182,6 @@ public partial class HomePage : UserControl
         var isAdmin = Session.Role == "admin";
         SetUpQuickCheque();
 
-        // The Accountant has three number tiles, the Admin four
-        AdminTiles.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
-        AttentionColumn.Width = isAdmin ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
 
         _ = LoadDueAsync();
         _ = LoadNotificationCountAsync();
@@ -182,11 +207,6 @@ public partial class HomePage : UserControl
 
             if (!isAdmin) return;
 
-            AttentionNumber.Text = data.NeedAttentionToday.ToString();
-            if (data.NeedAttentionToday > 0)
-                AttentionNumber.Foreground = new SolidColorBrush(Color.FromRgb(0xB5, 0x47, 0x08));
-            else
-                AttentionNumber.ClearValue(TextBlock.ForegroundProperty);
 
             // The activity log check sits beside the version number, at the bottom of the window
             Main?.ShowLogCheck(data.LogOk, data.LogBrokenAt);

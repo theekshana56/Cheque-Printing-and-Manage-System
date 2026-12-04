@@ -36,7 +36,21 @@ public partial class ChequePapersPanel : UserControl
     public Action<string>? ShowError { get; set; }
 
     public string? InvoiceRef => InvoiceBox.Text;
-    public string? Memo => MemoBox.Text;
+    // The memo: here, or on the cheque leaf in the cheque window (then this box is hidden and the leaf fills it)
+    public string? Memo
+    {
+        get => MemoBox.Text;
+        set => MemoBox.Text = value ?? "";
+    }
+
+    public bool ShowMemo
+    {
+        set
+        {
+            var v = value ? Visibility.Visible : Visibility.Collapsed;
+            MemoLabel.Visibility = MemoBox.Visibility = MemoHint.Visibility = v;
+        }
+    }
     public bool HasChanges(ChequeRow? c)
         => _files.Any(f => f.IsNew) || _removed.Count > 0 ||
            (AttachmentRules.CleanText(InvoiceBox.Text, AttachmentRules.MaxInvoiceLength) ?? "") != (c?.InvoiceRef ?? "") ||

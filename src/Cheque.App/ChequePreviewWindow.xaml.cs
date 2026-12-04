@@ -61,7 +61,7 @@ public partial class ChequePreviewWindow : Window
             CrossingCombo.Items.Add(new ComboBoxItem { Content = CrossingStyles.Label(style), Tag = style });
         foreach (var lang in WordsLanguages.All)
             WordsCombo.Items.Add(new ComboBoxItem { Content = WordsLanguages.Label(lang), Tag = lang });
-        Select(CrossingCombo, _template.Layout.DefaultCrossing);
+        Select(CrossingCombo, cheque.Crossing ?? _template.Layout.DefaultCrossing);   // as chosen on the leaf
         WordsCombo.SelectedIndex = 0;
         BearerCheck.IsChecked = _template.Layout.DefaultCancelBearer;
 
