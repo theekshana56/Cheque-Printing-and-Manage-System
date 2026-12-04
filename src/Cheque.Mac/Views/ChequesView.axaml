@@ -51,6 +51,8 @@
         </DockPanel>
 
         <DockPanel Grid.Row="1" Margin="0,14,0,8" LastChildFill="False">
+            <!-- One tab for each bank account: the cheques of different banks are never mixed in the list -->
+            <WrapPanel x:Name="BankTabs" DockPanel.Dock="Top" Margin="0,0,0,6"/>
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
                 <RadioButton x:Name="ChipAll" Classes="chip" GroupName="status" IsChecked="True" Content="All" IsCheckedChanged="Filter_Changed"/>
                 <RadioButton x:Name="ChipDraft" Classes="chip" GroupName="status" Content="Draft" IsCheckedChanged="Filter_Changed"/>

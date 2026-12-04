@@ -52,7 +52,6 @@ public partial class HomeView : UserControl
             var data = await Task.Run(() => new DashboardService(Db.Open, Session.UserName).Load(isAdmin));
             DraftsNumber.Text = data.DraftsWaiting.ToString(CultureInfo.InvariantCulture);
             PrintedNumber.Text = data.PrintedToday.ToString(CultureInfo.InvariantCulture);
-            PrintedSub.Text = data.PrintedTodayCents > 0 ? $"{Money.Currency} {Money.Format(data.PrintedTodayCents)}" : "";
             VoidedNumber.Text = data.VoidedToday.ToString(CultureInfo.InvariantCulture);
 
             var notes = data.Alerts.ToList();
@@ -96,13 +95,19 @@ public partial class HomeView : UserControl
         try
         {
             var printed = await Task.Run(() => Db.Cheques().List(null, "PRINTED", 500));
-            if (printed.Count == 0) { TickerBar.IsVisible = false; return; }
+            TickerStrip.Children.Clear();
+            TickerBar.IsVisible = true;              // always shown: the drafts / printed / voided chips are on it too
+            if (printed.Count == 0)
+            {
+                TickerStrip.Children.Add(new TextBlock { Text = "No printed cheques yet.", Classes = { "hint" }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Avalonia.Thickness(8, 0) });
+                GlowOnceAfterSignIn();
+                return;
+            }
 
             var waiting = printed.Where(c => c.IsWaiting).ToList();
             var cleared = printed.Where(c => c.IsCleared).ToList();
             var returned = printed.Where(c => c.IsReturned).ToList();
 
-            TickerStrip.Children.Clear();
             TickerStrip.Children.Add(Summary("Waiting to clear", waiting.Count, waiting.Sum(c => c.AmountCents ?? 0), "#B54708", "#FFF4E5", "WAITING"));
             TickerStrip.Children.Add(Summary("Cleared", cleared.Count, cleared.Sum(c => c.AmountCents ?? 0), "#175CD3", "#EFF8FF", "CLEARED"));
             // Taken as cleared automatically and not confirmed yet: the Admin glances at these
@@ -113,7 +118,7 @@ public partial class HomeView : UserControl
             TickerBar.IsVisible = true;
             GlowOnceAfterSignIn();
         }
-        catch { TickerBar.IsVisible = false; /* the bar is extra */ }
+        catch { /* the bar is extra: the chips stay */ }
     }
 
     // The bar's border glows blue twice when Home is first shown after signing in, so it is seen straight away

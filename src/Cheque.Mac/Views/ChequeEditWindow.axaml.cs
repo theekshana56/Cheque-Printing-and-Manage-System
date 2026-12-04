@@ -123,7 +123,7 @@ public partial class ChequeEditWindow : Window
         if (Leaf.Date is not DateTime date) { ShowError("Type the cheque date (day, month and year)."); return false; }
         if (Leaf.ChosenPayee() is not Payee payee)
         {
-            ShowError("Choose the payee from the list. If they are not there, click \"+ New\".");
+            ShowError("Choose the payee from the list. If they are not there, choose \"+ Add new payee…\" at the top of the list.");
             Leaf.FocusPayee();
             return false;
         }

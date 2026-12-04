@@ -57,6 +57,15 @@
     <StackPanel>
         <!-- Above the leaf: which account and cheque book -->
         <DockPanel Margin="0,0,0,8">
+            <!-- Back and forward through the cheques of this account (like QuickBooks' Previous and Next) -->
+            <StackPanel x:Name="BrowsePanel" DockPanel.Dock="Left" Orientation="Horizontal" Spacing="4" Margin="0,0,8,0" IsVisible="False">
+                <Button x:Name="PrevButton" Classes="secondary" Width="34" Padding="0" HorizontalContentAlignment="Center"
+                        Click="Prev_Click" ToolTip.Tip="The cheque before (⌥←)">‹</Button>
+                <Button x:Name="NextButton" Classes="secondary" Width="34" Padding="0" HorizontalContentAlignment="Center"
+                        Click="Next_Click" ToolTip.Tip="The cheque after; after the last one, a new cheque (⌥→)">›</Button>
+                <TextBlock x:Name="PositionText" Text="New cheque" FontSize="12" Foreground="#475467" VerticalAlignment="Center"
+                           Margin="4,0,0,0" MinWidth="64"/>
+            </StackPanel>
             <Border x:Name="LeftChip" DockPanel.Dock="Right" Background="#F2F4F7" CornerRadius="6" Padding="10,0" Margin="8,0,0,0">
                 <TextBlock x:Name="LeftText" FontSize="12" Foreground="#475467" VerticalAlignment="Center"/>
             </Border>
@@ -75,8 +84,9 @@
                    IsVisible="False" Text="There is no cheque book with unused numbers. Add one under Bank accounts › Cheque books."/>
 
         <!-- The leaf -->
-        <Border x:Name="Leaf" CornerRadius="10" BorderThickness="1" Padding="16,12,16,10" BorderBrush="#AFCBEF" Background="#EFF5FF">
-            <StackPanel>
+        <Border x:Name="Leaf" CornerRadius="10" BorderThickness="1" Padding="18,14,18,12" BorderBrush="#AFCBEF" Background="#EFF5FF">
+            <Grid>
+            <StackPanel x:Name="LeafContent">
                 <!-- Top: the crossing, the bank, the number and the date -->
                 <Grid ColumnDefinitions="Auto,*,Auto">
                     <Button x:Name="CrossingButton" Width="96" Height="46" Margin="-6,-4,8,0" Padding="0" Background="Transparent"
@@ -96,7 +106,7 @@
                     </Button>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="0,0,10,0">
-                        <TextBlock x:Name="BankNameText" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="BankNameText" FontSize="17" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
                         <TextBlock x:Name="BranchText" FontSize="11" Foreground="#475467" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
 
@@ -119,35 +129,33 @@
                 </Grid>
 
                 <!-- Pay ... or bearer -->
-                <DockPanel Margin="0,14,0,0">
+                <DockPanel Margin="0,18,0,0">
                     <TextBlock Text="Pay" Classes="leaflabel"/>
-                    <Button DockPanel.Dock="Right" Classes="link" Padding="4,0" Margin="8,0,0,2" VerticalAlignment="Bottom"
-                            Click="NewPayee_Click" ToolTip.Tip="Add a new payee">+ New</Button>
                     <TextBlock DockPanel.Dock="Right" Text="or bearer" Classes="leaflabel" Margin="8,0,0,4"/>
-                    <AutoCompleteBox x:Name="PayeeBox" FilterMode="Contains" MinimumPrefixLength="0" Watermark="Type or choose the payee"
+                    <AutoCompleteBox x:Name="PayeeBox" FilterMode="Contains" MinimumPrefixLength="0" Watermark="Type or choose the payee" FontSize="15"
                                      TextChanged="Payee_TextChanged" SelectionChanged="Payee_Changed"/>
                 </DockPanel>
 
                 <!-- Rupees in words, and the amount box -->
-                <DockPanel Margin="0,12,0,0">
+                <DockPanel Margin="0,16,0,0">
                     <Border DockPanel.Dock="Right" BorderBrush="#101828" BorderThickness="1.5" CornerRadius="4" Background="White"
-                            Margin="12,0,0,0" Width="170" Height="36" VerticalAlignment="Bottom">
+                            Margin="12,0,0,0" Width="200" Height="42" VerticalAlignment="Bottom">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Left" Text="Rs." FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,4,0"/>
-                            <TextBox x:Name="AmountBox" Background="Transparent" BorderThickness="0" FontSize="16" FontWeight="SemiBold"
+                            <TextBox x:Name="AmountBox" Background="Transparent" BorderThickness="0" FontSize="18" FontWeight="SemiBold"
                                      HorizontalContentAlignment="Right" VerticalContentAlignment="Center" Padding="0,0,6,0"
                                      TextChanged="Amount_Changed" KeyDown="Amount_KeyDown" LostFocus="Amount_LostFocus"/>
                         </DockPanel>
                     </Border>
                     <TextBlock Text="Rupees" Classes="leaflabel"/>
                     <Border BorderBrush="#8792A2" BorderThickness="0,0,0,1" MinHeight="28" VerticalAlignment="Bottom">
-                        <TextBlock x:Name="WordsText" FontStyle="Italic" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Bottom"
+                        <TextBlock x:Name="WordsText" FontStyle="Italic" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Bottom"
                                    Margin="2,0,2,2"/>
                     </Border>
                 </DockPanel>
 
                 <!-- Memo (not printed) and the signature place -->
-                <Grid ColumnDefinitions="*,28,170" Margin="0,14,0,0">
+                <Grid ColumnDefinitions="*,28,170" Margin="0,18,0,0">
                     <DockPanel>
                         <TextBlock Text="Memo" Classes="leaflabel"/>
                         <TextBox x:Name="MemoBox" Classes="leafline" MaxLength="300"
@@ -163,12 +171,29 @@
                      once and types another), then the rest of the strip (only a picture) -->
                 <StackPanel Orientation="Horizontal" Margin="-4,8,0,0">
                     <TextBlock Text="⑈" FontSize="13" Foreground="#475467" VerticalAlignment="Center"/>
-                    <TextBox x:Name="NumberBox" Classes="leafnumber" MaxLength="9" TextChanged="Number_Changed"
-                             LostFocus="Number_LostFocus"/>
+                    <!-- The Admin sees a dashed box and a pencil, so it is clear the number can be clicked and changed -->
+                    <Grid Margin="2,0">
+                        <Rectangle x:Name="NumberFrame" Stroke="#C01D1D" StrokeThickness="1" StrokeDashArray="3,2" RadiusX="4" RadiusY="4"
+                                   Fill="#B3FFFFFF" IsVisible="False" IsHitTestVisible="False"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox x:Name="NumberBox" Classes="leafnumber" MaxLength="9" TextChanged="Number_Changed"
+                                     LostFocus="Number_LostFocus"/>
+                            <TextBlock x:Name="NumberPencil" Text="✎" FontSize="12" Foreground="#C01D1D" VerticalAlignment="Center"
+                                       Margin="0,0,6,0" IsVisible="False" IsHitTestVisible="False"/>
+                        </StackPanel>
+                    </Grid>
                     <TextBlock x:Name="MicrText" FontFamily="Menlo, Consolas, monospace" FontSize="13" VerticalAlignment="Center"
-                               Foreground="#475467" IsHitTestVisible="False"/>
+                               Margin="4,0,0,0" Foreground="#475467" IsHitTestVisible="False"/>
                 </StackPanel>
             </StackPanel>
+            <!-- A printed or void cheque, looked at with the arrows: stamped across, and it cannot be changed -->
+            <TextBlock x:Name="StampText" IsVisible="False" FontSize="54" FontWeight="Black" Opacity="0.16"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                <TextBlock.RenderTransform>
+                    <RotateTransform Angle="-14"/>
+                </TextBlock.RenderTransform>
+            </TextBlock>
+            </Grid>
         </Border>
         <TextBlock x:Name="NumberHint" Classes="hint" TextWrapping="Wrap" Margin="2,6,0,0" IsVisible="False"/>
     </StackPanel>

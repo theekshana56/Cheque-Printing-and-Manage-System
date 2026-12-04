@@ -17,6 +17,15 @@
         <SolidColorBrush x:Key="DangerBrush" Color="#B42318"/>
         <SolidColorBrush x:Key="DangerSoftBrush" Color="#FEF3F2"/>
         <SolidColorBrush x:Key="SuccessBrush" Color="#027A48"/>
+
+        <!-- The program's blue as the accent of the built-in controls (the calendar's today and chosen day, ticks, toggles) -->
+        <Color x:Key="SystemAccentColor">#0F4C81</Color>
+        <Color x:Key="SystemAccentColorDark1">#0D4170</Color>
+        <Color x:Key="SystemAccentColorDark2">#0B3B66</Color>
+        <Color x:Key="SystemAccentColorDark3">#082C4D</Color>
+        <Color x:Key="SystemAccentColorLight1">#2F6BA3</Color>
+        <Color x:Key="SystemAccentColorLight2">#7FA8CF</Color>
+        <Color x:Key="SystemAccentColorLight3">#E8F1FA</Color>
     </Application.Resources>
 
     <Application.Styles>
@@ -156,6 +165,31 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="12,9"/>
+        </Style>
+
+        <!-- Calendar: every date picker and the date button on the cheque. A white card with round corners,
+             round day buttons, today and the chosen day in the program's blue (the same as Windows). -->
+        <Style Selector="Calendar">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+        </Style>
+        <Style Selector="CalendarDayButton">
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="1"/>
+        </Style>
+        <Style Selector="CalendarButton">
+            <Setter Property="CornerRadius" Value="10"/>
+        </Style>
+        <Style Selector="CalendarDatePicker">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="White"/>
+        </Style>
+        <Style Selector="FlyoutPresenter">
+            <Setter Property="CornerRadius" Value="12"/>
         </Style>
     </Application.Styles>
 </Application>

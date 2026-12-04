@@ -132,7 +132,7 @@ public partial class MainWindow : Window
         _menuNarrow = narrow;
         var move = ++_menuMove;
         if (!animate || narrow) ShowMenuItems(narrow);
-        Sidebar.Width = narrow ? 76 : 240;
+        Sidebar.Width = narrow ? 76 : 180;
         if (animate && !narrow)
             DispatcherTimer.RunOnce(() => { if (move == _menuMove) ShowMenuItems(false); }, TimeSpan.FromMilliseconds(270));
     }
@@ -140,7 +140,7 @@ public partial class MainWindow : Window
     // Wide: the logo, the name and the button; every item with its name. Narrow: the logo and the icons only.
     private void ShowMenuItems(bool narrow)
     {
-        SideDock.Margin = narrow ? new Avalonia.Thickness(10, 20, 10, 16) : new Avalonia.Thickness(14, 20, 14, 16);
+        SideDock.Margin = new Avalonia.Thickness(10, 20, 10, 16);
         BrandText.IsVisible = !narrow;
         CollapseButton.IsVisible = !narrow;
         Grid.SetColumnSpan(BrandPanel, narrow ? 2 : 1);
@@ -157,11 +157,11 @@ public partial class MainWindow : Window
                     ToolTip.SetTip(nav, narrow ? label.Text : null);
                 }
             nav.HorizontalContentAlignment = narrow ? Avalonia.Layout.HorizontalAlignment.Center : Avalonia.Layout.HorizontalAlignment.Left;
-            nav.Padding = narrow ? new Avalonia.Thickness(0, 7) : new Avalonia.Thickness(14, 7);
+            nav.Padding = narrow ? new Avalonia.Thickness(0, 7) : new Avalonia.Thickness(8, 7);
         }
 
         SideWriteText.IsVisible = !narrow;
-        SideWriteButton.Padding = narrow ? new Avalonia.Thickness(0, 9) : new Avalonia.Thickness(12, 9);
+        SideWriteButton.Padding = narrow ? new Avalonia.Thickness(0, 9) : new Avalonia.Thickness(8, 9);
     }
 
     private void SideWrite_Click(object? sender, RoutedEventArgs e) => ShowCheques(null, writeNew: true);

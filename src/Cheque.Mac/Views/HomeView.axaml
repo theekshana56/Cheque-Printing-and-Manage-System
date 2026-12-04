@@ -3,6 +3,17 @@
              xmlns:local="using:Cheque.Mac.Views"
              x:Class="Cheque.Mac.Views.HomeView">
     <UserControl.Styles>
+        <Style Selector="Border.chip">
+            <Setter Property="Background" Value="#F2F4F7"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Border.chip:pointerover">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+        </Style>
         <Style Selector="Border.tile">
             <Setter Property="Background" Value="White"/>
             <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
@@ -38,6 +49,18 @@
                             <TextBlock Text="Your printed cheques" Foreground="#B9D3EC" FontSize="10"/>
                         </StackPanel>
                     </Border>
+                    <!-- Today: drafts, printed and voided, as small chips at the right end (click one to open that list) -->
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <Border Classes="chip" Tag="DRAFT" PointerReleased="Tile_Released" ToolTip.Tip="The drafts waiting to print">
+                            <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock x:Name="DraftsNumber" Text="–" FontSize="12" FontWeight="Bold" Foreground="#B54708"/><TextBlock Text="drafts" FontSize="12"/></StackPanel>
+                        </Border>
+                        <Border Classes="chip" Tag="PRINTED" PointerReleased="Tile_Released" ToolTip.Tip="Printed today">
+                            <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock x:Name="PrintedNumber" Text="–" FontSize="12" FontWeight="Bold" Foreground="#027A48"/><TextBlock Text="printed today" FontSize="12"/></StackPanel>
+                        </Border>
+                        <Border Classes="chip" Tag="VOID" PointerReleased="Tile_Released" ToolTip.Tip="Voided today">
+                            <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock x:Name="VoidedNumber" Text="–" FontSize="12" FontWeight="Bold" Foreground="#B42318"/><TextBlock Text="voided" FontSize="12"/></StackPanel>
+                        </Border>
+                    </StackPanel>
                     <StackPanel x:Name="TickerStrip" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0"/>
                 </DockPanel>
             </Border>
@@ -46,31 +69,8 @@
                 <TextBlock x:Name="AlertText" TextWrapping="Wrap" Foreground="#93370D"/>
             </Border>
 
-            <!-- Today in numbers: one slim row (click one to open that list) -->
-            <Grid x:Name="Tiles" ColumnDefinitions="*,12,*,12,*">
-                <Border Classes="tile" Tag="DRAFT" PointerReleased="Tile_Released">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock x:Name="DraftsNumber" Classes="number" Text="–" VerticalAlignment="Center"/>
-                        <TextBlock Text="Drafts waiting to print" Classes="hint" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Border>
-                <Border Grid.Column="2" Classes="tile" Tag="PRINTED" PointerReleased="Tile_Released">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock x:Name="PrintedNumber" Classes="number" Text="–" VerticalAlignment="Center"/>
-                        <TextBlock Text="Printed today" Classes="hint" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="PrintedSub" FontSize="12" FontWeight="SemiBold" Foreground="#027A48" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Border>
-                <Border Grid.Column="4" Classes="tile" Tag="VOID" PointerReleased="Tile_Released">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock x:Name="VoidedNumber" Classes="number" Text="–" VerticalAlignment="Center"/>
-                        <TextBlock Text="Voided today" Classes="hint" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Border>
-            </Grid>
-
             <!-- The cheque on the left (wide), the payments that need doing on the right -->
-            <Grid ColumnDefinitions="*,12,250">
+            <Grid ColumnDefinitions="*,12,210">
                 <!-- Payments due: click one to fill the cheque form -->
                 <Border Grid.Column="2" Classes="card" Padding="16,12">
                     <StackPanel>
@@ -83,17 +83,17 @@
                         <ItemsControl x:Name="DueList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,6" Background="Transparent" Cursor="Hand"
+                                    <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6" Background="Transparent" Cursor="Hand"
                                           PointerReleased="Due_Released" ToolTip.Tip="Click to write this cheque">
                                         <Border Width="34" Height="34" CornerRadius="8" Background="{Binding Converter={x:Static local:DueColorConverter.Fill}}">
                                             <TextBlock Text="{Binding Date.Day}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                        Foreground="{Binding Converter={x:Static local:DueColorConverter.Text}}"/>
                                         </Border>
-                                        <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding PayeeName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding DaysText}" Classes="hint" FontSize="12"/>
+                                            <TextBlock Text="{Binding AmountText}" FontWeight="SemiBold" FontSize="12"/>
+                                            <TextBlock Text="{Binding DaysText}" Classes="hint" FontSize="11"/>
                                         </StackPanel>
-                                        <TextBlock Grid.Column="2" Text="{Binding AmountText}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"/>
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -113,7 +113,12 @@
                             </DockPanel>
                         </Border>
 
-                        <local:ChequeLeaf x:Name="QuickLeaf"/>
+                        <local:ChequeLeaf x:Name="QuickLeaf" AllowBrowse="True"/>
+                        <!-- Invoice number and files, opened with "Invoice & files…"; saved with the cheque -->
+                        <Border x:Name="PapersStrip" IsVisible="False" Margin="0,8,0,0" Padding="12,0,12,8" CornerRadius="8"
+                                Background="#F9FAFB" BorderBrush="#EAECF0" BorderThickness="1">
+                            <local:ChequePapersPanel x:Name="QuickPapers"/>
+                        </Border>
 
                         <Border x:Name="QuickErrorBanner" Classes="error" Margin="0,8,0,0" IsVisible="False">
                             <TextBlock x:Name="QuickErrorText" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
@@ -123,12 +128,17 @@
 
                         <DockPanel Margin="0,10,0,0">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
-                                <Button Classes="link" VerticalAlignment="Center" Click="QuickClear_Click">Clear</Button>
+                                <Button x:Name="QuickClearButton" Classes="link" VerticalAlignment="Center" Click="QuickClear_Click">Clear</Button>
+                                <Button x:Name="QuickReprintButton" Classes="secondary" Click="QuickReprint_Click" IsVisible="False"
+                                        ToolTip.Tip="Print this cheque again (the reason is asked and kept in the activity log)">Print again</Button>
+                                <Button x:Name="QuickOpenButton" Classes="secondary" Click="QuickOpen_Click" IsVisible="False">Open in Cheques</Button>
                                 <Button x:Name="QuickSaveButton" Classes="secondary" Click="QuickSave_Click">Save draft</Button>
                                 <Button x:Name="QuickPrintButton" Classes="primary" Click="QuickPrint_Click">Save and print</Button>
                             </StackPanel>
-                            <Button Classes="link" Padding="0" VerticalAlignment="Center" HorizontalAlignment="Left" Click="QuickMore_Click"
-                                    ToolTip.Tip="Open the full cheque window: invoice number and files">More options…</Button>
+                            <Button x:Name="PapersButton" Classes="link" Padding="0" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                    Click="PapersToggle_Click" ToolTip.Tip="Add the invoice or bill number and attach the invoice (PDF or photo)">
+                                <TextBlock x:Name="PapersButtonText" Text="📎 Invoice &amp; files…"/>
+                            </Button>
                         </DockPanel>
                     </StackPanel>
                 </Border>

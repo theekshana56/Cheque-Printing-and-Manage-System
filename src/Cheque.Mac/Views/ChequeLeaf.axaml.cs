@@ -13,6 +13,10 @@ namespace Cheque.Mac.Views;
 public partial class ChequeLeaf : UserControl
 {
     private List<Payee> _payees = new();
+
+    // The first line of the payee list, as in QuickBooks: choosing it adds a payee (with the name typed so far)
+    private static readonly Payee AddNewPayee = new() { Id = -1, Name = "+ Add new payee…" };
+    private string _typedPayee = "";
     private ChequeRow? _existing;                 // editing a draft: its book is fixed
     private bool _canChangeNumber;
     private bool _numberTyped;                    // the Admin typed another number than the usual one
@@ -33,6 +37,83 @@ public partial class ChequeLeaf : UserControl
                            RoutingStrategies.Tunnel);
         ShowCrossing();
         ShowWords();
+        AddHandler(KeyDownEvent, Browse_KeyDown, RoutingStrategies.Tunnel);
+    }
+
+    // ===== Back and forward through the cheques of the account (like QuickBooks' Previous and Next) =====
+
+    private IReadOnlyList<BookChoice> _books = Array.Empty<BookChoice>();
+    private bool _canChangeNew;
+    private List<ChequeRow> _history = new();
+    private int _position = -1;                    // -1: a new cheque
+
+    public ChequeRow? Viewing => _position >= 0 && _position < _history.Count ? _history[_position] : null;
+    public bool IsLocked => Viewing is { } c && (c.Status != "DRAFT" || c.PrintSentAt != null);
+
+    public bool AllowBrowse
+    {
+        get => BrowsePanel.IsVisible;
+        set => BrowsePanel.IsVisible = value;
+    }
+
+    public event Action? ViewChanged;
+
+    private void Prev_Click(object? sender, RoutedEventArgs e) => Step(-1);
+    private void Next_Click(object? sender, RoutedEventArgs e) => Step(+1);
+
+    // Option+Left and Option+Right (Alt on Windows keyboards)
+    private void Browse_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (!AllowBrowse || e.KeyModifiers != KeyModifiers.Alt) return;
+        if (e.Key == Key.Left) { Step(-1); e.Handled = true; }
+        else if (e.Key == Key.Right) { Step(+1); e.Handled = true; }
+    }
+
+    private void Step(int by)
+    {
+        if (_position < 0)
+        {
+            if (by > 0) return;
+            if (BankAccountId is not long account) return;
+            try { _history = Db.Cheques().ForAccount(account); }
+            catch { return; }
+            if (_history.Count == 0) { PositionText.Text = "No cheques yet"; return; }
+            _position = _history.Count - 1;
+        }
+        else
+        {
+            var next = _position + by;
+            if (next < 0) return;
+            if (next >= _history.Count) { BackToNew(); return; }
+            _position = next;
+        }
+        ShowViewing();
+    }
+
+    private void ShowViewing()
+    {
+        var c = Db.Cheques().Get(_history[_position].Id) ?? _history[_position];
+        _history[_position] = c;
+        var locked = IsLocked;
+        LoadExisting(c, _canChangeNew && !locked);
+        LeafContent.IsEnabled = !locked;
+        StampText.Text = c.Status == "VOID" ? "VOID" : c.Status == "PRINTED" ? (c.ByHand ? "WRITTEN BY HAND" : "PRINTED") : locked ? "SENT TO PRINTER" : "";
+        StampText.Foreground = Brush.Parse(c.Status == "VOID" ? "#B42318" : "#101828");
+        StampText.IsVisible = (StampText.Text ?? "").Length > 0;
+        PositionText.Text = $"{_position + 1} of {_history.Count}" + (c.Status == "DRAFT" && !locked ? " · draft" : "");
+        NextButton.IsEnabled = true;
+        PrevButton.IsEnabled = _position > 0;
+        ViewChanged?.Invoke();
+    }
+
+    public void BackToNew()
+    {
+        _position = -1;
+        _history.Clear();
+        LoadNew(_books, (BookCombo.SelectedItem as BookChoice)?.BookId ?? _books.FirstOrDefault()?.BookId, _canChangeNew);
+        Clear();
+        Date = DateTime.Today;
+        ViewChanged?.Invoke();
     }
 
     // ===== Filling the leaf =====
@@ -41,6 +122,15 @@ public partial class ChequeLeaf : UserControl
     {
         _existing = null;
         _canChangeNumber = canChangeNumber;
+        _canChangeNew = canChangeNumber;
+        _books = books;
+        _position = -1;
+        _history.Clear();
+        LeafContent.IsEnabled = true;
+        StampText.IsVisible = false;
+        PositionText.Text = "New cheque";
+        PrevButton.IsEnabled = true;
+        NextButton.IsEnabled = false;
         UsualCrossings.Clear();
         BookCombo.IsVisible = true;
         AccountText.IsVisible = false;
@@ -84,9 +174,14 @@ public partial class ChequeLeaf : UserControl
         try
         {
             _payees = Db.Payees().Search("", true).Where(p => p.IsActive || p.Id == _existing?.PayeeId).ToList();
-            PayeeBox.ItemsSource = _payees;
+            PayeeBox.ItemsSource = new[] { AddNewPayee }.Concat(_payees).ToList();
             PayeeBox.ValueMemberBinding = new Avalonia.Data.Binding(nameof(Payee.Name));
-            PayeeBox.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<Payee>((p, _) => new TextBlock { Text = p?.Name });
+            // "+ Add new payee…" stays at the top whatever is typed
+            PayeeBox.ItemFilter = (search, item) => item is Payee p &&
+                (p.Id < 0 || string.IsNullOrEmpty(search) || p.Name.Contains(search, StringComparison.OrdinalIgnoreCase));
+            PayeeBox.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<Payee>((p, _) => p is { Id: < 0 }
+                ? new TextBlock { Text = p.Name, FontWeight = Avalonia.Media.FontWeight.SemiBold, Foreground = Avalonia.Media.Brush.Parse("#0F4C81") }
+                : new TextBlock { Text = p?.Name });
             if (before != null) PayeeBox.SelectedItem = _payees.FirstOrDefault(p => !before.Contains(p.Id));
         }
         catch { /* the page shows the problem when saving */ }
@@ -122,7 +217,7 @@ public partial class ChequeLeaf : UserControl
     }
 
     public void RefreshBooks(IReadOnlyList<BookChoice> books)
-        => LoadNew(books, (BookCombo.SelectedItem as BookChoice)?.BookId, _canChangeNumber);
+        => LoadNew(books, (BookCombo.SelectedItem as BookChoice)?.BookId, _canChangeNew);
 
     // ===== What was typed =====
 
@@ -132,7 +227,7 @@ public partial class ChequeLeaf : UserControl
     public string? Crossing => _crossing;
 
     public Payee? ChosenPayee()
-        => PayeeBox.SelectedItem as Payee
+        => (PayeeBox.SelectedItem is Payee { Id: > 0 } chosen ? chosen : null)
            ?? _payees.FirstOrDefault(p => string.Equals(p.Name.Trim(), (PayeeBox.Text ?? "").Trim(), StringComparison.OrdinalIgnoreCase));
 
     public bool TryAmount(out long cents) => Money.TryParseCents(AmountBox.Text ?? "", out cents) && cents > 0;
@@ -235,6 +330,9 @@ public partial class ChequeLeaf : UserControl
         ToolTip.SetTip(NumberBox, _canChangeNumber
             ? "Click and type another free number from this book (like an invoice number in QuickBooks)"
             : "The next leaf of the book. Only the Admin can change it.");
+        // A dashed box and a pencil show that it can be changed
+        NumberFrame.IsVisible = _canChangeNumber;
+        NumberPencil.IsVisible = _canChangeNumber;
     }
 
     private void ShowNumber(int? number)
@@ -355,16 +453,40 @@ public partial class ChequeLeaf : UserControl
 
     // ===== Payee and amount =====
 
-    private void Payee_TextChanged(object? sender, TextChangedEventArgs e) { if (!_filling) Changed?.Invoke(); }
-    private void Payee_Changed(object? sender, SelectionChangedEventArgs e) { if (!_filling) Changed?.Invoke(); }
-
-    private async void NewPayee_Click(object? sender, RoutedEventArgs e)
+    private void Payee_TextChanged(object? sender, TextChangedEventArgs e)
     {
+        if (PayeeBox.Text != AddNewPayee.Name) _typedPayee = PayeeBox.Text ?? "";
+        if (!_filling) Changed?.Invoke();
+    }
+
+    private void Payee_Changed(object? sender, SelectionChangedEventArgs e)
+    {
+        if (PayeeBox.SelectedItem == AddNewPayee)
+        {
+            if (_filling) return;
+            var typed = _typedPayee.Trim();
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => AddPayee(typed));
+            return;
+        }
+        if (!_filling) Changed?.Invoke();
+    }
+
+    // "+ Add new payee…": the payee window with the name typed so far; the new payee is then chosen
+    private async void AddPayee(string typed)
+    {
+        _filling = true;
+        PayeeBox.SelectedItem = null;
+        PayeeBox.Text = typed;
+        _filling = false;
         if (TopLevel.GetTopLevel(this) is not Window owner) return;
+
         var before = _payees.Select(p => p.Id).ToHashSet();
         var win = new PayeeEditWindow(null);
+        if (typed.Length > 0) win.NameBox.Text = typed;
         await win.ShowDialog(owner);
         if (win.Saved) LoadPayees(before);
+        Changed?.Invoke();
+        PayeeBox.Focus();
     }
 
     private void Amount_Changed(object? sender, TextChangedEventArgs e)

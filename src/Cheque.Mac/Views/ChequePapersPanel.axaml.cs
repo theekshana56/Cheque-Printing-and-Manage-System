@@ -57,6 +57,9 @@ public partial class ChequePapersPanel : UserControl
         set => MemoBox.Text = value ?? "";
     }
 
+    // How many files are attached (saved and new), for the "Invoice & files" button
+    public int FileCount => _files.Count;
+
     public bool ShowMemo
     {
         set => MemoLabel.IsVisible = MemoBox.IsVisible = MemoHint.IsVisible = value;

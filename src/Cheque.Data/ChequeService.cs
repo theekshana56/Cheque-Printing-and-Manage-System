@@ -71,6 +71,16 @@ public class ChequeService
             new { status, like, limit, bankStatus }).ToList();
     }
 
+    // All cheques of one bank account in the order they were written (oldest first), for going back and forward
+    // through them on the cheque leaf (like QuickBooks' Previous and Next)
+    public List<ChequeRow> ForAccount(long bankAccountId, int limit = 2000)
+    {
+        using var conn = _open();
+        return conn.Query<ChequeRow>(
+            "SELECT * FROM (" + SelectCheques + @" WHERE a.id = @bankAccountId ORDER BY c.id DESC LIMIT @limit) ORDER BY Id",
+            new { bankAccountId, limit }).ToList();
+    }
+
     // What the bank did, as a filter (null: anything)
     private const string BankStatusSql = @"(@bankStatus IS NULL
                    OR (@bankStatus = 'WAITING' AND c.status = 'PRINTED' AND c.clear_status IS NULL)
