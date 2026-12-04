@@ -24,7 +24,7 @@ public class ChequeService
                c.clear_auto AS ClearAuto, c.auto_clear_off AS AutoClearOff,
                c.approved_by AS ApprovedBy, c.approved_at AS ApprovedAt,
                c.replaces_id AS ReplacesId, c.replaced_by_id AS ReplacedById,
-               c.invoice_ref AS InvoiceRef, c.memo AS Memo, c.by_hand AS ByHand,
+               c.invoice_ref AS InvoiceRef, c.memo AS Memo, c.by_hand AS ByHand, c.crossing AS Crossing,
                (SELECT COUNT(*) FROM cheque_attachment t WHERE t.cheque_id = c.id) AS AttachmentCount,
                CASE WHEN c.status = 'DRAFT' AND c.approved_at IS NULL
                          AND COALESCE((SELECT CAST(setting_value AS INTEGER) FROM app_setting WHERE setting_key = 'approval_limit_cents'), 0) > 0
@@ -150,7 +150,7 @@ public class ChequeService
         var rows = conn.Query<BookRow>(
             @"SELECT b.id AS Id, b.first_number AS First, b.last_number AS Last, b.start_number AS Start,
                      b.is_active AS BookActive, a.is_active AS AccountActive,
-                     a.bank_name AS BankName, a.account_no_last4 AS Last4, a.id AS AccountId,
+                     a.bank_name AS BankName, a.account_no_last4 AS Last4, a.id AS AccountId, a.branch AS Branch,
                      (SELECT MAX(cheque_number) FROM cheque WHERE cheque_book_id = b.id) AS Highest,
                      " + FreeNumberSql + @" AS Free
               FROM cheque_book b JOIN bank_account a ON a.id = b.bank_account_id
@@ -167,6 +167,9 @@ public class ChequeService
                 BookId = r.Id,
                 BankAccountId = r.AccountId,
                 AccountText = $"{r.BankName} \u2022\u2022\u2022\u2022 {r.Last4}",
+                BankName = r.BankName,
+                Branch = r.Branch,
+                Last4 = r.Last4,
                 NextNumber = next,
                 Left = r.Last - next + 1
             });
@@ -180,8 +183,9 @@ public class ChequeService
     // number of the same book (chequeNumber). The screens offer that to the Admin only; on the shared server the
     // database also refuses anyone else.
     public long CreateDraft(long bookId, long payeeId, long amountCents, DateTime date,
-                            string? invoiceRef = null, string? memo = null, int? chequeNumber = null)
+                            string? invoiceRef = null, string? memo = null, int? chequeNumber = null, string? crossing = null)
     {
+        CheckCrossing(crossing);
         invoiceRef = AttachmentRules.CleanText(invoiceRef, AttachmentRules.MaxInvoiceLength);
         memo = AttachmentRules.CleanText(memo, AttachmentRules.MaxMemoLength);
         CheckAmount(amountCents);
@@ -206,15 +210,16 @@ public class ChequeService
         var day = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var id = conn.ExecuteScalar<long>(
             @"INSERT INTO cheque (cheque_book_id, cheque_number, payee_id, amount_cents, cheque_date,
-                                  status, created_by, created_at, invoice_ref, memo)
-              VALUES (@bookId, @number, @payeeId, @amountCents, @day, 'DRAFT', @user, @now, @invoiceRef, @memo);
+                                  status, created_by, created_at, invoice_ref, memo, crossing)
+              VALUES (@bookId, @number, @payeeId, @amountCents, @day, 'DRAFT', @user, @now, @invoiceRef, @memo, @crossing);
               SELECT last_insert_rowid();",
-            new { bookId, number, payeeId, amountCents, day, user = _user, now = Now(), invoiceRef, memo }, tx);
+            new { bookId, number, payeeId, amountCents, day, user = _user, now = Now(), invoiceRef, memo, crossing }, tx);
 
         new AuditWriter(conn).Write(_user, "CHEQUE_CREATED",
             $"No. {number:D6}{Dot}{payee.Name}{Dot}{Money.Currency} {Money.Format(amountCents)}" +
             $"{Dot}{book.BankName} ****{book.Last4}{Dot}dated {day}" +
             (invoiceRef == null ? "" : $"{Dot}invoice {invoiceRef}") +
+            (crossing == null ? "" : $"{Dot}{CrossingStyles.Describe(crossing)}") +
             (number != next ? $"{Dot}number typed in (the next was {next:D6})" : ""), tx);
         AfterDraftSaved(conn, tx, id);
 
@@ -313,6 +318,34 @@ public class ChequeService
         conn.Execute("UPDATE cheque SET cheque_number = @number WHERE id = @chequeId", new { number, chequeId }, tx);
         new AuditWriter(conn).Write(_user, "CHEQUE_NUMBER_CHANGED",
             $"No. {c.NumberText}{Arrow}No. {number:D6}{Dot}{c.PayeeName}{Dot}{c.BankLabel}{Dot}No. {c.NumberText} is free again", tx);
+        tx.Commit();
+    }
+
+    // ===== The crossing chosen on the leaf =====
+
+    private static void CheckCrossing(string? crossing)
+    {
+        if (crossing != null && Array.IndexOf(CrossingStyles.All, crossing) < 0)
+            throw new ArgumentException("Unknown crossing: " + crossing);
+    }
+
+    // Changes the crossing of a draft (null: the layout's usual crossing). The print window starts with it.
+    public void SetCrossing(long chequeId, string? crossing)
+    {
+        CheckCrossing(crossing);
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+        var c = conn.QuerySingleOrDefault<ChequeRow>(SelectCheques + " WHERE c.id = @chequeId", new { chequeId }, tx)
+            ?? throw new InvalidOperationException("This cheque no longer exists.");
+        if (c.Crossing == crossing) return;
+        RoleService.Require(conn, tx, _user, Permissions.ChequeWrite, c.AmountCents);
+        if (c.Status != "DRAFT" || c.PrintSentAt != null)
+            throw new InvalidOperationException("Only the crossing of a draft that was never sent to the printer can be changed.");
+
+        conn.Execute("UPDATE cheque SET crossing = @crossing WHERE id = @chequeId", new { crossing, chequeId }, tx);
+        new AuditWriter(conn).Write(_user, "CHEQUE_EDITED",
+            $"No. {c.NumberText}: crossing {(c.Crossing == null ? "usual" : CrossingStyles.Label(c.Crossing))}{Arrow}" +
+            $"{(crossing == null ? "usual" : CrossingStyles.Label(crossing))}", tx);
         tx.Commit();
     }
 
@@ -1224,6 +1257,7 @@ public class ChequeService
         public int? Free { get; set; }
         public int? Start { get; set; }
         public long AccountId { get; set; }
+        public string? Branch { get; set; }
     }
 
     private class OptionsRow
