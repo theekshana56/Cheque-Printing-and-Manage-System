@@ -102,7 +102,10 @@
                 </Popup>
             </Grid>
 
-            <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+            <!-- One tab for each bank account: the cheques of different banks are never mixed in the list -->
+            <WrapPanel x:Name="BankTabs" Margin="0,18,0,0"/>
+
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                 <RadioButton x:Name="ChipAll" Content="All" GroupName="Status" IsChecked="True"
                      Style="{StaticResource ChipButton}" Checked="Filter_Changed"/>
                 <RadioButton x:Name="ChipDraft" Content="Draft" GroupName="Status"
@@ -232,7 +235,7 @@
                 <DataGridTextColumn Header="AMOUNT" Binding="{Binding AmountText}" Width="100"
                                     ElementStyle="{StaticResource RightCell}" HeaderStyle="{StaticResource SmallRightHeader}"/>
                 <DataGridTextColumn Header="DATE" Binding="{Binding DateText}" Width="96"/>
-                <DataGridTextColumn Header="BANK" Binding="{Binding BankText}" Width="*" MinWidth="100"
+                <DataGridTextColumn x:Name="BankColumn" Header="BANK" Binding="{Binding BankText}" Width="*" MinWidth="100"
                                     ElementStyle="{StaticResource FitCell}"/>
 
                 <!-- The status badge, and under it the details: why it was voided, when it cleared, why it came back -->

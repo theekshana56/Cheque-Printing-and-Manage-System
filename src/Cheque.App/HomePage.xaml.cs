@@ -23,7 +23,18 @@ public partial class HomePage : UserControl
         try
         {
             var printed = await Task.Run(() => AppDb.Cheques().List(null, "PRINTED", 500));
-            if (printed.Count == 0) { TickerBar.Visibility = Visibility.Collapsed; return; }
+            TickerBar.Visibility = Visibility.Visible;          // also when nothing is at the bank: today's chips are on it
+            if (printed.Count == 0)
+            {
+                TickerStrip.Children.Clear();
+                TickerStrip.Children.Add(new TextBlock
+                {
+                    Text = "No printed cheques yet.", FontSize = 12, Margin = new Thickness(14, 0, 0, 0),
+                    Foreground = (Brush)FindResource("TextMutedBrush"), VerticalAlignment = VerticalAlignment.Center
+                });
+                GlowOnceAfterSignIn();
+                return;
+            }
 
             var waiting = printed.Where(c => c.IsWaiting).ToList();
             var cleared = printed.Where(c => c.IsCleared).ToList();
@@ -40,7 +51,7 @@ public partial class HomePage : UserControl
             TickerBar.Visibility = Visibility.Visible;
             GlowOnceAfterSignIn();
         }
-        catch { TickerBar.Visibility = Visibility.Collapsed; /* the bar is extra */ }
+        catch { /* the bar is extra: today's chips stay */ }
     }
 
     // The bar's border glows blue twice when Home is first shown after signing in, so it is seen straight away
@@ -197,7 +208,6 @@ public partial class HomePage : UserControl
             var data = await Task.Run(() => new DashboardService(AppDb.Open, Session.UserName).Load(isAdmin));
             DraftsNumber.Text = data.DraftsWaiting.ToString();
             PrintedNumber.Text = data.PrintedToday.ToString();
-            PrintedSub.Text = data.PrintedTodayCents > 0 ? $"{Money.Currency} {Money.Format(data.PrintedTodayCents)}" : "";
             VoidedNumber.Text = data.VoidedToday.ToString();
 
             var notes = data.Alerts.ToList();

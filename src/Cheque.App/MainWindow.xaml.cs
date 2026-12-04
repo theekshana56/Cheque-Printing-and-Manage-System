@@ -143,7 +143,7 @@ public partial class MainWindow : Window
     private void SetMenuNarrow(bool narrow, bool animate = false)
     {
         _menuNarrow = narrow;
-        var width = narrow ? 76.0 : 248.0;
+        var width = narrow ? 76.0 : 180.0;
         var move = ++_menuMove;
         if (!animate)
         {
@@ -171,7 +171,7 @@ public partial class MainWindow : Window
     // Wide: the logo, the name and the button; every item with its name. Narrow: the logo and the icons only.
     private void ShowMenuItems(bool narrow)
     {
-        SideDock.Margin = new Thickness(narrow ? 10 : 16);
+        SideDock.Margin = new Thickness(10);
         BrandText.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         CollapseButton.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         Grid.SetColumnSpan(BrandPanel, narrow ? 2 : 1);
@@ -189,7 +189,7 @@ public partial class MainWindow : Window
                 if (text.Style == label) text.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
                 else if (text.Style == icon) text.TextAlignment = narrow ? TextAlignment.Center : TextAlignment.Left;
             }
-            nav.Padding = narrow ? new Thickness(0) : new Thickness(14, 0, 14, 0);
+            nav.Padding = narrow ? new Thickness(0) : new Thickness(10, 0, 8, 0);
             nav.HorizontalContentAlignment = narrow ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
             nav.ToolTip = narrow ? NavTip(System.Windows.Automation.AutomationProperties.GetName(nav)) : null;
         }
@@ -198,14 +198,14 @@ public partial class MainWindow : Window
         Grid.SetColumn(BellBadge, narrow ? 0 : 2);
         BellBadge.HorizontalAlignment = narrow ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
         BellBadge.VerticalAlignment = narrow ? VerticalAlignment.Top : VerticalAlignment.Center;
-        BellBadge.Margin = narrow ? new Thickness(0, -6, -4, 0) : new Thickness(10, 0, 0, 0);
+        BellBadge.Margin = narrow ? new Thickness(0, -6, -4, 0) : new Thickness(6, 0, 0, 0);
         BellBadge.MinWidth = narrow ? 16 : 20;
         BellBadge.Height = narrow ? 16 : 18;
         BellBadge.Padding = narrow ? new Thickness(4, 0, 4, 0) : new Thickness(6, 0, 6, 0);
 
         SideWriteText.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         SideWriteButton.MinWidth = narrow ? 0 : 120;
-        SideWriteButton.Padding = narrow ? new Thickness(0) : new Thickness(20, 0, 20, 0);
+        SideWriteButton.Padding = narrow ? new Thickness(0) : new Thickness(10, 0, 10, 0);
         SideWriteButton.ToolTip = narrow ? NavTip("Write a cheque  (Ctrl+N)") : "Write a new cheque (Ctrl+N)";
         UpdateBadgeTexts.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         UpdateBadge.ToolTip = narrow ? NavTip("A new version is available") : null;

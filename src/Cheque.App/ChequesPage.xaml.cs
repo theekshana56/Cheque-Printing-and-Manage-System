@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using Cheque.Core;
 
@@ -12,6 +14,10 @@ public partial class ChequesPage : UserControl
 {
     private bool _writeNew;
     private FindRequest? _request;
+
+    // The bank account whose cheques are shown (each bank on its own tab). It stays chosen while the program is open.
+    private static long? _bankId;
+    private bool _firstLoad = true;
 
     // Only the Admin sees "Delete" on unprinted drafts
     public bool IsAdmin { get; } = Session.Role == "admin";
@@ -80,6 +86,11 @@ public partial class ChequesPage : UserControl
 
         var r = AppDb.Cheques().Get(request.Id);
         if (r == null) return;
+        if (r.BankAccountId != _bankId)
+        {
+            _bankId = r.BankAccountId;                       // the cheque's own bank
+            Reload();
+        }
         ChequeGrid.SelectedItem = (ChequeGrid.ItemsSource as System.Collections.IEnumerable)?
             .OfType<ChequeRow>().FirstOrDefault(x => x.Id == r.Id);
         if (ChequeGrid.SelectedItem != null) ChequeGrid.ScrollIntoView(ChequeGrid.SelectedItem);
@@ -102,6 +113,86 @@ public partial class ChequesPage : UserControl
         }
     }
 
+    // ===== One tab for each bank account =====
+
+    // Builds the tabs and returns the cheques of the chosen bank (the latest 500)
+    private List<ChequeRow> ShowBankTabs(List<ChequeRow> all)
+    {
+        var counts = all.GroupBy(r => r.BankAccountId).ToDictionary(g => g.Key, g => g.Count());
+        // Closed accounts only when they have cheques to show
+        var accounts = AppDb.BankAccounts().ListAccounts(true)
+            .Where(a => a.IsActive || counts.ContainsKey(a.Id) || a.Id == _bankId).ToList();
+
+        // The bank chosen before; on opening, a bank that has cheques to show (for example drafts from "Print drafts")
+        if (_bankId == null || accounts.All(a => a.Id != _bankId) ||
+            (_firstLoad && !counts.ContainsKey(_bankId.Value) && counts.Count > 0))
+            _bankId = accounts.FirstOrDefault(a => counts.ContainsKey(a.Id))?.Id ?? accounts.FirstOrDefault()?.Id;
+        _firstLoad = false;
+
+        BankTabs.Children.Clear();
+        foreach (var a in accounts) BankTabs.Children.Add(BankTab(a, counts.TryGetValue(a.Id, out var n) ? n : 0));
+        BankTabs.Visibility = accounts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // The bank is on the tab, so the column is not needed
+        BankColumn.Visibility = accounts.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        var shown = _bankId is long id && accounts.Count > 0 ? all.Where(r => r.BankAccountId == id) : all;
+        return shown.Take(500).ToList();
+    }
+
+    private static Brush Hex(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
+
+    // A tab in the bank's own colour: its name, the last four digits and how many cheques it has in this view
+    private Border BankTab(BankAccount a, int count)
+    {
+        var chosen = a.Id == _bankId;
+        var colours = BankColours.For(a.BankName);
+        var ink = Hex(colours.Ink);
+
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(new Ellipse { Width = 9, Height = 9, Fill = ink, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock
+        {
+            Text = a.BankName, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = chosen ? ink : Hex("#344054")
+        });
+        if (a.NumberMasked.Length > 0)
+            row.Children.Add(new TextBlock { Text = "  " + a.NumberMasked, FontSize = 12, Foreground = Hex("#667085"), VerticalAlignment = VerticalAlignment.Center });
+        if (!a.IsActive)
+            row.Children.Add(new TextBlock { Text = "  (closed)", FontSize = 11, Foreground = Hex("#98A2B3"), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new Border
+        {
+            CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1, 7, 1), Margin = new Thickness(10, 0, 0, 0),
+            Background = chosen ? ink : Hex("#F2F4F7"), VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock { Text = count.ToString(), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = chosen ? Brushes.White : Hex("#475467") }
+        });
+
+        var tab = new Border
+        {
+            Child = row,
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14, 8, 12, 8),
+            Margin = new Thickness(0, 0, 8, 8),
+            Background = chosen ? Hex(colours.Tint) : Brushes.White,
+            BorderBrush = chosen ? ink : Hex("#D0D5DD"),
+            BorderThickness = new Thickness(chosen ? 1.5 : 1),
+            Cursor = System.Windows.Input.Cursors.Hand,
+            ToolTip = $"{a.BankName}{(string.IsNullOrWhiteSpace(a.Branch) ? "" : ", " + a.Branch)}  \u00B7  {a.AccountName}"
+        };
+        if (!chosen)
+        {
+            tab.MouseEnter += (_, _) => tab.BorderBrush = ink;
+            tab.MouseLeave += (_, _) => tab.BorderBrush = Hex("#D0D5DD");
+        }
+        tab.MouseLeftButtonUp += (_, _) =>
+        {
+            if (_bankId == a.Id) return;
+            _bankId = a.Id;
+            ChequeGrid.UnselectAll();
+            Reload();
+        };
+        return tab;
+    }
+
     private void Filter_Changed(object sender, RoutedEventArgs e)
     {
         if (IsLoaded) Reload();
@@ -121,7 +212,9 @@ public partial class ChequesPage : UserControl
     {
         try
         {
-            var list = AppDb.Cheques().List(SearchBox.Text, SelectedStatus());
+            // Every bank's matching cheques are read once: the tabs show how many each bank has, the list shows one bank
+            var all = AppDb.Cheques().List(SearchBox.Text, SelectedStatus(), 5000);
+            var list = ShowBankTabs(all);
             ChequeGrid.ItemsSource = list;
 
             EmptyText.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -158,6 +251,8 @@ public partial class ChequesPage : UserControl
         }
         var win = new ChequeEditWindow(cheque, prefill) { Owner = Window.GetWindow(this) ?? Application.Current.MainWindow };
         if (win.ShowDialog() != true) return;
+        // A cheque written on another bank: go to that bank's tab, so it is seen in the list
+        if (win.SavedChequeId is long savedId && AppDb.Cheques().Get(savedId) is { } written) _bankId = written.BankAccountId;
         Reload();
 
         // "Save and print": show the print preview of the cheque that was just saved, with its Print button

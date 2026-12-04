@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -9,10 +10,12 @@ namespace Cheque.App;
 
 // The cheque leaf on the home page: this is a cheque printing program, so the person can write a cheque and
 // print it as soon as they sign in. It saves exactly like the "Write cheque" window (same checks, same number,
-// same activity log); "More options…" opens that window for the invoice number and files.
+// same activity log). "Invoice & files…" opens the invoice number and files under the leaf; they are saved with
+// the cheque. The arrows on the leaf go back through the account's cheques: a draft can be changed there, a
+// printed or void one is only shown.
 public partial class HomePage
 {
-    private CalendarItem? _quickPlan;           // the planned payment this cheque is for (clicked on the left)
+    private CalendarItem? _quickPlan;           // the planned payment this cheque is for (clicked on the right)
     private bool _quickBusy;
     private bool _quickReady;
 
@@ -26,15 +29,18 @@ public partial class HomePage
         ActionsCard.Visibility = canWrite ? Visibility.Collapsed : Visibility.Visible;
         if (!canWrite) return;
 
-        // A role that may write but not print saves drafts only; someone else prints them
-        QuickPrintButton.Visibility = Perms.Can(Permissions.ChequePrint) ? Visibility.Visible : Visibility.Collapsed;
         if (!_quickReady)
         {
             QuickLeaf.Changed += HideQuickMessages;
             QuickLeaf.EnterPressed += () => _ = SaveQuickAsync(print: QuickPrintButton.Visibility == Visibility.Visible);
+            QuickLeaf.ViewChanged += ShowViewButtons;
+            QuickPapers.ShowError = ShowQuickError;
+            QuickPapers.ShowMemo = false;          // the memo is written on the leaf
+            QuickPapers.Load(null);
             _quickReady = true;
         }
         LoadQuickBooks();
+        ShowViewButtons();
     }
 
     private void LoadQuickBooks()
@@ -49,7 +55,57 @@ public partial class HomePage
         catch (Exception ex) { ShowQuickError("The cheque books could not be read: " + ex.Message); }
     }
 
-    // ===== A payment on the left fills the leaf =====
+    // ===== The buttons follow what is on the leaf: a new cheque, a draft, or a printed or void one =====
+
+    private void ShowViewButtons()
+    {
+        var viewing = QuickLeaf.Viewing;
+        var locked = QuickLeaf.IsLocked;
+        HideQuickMessages();
+        QuickDoneText.Visibility = Visibility.Collapsed;
+        if (viewing != null)
+        {
+            _quickPlan = null;
+            QuickPlanBar.Visibility = Visibility.Collapsed;
+        }
+
+        // The invoice number and files of the cheque on the leaf (a new one: empty)
+        QuickPapers.Load(viewing);
+        PapersStrip.Visibility = viewing != null && (!string.IsNullOrWhiteSpace(viewing.InvoiceRef) || viewing.AttachmentCount > 0)
+            ? Visibility.Visible : Visibility.Collapsed;
+        PapersButton.Visibility = locked && viewing is { Status: "VOID" } && viewing.AttachmentCount == 0 && string.IsNullOrWhiteSpace(viewing.InvoiceRef)
+            ? Visibility.Collapsed : Visibility.Visible;
+        UpdatePapersButton();
+
+        var canPrint = Perms.Can(Permissions.ChequePrint);
+        QuickSaveButton.Visibility = locked ? Visibility.Collapsed : Visibility.Visible;
+        QuickPrintButton.Visibility = !locked && canPrint ? Visibility.Visible : Visibility.Collapsed;
+        QuickSaveButton.Content = viewing == null ? "Save draft" : "Save changes";
+        QuickClearButton.Content = viewing == null ? "Clear" : "New cheque";
+        QuickOpenButton.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
+        QuickReprintButton.Visibility = locked && viewing is { Status: "PRINTED", ByHand: false } && Perms.Can(Permissions.ChequeReprint)
+            ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // ===== Invoice & files =====
+
+    private void PapersToggle_Click(object sender, RoutedEventArgs e)
+    {
+        PapersStrip.Visibility = PapersStrip.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        if (PapersStrip.Visibility == Visibility.Visible) QuickPapers.InvoiceBox.Focus();
+        UpdatePapersButton();
+    }
+
+    // The button says what is filled in, so it is seen even when the strip is closed
+    private void UpdatePapersButton()
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(QuickPapers.InvoiceRef)) parts.Add(QuickPapers.InvoiceRef!.Trim());
+        if (QuickPapers.FileCount > 0) parts.Add(QuickPapers.FileCount == 1 ? "1 file" : $"{QuickPapers.FileCount} files");
+        PapersButtonText.Text = parts.Count == 0 ? "Invoice & files…" : "Invoice & files · " + string.Join(" · ", parts);
+    }
+
+    // ===== A payment on the right fills the leaf =====
 
     private void Due_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
@@ -67,6 +123,7 @@ public partial class HomePage
             return;
         }
 
+        if (QuickLeaf.Viewing != null) QuickLeaf.BackToNew();
         HideQuickMessages();
         _quickPlan = item;
         QuickLeaf.Prefill(item.BankAccountId, item.PayeeId, item.PayeeName, item.AmountCents,
@@ -78,13 +135,36 @@ public partial class HomePage
 
     private void QuickClear_Click(object sender, RoutedEventArgs e) => ClearQuickForm();
 
+    // Back to a new, empty cheque
     private void ClearQuickForm()
     {
         _quickPlan = null;
         QuickPlanBar.Visibility = Visibility.Collapsed;
-        QuickLeaf.Clear();
-        QuickLeaf.Date = DateTime.Today;
+        if (QuickLeaf.Viewing != null) QuickLeaf.BackToNew();     // the buttons follow (ViewChanged)
+        else
+        {
+            QuickLeaf.Clear();
+            QuickLeaf.Date = DateTime.Today;
+            QuickPapers.Load(null);
+            PapersStrip.Visibility = Visibility.Collapsed;
+            UpdatePapersButton();
+        }
         HideQuickMessages();
+    }
+
+    // ===== A printed or void cheque on the leaf =====
+
+    private void QuickOpen_Click(object sender, RoutedEventArgs e)
+    {
+        if (QuickLeaf.Viewing is { } c) Main?.GoTo("cheques", c.Status == "VOID" ? "VOID" : "PRINTED");
+    }
+
+    private void QuickReprint_Click(object sender, RoutedEventArgs e)
+    {
+        if (QuickLeaf.Viewing is not { Status: "PRINTED" } c || !Perms.Check(Permissions.ChequeReprint, this)) return;
+        var win = new ChequePreviewWindow(c, reprint: true) { Owner = Window.GetWindow(this) };
+        win.ShowDialog();
+        _ = RefreshAfterChangeAsync();
     }
 
     // ===== Saving =====
@@ -107,17 +187,19 @@ public partial class HomePage
 
     private async Task SaveQuickAsync(bool print)
     {
-        if (_quickBusy) return;
+        if (_quickBusy || QuickLeaf.IsLocked) return;
         HideQuickMessages();
         QuickDoneText.Visibility = Visibility.Collapsed;
 
         if (!Perms.Check(Permissions.ChequeWrite, this)) return;
-        if (QuickLeaf.Book is not BookChoice book) { ShowQuickError("Choose the bank account and cheque book."); return; }
+        var draft = QuickLeaf.Viewing;
+        var book = QuickLeaf.Book;
+        if (draft == null && book == null) { ShowQuickError("Choose the bank account and cheque book."); return; }
         if (QuickLeaf.NumberProblem() is string numberProblem) { ShowQuickError(numberProblem); return; }
         if (QuickLeaf.Date is not DateTime date) { ShowQuickError("Type the cheque date (day, month and year)."); return; }
         if (QuickLeaf.ChosenPayee() is not Payee payee)
         {
-            ShowQuickError("Choose the payee from the list. If they are not there, click “+ New”.");
+            ShowQuickError("Choose the payee from the list. If they are not there, choose “+ Add new payee…” at the top of the list.");
             QuickLeaf.FocusPayee();
             return;
         }
@@ -132,21 +214,50 @@ public partial class HomePage
         var memo = QuickLeaf.Memo;
         var number = QuickLeaf.ChosenNumber;
         var crossing = QuickLeaf.Crossing;
+        var invoice = QuickPapers.InvoiceRef;
         var plan = _quickPlan;
         long id;
         _quickBusy = true;
         try
         {
-            id = await Task.Run(() => AppDb.Cheques().CreateDraft(book.BookId, payee.Id, cents, date, null, memo, number, crossing));
+            var service = AppDb.Cheques();
+            if (draft == null)
+            {
+                var bookId = book!.BookId;
+                id = await Task.Run(() => service.CreateDraft(bookId, payee.Id, cents, date, invoice, memo, number, crossing));
+                _lastBookId = bookId;
+                SaveQuickFiles(() => QuickPapers.SaveFiles(id));
+            }
+            else
+            {
+                // A draft looked at with the arrows: the same steps as the cheque window
+                id = draft.Id;
+                if (number is int n) service.ChangeNumber(id, n);        // first, so a number already in use stops the save
+                service.UpdateDraft(id, payee.Id, cents, date);
+                if (crossing != draft.Crossing) service.SetCrossing(id, crossing);
+                QuickPapers.Memo = memo;
+                SaveQuickFiles(() => QuickPapers.Apply(id));
+            }
         }
         catch (InvalidOperationException ex) { ShowQuickError(ex.Message); return; }
         catch (ArgumentException ex) { ShowQuickError(ex.Message); return; }
         catch (Exception ex) { ShowQuickError("Could not save: " + ex.Message); return; }
         finally { _quickBusy = false; }
 
-        _lastBookId = book.BookId;
         await LinkPlanAsync(plan, id);
         await AfterSavedAsync(id, print);
+    }
+
+    // The cheque is saved already: a problem with the files must not lose it, so it is only told
+    private void SaveQuickFiles(Action save)
+    {
+        try { save(); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(Window.GetWindow(this), "The cheque was saved, but its invoice details or files could not be: " + ex.Message +
+                            "\n\nOpen it again from Cheques › More › Invoice and files to try again.",
+                            "Cheque saved", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     // The planned payment now has its cheque (as when it is written from the calendar)
@@ -161,12 +272,13 @@ public partial class HomePage
         }
     }
 
-    // Empty the leaf for the next cheque, show what was saved, and print it when asked
+    // Back to a new cheque, show what was saved, and print it when asked
     private async Task AfterSavedAsync(long id, bool print)
     {
         var saved = AppDb.Cheques().Get(id);
+        LoadQuickBooks();                                   // a new cheque again; the book's next number has moved on
         ClearQuickForm();
-        LoadQuickBooks();                                   // the book's next number has moved on
+        ShowViewButtons();
         if (saved != null)
         {
             QuickDoneText.Text = $"✓  Cheque No. {saved.NumberText} to {saved.PayeeText} for {Money.Currency} {saved.AmountText} " +
@@ -211,37 +323,14 @@ public partial class HomePage
             voidWin.ShowDialog();
         }
 
+        LoadQuickBooks();                                   // a new cheque again
+        ShowViewButtons();
         if (AppDb.Cheques().Get(cheque.Id) is { } after && after.Status == "PRINTED")
         {
             QuickDoneText.Text = $"✓  Cheque No. {after.NumberText} to {after.PayeeText} for {Money.Currency} {after.AmountText} was printed.";
             QuickDoneText.Visibility = Visibility.Visible;
         }
-        LoadQuickBooks();
         await RefreshAfterChangeAsync();
         QuickLeaf.FocusPayee();
-    }
-
-    // "More options…": the full cheque window, starting with what is on the leaf here
-    private void QuickMore_Click(object sender, RoutedEventArgs e)
-    {
-        if (!Perms.Check(Permissions.ChequeWrite, this)) return;
-        var prefill = new ChequePrefill
-        {
-            PayeeId = QuickLeaf.ChosenPayee()?.Id ?? 0,
-            AmountCents = QuickLeaf.TryAmount(out var c) ? c : 0,
-            Date = QuickLeaf.Date ?? DateTime.Today,
-            BankAccountId = QuickLeaf.BankAccountId,
-            Memo = QuickLeaf.Memo
-        };
-        var plan = _quickPlan;
-        var win = new ChequeEditWindow(null, prefill) { Owner = Window.GetWindow(this) };
-        if (win.ShowDialog() != true || win.SavedChequeId is not long id) return;
-        _ = FinishMoreAsync(plan, id, win.PrintAfterSave);
-    }
-
-    private async Task FinishMoreAsync(CalendarItem? plan, long id, bool print)
-    {
-        await LinkPlanAsync(plan, id);
-        await AfterSavedAsync(id, print);
     }
 }
