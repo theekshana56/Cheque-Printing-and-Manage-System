@@ -2,78 +2,34 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:Cheque.Mac.Views"
         x:Class="Cheque.Mac.Views.ChequeEditWindow"
-        Title="Write cheque" Width="940" SizeToContent="Height" CanResize="False"
+        Title="Write cheque" Width="820" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner">
-    <StackPanel Margin="28,24">
-      <Grid ColumnDefinitions="*,32,*">
-      <!-- The cheque itself -->
-      <StackPanel>
-        <TextBlock x:Name="HeadingText" Text="Write cheque" Classes="title"/>
-        <!-- The cheque number: the next leaf of the book. The Admin can click it and type another free number. -->
-        <StackPanel x:Name="NumberShowPanel" Orientation="Horizontal" Spacing="12" Margin="0,4,0,0">
-            <TextBlock x:Name="NumberText" Classes="hint" VerticalAlignment="Center" PointerReleased="NumberText_Click"/>
-            <Button x:Name="ChangeNumberButton" Classes="link" Padding="0" IsVisible="False" Click="ChangeNumber_Click">Change number</Button>
-        </StackPanel>
-        <StackPanel x:Name="NumberEditPanel" Orientation="Horizontal" Spacing="10" Margin="0,4,0,0" IsVisible="False">
-            <TextBlock Text="Cheque No." VerticalAlignment="Center" FontWeight="SemiBold"/>
-            <TextBox x:Name="NumberBox" Width="130" MaxLength="9" TextChanged="NumberBox_Changed"/>
-            <Button Classes="link" Padding="0" VerticalAlignment="Center" Click="UseNextNumber_Click">Use the next number</Button>
-        </StackPanel>
-        <TextBlock x:Name="NumberHint" Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0" IsVisible="False"/>
+    <StackPanel Margin="24,20">
+        <TextBlock x:Name="HeadingText" Text="Write cheque" Classes="title" Margin="0,0,0,10"/>
 
-        <StackPanel x:Name="BookPanel">
-            <TextBlock Text="Bank account and cheque book" Classes="label"/>
-            <ComboBox x:Name="BookCombo" HorizontalAlignment="Stretch" SelectionChanged="Book_Changed">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding Text}"/>
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
-            <TextBlock x:Name="NoBooksNote" Classes="hint" Foreground="{StaticResource DangerBrush}" Margin="0,6,0,0" IsVisible="False"
-                       Text="There is no cheque book with unused numbers. Add one under Bank accounts › Cheque books."/>
-        </StackPanel>
-        <TextBlock x:Name="InfoText" Classes="hint" Margin="0,8,0,0" IsVisible="False"/>
+        <!-- The cheque, written on a picture of the leaf (crossing, number, date, payee, amount, memo) -->
+        <local:ChequeLeaf x:Name="Leaf"/>
 
-        <TextBlock Text="Payee" Classes="label"/>
-        <Grid ColumnDefinitions="*,Auto">
-            <AutoCompleteBox x:Name="PayeeBox" FilterMode="Contains" MinimumPrefixLength="0"
-                             Watermark="Type or choose the payee"/>
-            <Button Grid.Column="1" Classes="link" Margin="8,0,0,0" Click="NewPayee_Click">+ New payee</Button>
-        </Grid>
-
-        <Grid ColumnDefinitions="*,16,200">
-            <StackPanel>
-                <TextBlock Text="Amount (LKR)" Classes="label"/>
-                <TextBox x:Name="AmountBox" Watermark="e.g. 25,000.00" TextChanged="Amount_Changed"/>
-            </StackPanel>
-            <StackPanel Grid.Column="2">
-                <TextBlock Text="Date" Classes="label"/>
-                <CalendarDatePicker x:Name="DatePick" HorizontalAlignment="Stretch" SelectedDateFormat="Long"/>
-            </StackPanel>
-        </Grid>
-
-        <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="8" Padding="12,10" Margin="0,14,0,0">
-            <TextBlock x:Name="WordsText" TextWrapping="Wrap" FontStyle="Italic"/>
-        </Border>
-      </StackPanel>
-
-      <!-- What it pays for: invoice number, memo and the attached invoice (never printed) -->
-      <Border Grid.Column="1" Width="1" Background="{StaticResource LineBrush}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
-      <StackPanel Grid.Column="2">
-        <TextBlock Text="What it pays for" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,0"/>
-        <local:ChequePapersPanel x:Name="Papers"/>
-      </StackPanel>
-      </Grid>
+        <!-- What it pays for: invoice number and the attached invoice (never printed). Opens with a click. -->
+        <Expander x:Name="PapersExpander" Margin="0,12,0,0" HorizontalAlignment="Stretch" Header="Invoice number and files">
+            <local:ChequePapersPanel x:Name="Papers"/>
+        </Expander>
 
         <Border x:Name="ErrorBanner" Classes="error" Margin="0,14,0,0" IsVisible="False">
             <TextBlock x:Name="ErrorMessage" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
         </Border>
+        <TextBlock x:Name="SavedText" IsVisible="False" Margin="0,12,0,0" FontSize="12" FontWeight="SemiBold" Foreground="#027A48"
+                   TextWrapping="Wrap"/>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,22,0,0">
-            <Button Classes="secondary" IsCancel="True" Click="Cancel_Click">Cancel</Button>
-            <Button x:Name="SaveButton" Classes="secondary" Click="Save_Click">Save as draft</Button>
-            <Button x:Name="SavePrintButton" Classes="primary" IsDefault="True" Click="SavePrint_Click">Save and print</Button>
-        </StackPanel>
+        <DockPanel Margin="0,18,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+                <Button Classes="secondary" IsCancel="True" Click="Cancel_Click">Cancel</Button>
+                <Button x:Name="SaveButton" Classes="secondary" Click="Save_Click">Save as draft</Button>
+                <Button x:Name="SaveNewButton" Classes="secondary" Click="SaveNew_Click"
+                        ToolTip.Tip="Saves this cheque as a draft and starts the next one">Save and new</Button>
+                <Button x:Name="SavePrintButton" Classes="primary" Click="SavePrint_Click">Save and print</Button>
+            </StackPanel>
+            <Button x:Name="ClearButton" Classes="link" HorizontalAlignment="Left" VerticalAlignment="Center" Click="Clear_Click">Clear</Button>
+        </DockPanel>
     </StackPanel>
 </Window>

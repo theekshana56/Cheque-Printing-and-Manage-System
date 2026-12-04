@@ -8,9 +8,9 @@
         <TextBlock Text="Invoice or bill number (optional)" Classes="label"/>
         <TextBox x:Name="InvoiceBox" MaxLength="60"/>
 
-        <TextBlock Text="Memo (optional)" Classes="label"/>
+        <TextBlock x:Name="MemoLabel" Text="Memo (optional)" Classes="label"/>
         <TextBox x:Name="MemoBox" MaxLength="300" Height="56" TextWrapping="Wrap" VerticalContentAlignment="Top"/>
-        <TextBlock Classes="hint" Margin="0,4,0,0" TextWrapping="Wrap" Text="For your records. It is printed on the cheque only if your cheque layout has a data field for it."/>
+        <TextBlock x:Name="MemoHint" Classes="hint" Margin="0,4,0,0" TextWrapping="Wrap" Text="For your records. It is printed on the cheque only if your cheque layout has a data field for it."/>
 
         <DockPanel Margin="0,14,0,6">
             <Button x:Name="AttachButton" DockPanel.Dock="Right" Classes="link" Click="Attach_Click"

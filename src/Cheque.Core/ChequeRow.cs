@@ -47,6 +47,7 @@ public class ChequeRow
     public string? InvoiceRef { get; set; }
     public string? Memo { get; set; }
     public int AttachmentCount { get; set; }
+    public string? Crossing { get; set; }          // chosen on the leaf while writing; null = the layout's usual crossing
     public bool ByHand { get; set; }               // written by hand on a blank leaf (recorded from a photo), not printed
     public bool CanReprint => IsWaiting && !ByHand;
     public bool HasAttachments => AttachmentCount > 0;

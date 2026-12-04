@@ -16,8 +16,6 @@ public partial class HomeView : UserControl
     public HomeView()
     {
         InitializeComponent();
-        AttentionTile.IsVisible = Session.IsAdmin;
-        if (!Session.IsAdmin) Tiles.ColumnDefinitions[6].Width = new GridLength(0);
         SetUpQuickCheque();
         AttachedToVisualTree += async (_, _) => await LoadAsync();
     }
@@ -63,8 +61,6 @@ public partial class HomeView : UserControl
             AlertBox.IsVisible = notes.Count > 0;
 
             if (!isAdmin) return;
-            AttentionNumber.Text = data.NeedAttentionToday.ToString(CultureInfo.InvariantCulture);
-            AttentionNumber.Foreground = Brush.Parse(data.NeedAttentionToday > 0 ? "#B54708" : "#101828");
             // The activity log check sits beside the version number, at the bottom of the window
             Main?.ShowLogCheck(data.LogOk, data.LogBrokenAt);
         }
@@ -83,8 +79,9 @@ public partial class HomeView : UserControl
             DueEmpty.IsVisible = due.Count == 0;
             if (due.Count == 0) { DueList.ItemsSource = null; return; }
             DueTitle.Text = due.Any(i => i.Kind == CalendarItem.Overdue) ? "Payments need attention" : "Payments due soon";
-            DueSummary.Text = CalendarRules.ReminderText(due) + (due.Count > 5 ? " Showing the first 5." : "");
-            DueList.ItemsSource = due.Take(5).ToList();
+            DueSummary.Text = CalendarRules.ReminderText(due);
+            // Only the three most urgent (the oldest first); "Calendar" opens them all
+            DueList.ItemsSource = due.OrderBy(i => i.Date).Take(3).ToList();
         }
         catch
         {
@@ -114,8 +111,30 @@ public partial class HomeView : UserControl
                 TickerStrip.Children.Add(Summary("Cleared (auto)", auto.Count, auto.Sum(c => c.AmountCents ?? 0), "#2E90FA", "#F5FAFF", "AUTO"));
             TickerStrip.Children.Add(Summary("Returned", returned.Count, returned.Sum(c => c.AmountCents ?? 0), "#B42318", "#FEF3F2", "RETURNED"));
             TickerBar.IsVisible = true;
+            GlowOnceAfterSignIn();
         }
         catch { TickerBar.IsVisible = false; /* the bar is extra */ }
+    }
+
+    // The bar's border glows blue twice when Home is first shown after signing in, so it is seen straight away
+    private static WeakReference<Window>? _glowedFor;
+
+    private void GlowOnceAfterSignIn()
+    {
+        if (TopLevel.GetTopLevel(this) is not Window window ||
+            (_glowedFor != null && _glowedFor.TryGetTarget(out var w) && ReferenceEquals(w, window))) return;
+        _glowedFor = new WeakReference<Window>(window);
+        var line = TickerBar.BorderBrush;
+        var blue = Brush.Parse("#2E90FA");
+        TickerBar.BorderThickness = new Avalonia.Thickness(2);
+        TickerBar.BorderBrush = blue;
+        Avalonia.Threading.DispatcherTimer.RunOnce(() => TickerBar.BorderBrush = line, TimeSpan.FromSeconds(0.7));
+        Avalonia.Threading.DispatcherTimer.RunOnce(() => TickerBar.BorderBrush = blue, TimeSpan.FromSeconds(1.4));
+        Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+        {
+            TickerBar.BorderBrush = line;
+            TickerBar.BorderThickness = new Avalonia.Thickness(1);
+        }, TimeSpan.FromSeconds(2.4));
     }
 
     // One part of the bar: the name, the number in a coloured chip and the total; a click opens that list
@@ -138,7 +157,7 @@ public partial class HomeView : UserControl
         });
         panel.Children.Add(new TextBlock
         {
-            Text = $"{Money.Currency} {Money.Format(cents)}", FontSize = 12, FontWeight = FontWeight.SemiBold,
+            Text = $"{Money.Currency} {Money.Format(cents)}", FontSize = 14, FontWeight = FontWeight.Bold,
             Margin = new Avalonia.Thickness(8, 0, 0, 0), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Foreground = Brush.Parse(fore)
         });
 

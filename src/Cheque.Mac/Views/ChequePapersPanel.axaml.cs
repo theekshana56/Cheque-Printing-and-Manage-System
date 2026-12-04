@@ -50,7 +50,17 @@ public partial class ChequePapersPanel : UserControl
     private Window? Owner => TopLevel.GetTopLevel(this) as Window;
 
     public string? InvoiceRef => InvoiceBox.Text;
-    public string? Memo => MemoBox.Text;
+    // The memo: here, or on the cheque leaf in the cheque window (then this box is hidden and the leaf fills it)
+    public string? Memo
+    {
+        get => MemoBox.Text;
+        set => MemoBox.Text = value ?? "";
+    }
+
+    public bool ShowMemo
+    {
+        set => MemoLabel.IsVisible = MemoBox.IsVisible = MemoHint.IsVisible = value;
+    }
     public bool HasChanges(ChequeRow? c)
         => _files.Any(f => f.IsNew) || _removed.Count > 0 ||
            (AttachmentRules.CleanText(InvoiceBox.Text, AttachmentRules.MaxInvoiceLength) ?? "") != (c?.InvoiceRef ?? "") ||

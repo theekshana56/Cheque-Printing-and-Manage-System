@@ -8,6 +8,9 @@ public class BookChoice : INotifyPropertyChanged
     public long BookId { get; set; }
     public long BankAccountId { get; set; }
     public string AccountText { get; set; } = "";
+    public string BankName { get; set; } = "";       // for the cheque leaf on screen
+    public string? Branch { get; set; }
+    public string? Last4 { get; set; }
     public int NextNumber { get; set; }
     public int Left { get; set; }
 

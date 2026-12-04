@@ -1,0 +1,175 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Cheque.Mac.Views.ChequeLeaf">
+    <!-- A cheque written on a picture of the leaf itself (the same as Windows): the bank and book above it, then the
+         crossing, number, date, payee, amount in words and in figures, memo and signature where they are on a Sri
+         Lankan cheque. The leaf is tinted in the bank's colour. -->
+    <UserControl.Styles>
+        <Style Selector="TextBox.leafbox">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#8792A2"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="FontFamily" Value="Menlo, Consolas, monospace"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBox.leafline">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="#8792A2"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Padding" Value="2,0,2,2"/>
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="VerticalContentAlignment" Value="Bottom"/>
+        </Style>
+        <Style Selector="TextBox.leafline:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="#66FFFFFF"/>
+        </Style>
+        <Style Selector="TextBox.leafnumber">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#C01D1D"/>
+            <Setter Property="FontFamily" Value="Menlo, Consolas, monospace"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Width" Value="90"/>
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBox.leafnumber:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="#80FFFFFF"/>
+        </Style>
+        <Style Selector="TextBlock.leaflabel">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#475467"/>
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="Margin" Value="0,0,8,4"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <!-- Above the leaf: which account and cheque book -->
+        <DockPanel Margin="0,0,0,8">
+            <Border x:Name="LeftChip" DockPanel.Dock="Right" Background="#F2F4F7" CornerRadius="6" Padding="10,0" Margin="8,0,0,0">
+                <TextBlock x:Name="LeftText" FontSize="12" Foreground="#475467" VerticalAlignment="Center"/>
+            </Border>
+            <Grid>
+                <ComboBox x:Name="BookCombo" HorizontalAlignment="Stretch" SelectionChanged="Book_Changed">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock x:Name="AccountText" IsVisible="False" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </Grid>
+        </DockPanel>
+        <TextBlock x:Name="NoBooksNote" Classes="hint" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
+                   IsVisible="False" Text="There is no cheque book with unused numbers. Add one under Bank accounts › Cheque books."/>
+
+        <!-- The leaf -->
+        <Border x:Name="Leaf" CornerRadius="10" BorderThickness="1" Padding="16,12,16,10" BorderBrush="#AFCBEF" Background="#EFF5FF">
+            <StackPanel>
+                <!-- Top: the crossing, the bank, the number and the date -->
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Button x:Name="CrossingButton" Width="96" Height="46" Margin="-6,-4,8,0" Padding="0" Background="Transparent"
+                            BorderThickness="0" VerticalAlignment="Top" Click="Crossing_Click">
+                        <Grid>
+                            <Border x:Name="CrossingMark" BorderBrush="#101828" BorderThickness="0,1.5,0,1.5" Width="104" Height="20"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="-22"/>
+                                </Border.RenderTransform>
+                                <TextBlock x:Name="CrossingText" Text="A/C PAYEE ONLY" FontSize="8.5" FontWeight="Bold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#101828"/>
+                            </Border>
+                            <TextBlock x:Name="NoCrossingText" Text="+ crossing" FontSize="11" IsVisible="False" Foreground="#667085"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="0,0,10,0">
+                        <TextBlock x:Name="BankNameText" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="BranchText" FontSize="11" Foreground="#475467" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="3" Margin="0,8,0,0">
+                            <TextBlock Text="Date" Classes="leaflabel" VerticalAlignment="Center"/>
+                            <TextBox x:Name="DayBox" Classes="leafbox" Width="32" MaxLength="2" TextChanged="DatePart_Changed"/>
+                            <TextBox x:Name="MonthBox" Classes="leafbox" Width="32" MaxLength="2" TextChanged="DatePart_Changed"/>
+                            <TextBox x:Name="YearBox" Classes="leafbox" Width="50" MaxLength="4" TextChanged="DatePart_Changed"/>
+                            <Button x:Name="CalendarButton" Classes="link" Padding="4,0" ToolTip.Tip="Choose the date on a calendar">
+                                <TextBlock Text="▦" FontSize="14"/>
+                                <Button.Flyout>
+                                    <Flyout x:Name="CalendarFlyout" Placement="BottomEdgeAlignedRight">
+                                        <Calendar x:Name="DateCalendar" SelectedDatesChanged="Calendar_Picked"/>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Pay ... or bearer -->
+                <DockPanel Margin="0,14,0,0">
+                    <TextBlock Text="Pay" Classes="leaflabel"/>
+                    <Button DockPanel.Dock="Right" Classes="link" Padding="4,0" Margin="8,0,0,2" VerticalAlignment="Bottom"
+                            Click="NewPayee_Click" ToolTip.Tip="Add a new payee">+ New</Button>
+                    <TextBlock DockPanel.Dock="Right" Text="or bearer" Classes="leaflabel" Margin="8,0,0,4"/>
+                    <AutoCompleteBox x:Name="PayeeBox" FilterMode="Contains" MinimumPrefixLength="0" Watermark="Type or choose the payee"
+                                     TextChanged="Payee_TextChanged" SelectionChanged="Payee_Changed"/>
+                </DockPanel>
+
+                <!-- Rupees in words, and the amount box -->
+                <DockPanel Margin="0,12,0,0">
+                    <Border DockPanel.Dock="Right" BorderBrush="#101828" BorderThickness="1.5" CornerRadius="4" Background="White"
+                            Margin="12,0,0,0" Width="170" Height="36" VerticalAlignment="Bottom">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Text="Rs." FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                            <TextBox x:Name="AmountBox" Background="Transparent" BorderThickness="0" FontSize="16" FontWeight="SemiBold"
+                                     HorizontalContentAlignment="Right" VerticalContentAlignment="Center" Padding="0,0,6,0"
+                                     TextChanged="Amount_Changed" KeyDown="Amount_KeyDown" LostFocus="Amount_LostFocus"/>
+                        </DockPanel>
+                    </Border>
+                    <TextBlock Text="Rupees" Classes="leaflabel"/>
+                    <Border BorderBrush="#8792A2" BorderThickness="0,0,0,1" MinHeight="28" VerticalAlignment="Bottom">
+                        <TextBlock x:Name="WordsText" FontStyle="Italic" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Bottom"
+                                   Margin="2,0,2,2"/>
+                    </Border>
+                </DockPanel>
+
+                <!-- Memo (not printed) and the signature place -->
+                <Grid ColumnDefinitions="*,28,170" Margin="0,14,0,0">
+                    <DockPanel>
+                        <TextBlock Text="Memo" Classes="leaflabel"/>
+                        <TextBox x:Name="MemoBox" Classes="leafline" MaxLength="300"
+                                 ToolTip.Tip="For your records: what it pays for. Not printed on the cheque."/>
+                    </DockPanel>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
+                        <Line StartPoint="0,0" EndPoint="170,0" Stroke="#8792A2" StrokeThickness="1" StrokeDashArray="4,3" Margin="0,22,0,0"/>
+                        <TextBlock Text="Signature (signed by hand)" FontSize="10" Foreground="#667085" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- The number strip at the bottom left, as on a real leaf: the cheque number first (the Admin clicks it
+                     once and types another), then the rest of the strip (only a picture) -->
+                <StackPanel Orientation="Horizontal" Margin="-4,8,0,0">
+                    <TextBlock Text="⑈" FontSize="13" Foreground="#475467" VerticalAlignment="Center"/>
+                    <TextBox x:Name="NumberBox" Classes="leafnumber" MaxLength="9" TextChanged="Number_Changed"
+                             LostFocus="Number_LostFocus"/>
+                    <TextBlock x:Name="MicrText" FontFamily="Menlo, Consolas, monospace" FontSize="13" VerticalAlignment="Center"
+                               Foreground="#475467" IsHitTestVisible="False"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        <TextBlock x:Name="NumberHint" Classes="hint" TextWrapping="Wrap" Margin="2,6,0,0" IsVisible="False"/>
+    </StackPanel>
+</UserControl>

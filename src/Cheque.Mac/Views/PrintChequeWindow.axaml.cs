@@ -50,7 +50,7 @@ public partial class PrintChequeWindow : Window
         BearerCheck.IsVisible = fields.Any(f => f.Key == FieldKeys.Bearer && f.Enabled);
         WordsNote.IsVisible = fields.Any(f => f.Key == FieldKeys.Words && f.Enabled);
         CrossingCombo.ItemsSource = CrossingStyles.All.Select(CrossingStyles.Label).ToList();
-        CrossingCombo.SelectedIndex = Math.Max(0, Array.IndexOf(CrossingStyles.All, _template.Layout.DefaultCrossing));
+        CrossingCombo.SelectedIndex = Math.Max(0, Array.IndexOf(CrossingStyles.All, cheque.Crossing ?? _template.Layout.DefaultCrossing));   // as chosen on the leaf
         BearerCheck.IsChecked = _template.Layout.DefaultCancelBearer;
 
         // Where it prints
