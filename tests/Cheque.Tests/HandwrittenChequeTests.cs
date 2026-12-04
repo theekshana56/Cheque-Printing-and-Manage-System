@@ -50,6 +50,21 @@ public class HandwrittenChequeTests
     }
 
     [Fact]
+    public void The_service_is_chosen_from_the_key()
+    {
+        Assert.True(ChequePhotoAi.IsAnthropicKey("sk-ant-api03-abc"));
+        Assert.False(ChequePhotoAi.IsAnthropicKey("sk-proj-abc"));
+        Assert.Equal("OpenAI", ChequePhotoAi.ProviderName("sk-proj-abc"));
+        Assert.Equal(ChequePhotoAi.OpenAiModel, ChequePhotoAi.DefaultModel("sk-proj-abc"));
+        Assert.Equal(ChequePhotoAi.AnthropicModel, ChequePhotoAi.DefaultModel("sk-ant-x"));
+        Assert.Equal("Google Gemini", ChequePhotoAi.ProviderName("AIzaSyExample"));
+        Assert.Equal(ChequePhotoAi.GeminiModel, ChequePhotoAi.DefaultModel("AIzaSyExample"));
+        Assert.True(ChequePhotoAi.LooksLikeKey("AIzaSyExample"));
+        Assert.Equal("Google Gemini", ChequePhotoAi.ProviderName("AQ.Ab8Example"));
+        Assert.False(ChequePhotoAi.LooksLikeKey("hello"));
+    }
+
+    [Fact]
     public void A_handwritten_cheque_is_recorded_as_issued_on_its_own_leaf()
     {
         var x = TestEnv.Create();                                         // book 101 to 150
