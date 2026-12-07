@@ -39,7 +39,6 @@ public class HandwrittenChequeWindow : Window
     private List<BookChoice> _books = new();
     private string? _photoPath;
     private byte[]? _photo;                      // the photo made smaller, as PNG
-    private bool _aiOn;
 
     public long? SavedChequeId { get; private set; }
 
@@ -126,8 +125,8 @@ public class HandwrittenChequeWindow : Window
         _book.ItemsSource = _books;
         if (_books.Count > 0) _book.SelectedIndex = 0;
         else ShowError("There is no cheque book with unused numbers. Add the cheque book first (Bank accounts › Cheque books).");
-        try { _aiOn = Db.PhotoReading().Load().On; } catch { _aiOn = false; }
-        _status.Text = _aiOn ? "" : "Reading photos needs AI, which the Admin can turn on in Settings. Type the details from the photo.";
+        _read.IsVisible = false;                 // AI photo reading was removed; enter the details by hand
+        _status.Text = "Type the cheque details from the photo below.";
         UpdateWords();
     }
 
@@ -174,7 +173,7 @@ public class HandwrittenChequeWindow : Window
             _photoPath = path;
             _image.Source = new Bitmap(new MemoryStream(_photo));
             _noPhoto.IsVisible = false;
-            _read.IsEnabled = _aiOn;
+            _read.IsEnabled = false;   // the Read button is hidden; AI reading was removed
         }
         catch
         {
@@ -184,29 +183,8 @@ public class HandwrittenChequeWindow : Window
         }
     }
 
-    private async void Read_Click(object? sender, RoutedEventArgs e)
-    {
-        if (_photo == null) return;
-        _read.IsEnabled = false;
-        _status.Text = "Reading the photo…";
-        try
-        {
-            var ai = Db.PhotoReading();
-            var (key, model) = await Task.Run(() => (ai.ApiKey(), ai.Details().Model));
-            if (key == null)
-            {
-                _status.Text = "Reading photos with AI is turned off. Type the details from the photo.";
-                return;
-            }
-            var reading = await ChequePhotoAi.ReadAsync(key, _photo, "image/png", model);
-            var found = Fill(reading);
-            _status.Text = $"Read by {ChequePhotoAi.ProviderName(key)}. " + (found.Length == 0
-                ? "Nothing could be read clearly: type the details from the photo."
-                : $"Found {found}. Check every detail against the photo, and type what is missing.");
-        }
-        catch (Exception ex) { _status.Text = ex.Message + " Type the details from the photo."; }
-        finally { _read.IsEnabled = _photo != null && _aiOn; }
-    }
+    private void Read_Click(object? sender, RoutedEventArgs e)
+        => _status.Text = "Type the cheque details from the photo below.";
 
     private string Fill(ChequeReading r)
     {

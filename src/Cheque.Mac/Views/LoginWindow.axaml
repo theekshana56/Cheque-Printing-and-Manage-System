@@ -13,24 +13,8 @@
             <TextBlock Text="Welcome back" Classes="title" Margin="0,22,0,0"/>
             <TextBlock x:Name="CompanyText" Classes="hint" Margin="0,4,0,0"/>
 
-            <TextBlock Text="Sign in as" Classes="label" Margin="0,20,0,6"/>
-            <Grid ColumnDefinitions="*,6,*">
-                <ToggleButton x:Name="AdminToggle" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                              Click="Admin_Click">Admin</ToggleButton>
-                <ToggleButton x:Name="AccountantToggle" Grid.Column="2" HorizontalAlignment="Stretch"
-                              HorizontalContentAlignment="Center" Click="Accountant_Click">Accountant</ToggleButton>
-            </Grid>
-
-            <StackPanel x:Name="AccountantPanel" IsVisible="False">
-                <TextBlock Text="Your name" Classes="label"/>
-                <ComboBox x:Name="UserCombo" HorizontalAlignment="Stretch">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding DisplayName}"/>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-            </StackPanel>
+            <TextBlock Text="Sign-in name" Classes="label" Margin="0,20,0,6"/>
+            <TextBox x:Name="UserBox" HorizontalAlignment="Stretch"/>
 
             <TextBlock Text="Password" Classes="label"/>
             <Grid ColumnDefinitions="*,Auto">

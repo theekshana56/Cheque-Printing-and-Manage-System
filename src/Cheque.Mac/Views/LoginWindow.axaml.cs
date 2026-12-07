@@ -11,7 +11,6 @@ namespace Cheque.Mac.Views;
 public partial class LoginWindow : Window
 {
     private readonly DispatcherTimer _lockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private List<UserAccount> _users = new();
     private bool _busy;
 
     private static string LastUserFile => MacPaths.NoteFile("last_user.txt");
@@ -32,28 +31,10 @@ public partial class LoginWindow : Window
             WhereText.Text = $"Your data is encrypted and kept on the main PC ({ServerConnection.ServerName}).";
         }
 
-        try
-        {
-            _users = Accounts.ListForSignIn();
-            var accountants = _users.Where(u => !u.IsAdmin).ToList();
-            UserCombo.ItemsSource = accountants;
-            AccountantToggle.IsEnabled = accountants.Count > 0;
-
-            // The person who signed in last is chosen
-            var last = File.Exists(LastUserFile) ? File.ReadAllText(LastUserFile).Trim() : "";
-            var lastUser = accountants.FirstOrDefault(u => u.Name == last);
-            if (lastUser != null)
-            {
-                UserCombo.SelectedItem = lastUser;
-                ChooseAccountant(true);
-            }
-            else
-            {
-                if (accountants.Count > 0) UserCombo.SelectedIndex = 0;
-                ChooseAccountant(false);
-            }
-        }
-        catch (Exception ex) { ShowError("Could not read the list of users: " + ex.Message); }
+        // Everyone signs in the same way: type the sign-in name (the one used last time is filled in) and the
+        // password. The account's own role decides what opens.
+        try { if (File.Exists(LastUserFile)) UserBox.Text = File.ReadAllText(LastUserFile).Trim(); }
+        catch { /* the remembered name is only a convenience */ }
 
         Opened += (_, _) =>
         {
@@ -62,19 +43,8 @@ public partial class LoginWindow : Window
         };
     }
 
-    private void ChooseAccountant(bool accountant)
-    {
-        AdminToggle.IsChecked = !accountant;
-        AccountantToggle.IsChecked = accountant;
-        AccountantPanel.IsVisible = accountant;
-    }
-
-    private void Admin_Click(object? sender, RoutedEventArgs e) => ChooseAccountant(false);
-    private void Accountant_Click(object? sender, RoutedEventArgs e) => ChooseAccountant(true);
-
-    private UserAccount? SelectedUser => AccountantToggle.IsChecked == true
-        ? UserCombo.SelectedItem as UserAccount
-        : _users.FirstOrDefault(u => u.IsAdmin);
+    // The sign-in name as it is stored: trimmed, lower case, spaces as dots (the same as when it was created)
+    private static string CleanLoginName(string? raw) => (raw ?? "").Trim().ToLowerInvariant().Replace(' ', '.');
 
     private void Show_Changed(object? sender, RoutedEventArgs e)
         => PasswordBox.PasswordChar = ShowBox.IsChecked == true ? '\0' : '●';
@@ -92,7 +62,7 @@ public partial class LoginWindow : Window
         _busy = busy;
         LoginButton.IsEnabled = !busy;
         LoginButton.Content = busy ? "Signing in…" : "Sign in";
-        PasswordBox.IsEnabled = AdminToggle.IsEnabled = AccountantPanel.IsEnabled = !busy;
+        PasswordBox.IsEnabled = UserBox.IsEnabled = !busy;
     }
 
     // A live countdown while sign-in is locked after wrong passwords
@@ -116,9 +86,9 @@ public partial class LoginWindow : Window
     {
         HideError();
         if (LoginGuard.SecondsLocked() > 0) { UpdateLock(); return; }
-        if (SelectedUser is not UserAccount user) { ShowError("Choose who you are."); return; }
+        var slot = CleanLoginName(UserBox.Text);
+        if (slot.Length == 0) { ShowError("Enter your sign-in name."); UserBox.Focus(); return; }
 
-        var slot = user.Name;
         var password = PasswordBox.Text ?? "";
         if (password.Length == 0) { ShowError("Enter your password."); PasswordBox.Focus(); return; }
 
@@ -163,7 +133,9 @@ public partial class LoginWindow : Window
             }
 
             await Task.Run(() => KeyVault.SecureSlot(keyFile, slot, password, master));
-            Session.Start(slot, user.Role, master, user.DisplayName);
+            // The role and display name come from the account itself
+            var account = KeyVault.FindUser(keyFile, slot);
+            Session.Start(slot, account?.Role ?? KeyVault.AccountantRole, master, account?.DisplayName);
 
             // First sign-in, or a temporary password from the Admin: choose your own now
             if (KeyVault.MustChangePassword(keyFile, slot))
@@ -271,7 +243,7 @@ public partial class LoginWindow : Window
             return;
         }
 
-        var preferred = AccountantToggle.IsChecked == true && UserCombo.SelectedItem is UserAccount u ? u.Name : "admin";
+        var preferred = CleanLoginName(UserBox.Text) is { Length: > 0 } typed ? typed : "admin";
         var win = new ForgotPasswordWindow(preferred);
         await win.ShowDialog(this);
         if (!win.Done) return;

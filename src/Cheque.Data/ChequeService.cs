@@ -24,7 +24,7 @@ public class ChequeService
                c.clear_auto AS ClearAuto, c.auto_clear_off AS AutoClearOff,
                c.approved_by AS ApprovedBy, c.approved_at AS ApprovedAt,
                c.replaces_id AS ReplacesId, c.replaced_by_id AS ReplacedById,
-               c.invoice_ref AS InvoiceRef, c.memo AS Memo, c.by_hand AS ByHand, c.crossing AS Crossing,
+               c.invoice_ref AS InvoiceRef, c.po_number AS PoNumber, c.memo AS Memo, c.by_hand AS ByHand, c.crossing AS Crossing,
                (SELECT COUNT(*) FROM cheque_attachment t WHERE t.cheque_id = c.id) AS AttachmentCount,
                CASE WHEN c.status = 'DRAFT' AND c.approved_at IS NULL
                          AND COALESCE((SELECT CAST(setting_value AS INTEGER) FROM app_setting WHERE setting_key = 'approval_limit_cents'), 0) > 0
@@ -65,7 +65,7 @@ public class ChequeService
               AND " + BankStatusSql + @"
               AND (@like = '%%' OR IFNULL(p.name, '') LIKE @like
                    OR printf('%06d', c.cheque_number) LIKE @like
-                   OR IFNULL(c.invoice_ref, '') LIKE @like OR IFNULL(c.memo, '') LIKE @like)
+                   OR IFNULL(c.invoice_ref, '') LIKE @like OR IFNULL(c.po_number, '') LIKE @like OR IFNULL(c.memo, '') LIKE @like)
             ORDER BY c.id DESC
             LIMIT @limit",
             new { status, like, limit, bankStatus }).ToList();
@@ -115,7 +115,8 @@ public class ChequeService
             SelectCheques + @"
             WHERE (@payee IS NULL OR IFNULL(p.name, '') LIKE @payee)
               AND (@number IS NULL OR printf('%06d', c.cheque_number) LIKE @number)
-              AND (@invoice IS NULL OR IFNULL(c.invoice_ref, '') LIKE @invoice OR IFNULL(c.memo, '') LIKE @invoice)
+              AND (@invoice IS NULL OR IFNULL(c.invoice_ref, '') LIKE @invoice OR IFNULL(c.po_number, '') LIKE @invoice
+                   OR IFNULL(c.memo, '') LIKE @invoice)
               AND (@from IS NULL OR c.cheque_date >= @from)
               AND (@to IS NULL OR c.cheque_date <= @to)
               AND (@min IS NULL OR c.amount_cents >= @min)
@@ -193,10 +194,12 @@ public class ChequeService
     // number of the same book (chequeNumber). The screens offer that to the Admin only; on the shared server the
     // database also refuses anyone else.
     public long CreateDraft(long bookId, long payeeId, long amountCents, DateTime date,
-                            string? invoiceRef = null, string? memo = null, int? chequeNumber = null, string? crossing = null)
+                            string? invoiceRef = null, string? memo = null, int? chequeNumber = null, string? crossing = null,
+                            string? poNumber = null)
     {
         CheckCrossing(crossing);
         invoiceRef = AttachmentRules.CleanText(invoiceRef, AttachmentRules.MaxInvoiceLength);
+        poNumber = AttachmentRules.CleanText(poNumber, AttachmentRules.MaxInvoiceLength);
         memo = AttachmentRules.CleanText(memo, AttachmentRules.MaxMemoLength);
         CheckAmount(amountCents);
         CheckDate(date);
@@ -220,15 +223,16 @@ public class ChequeService
         var day = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var id = conn.ExecuteScalar<long>(
             @"INSERT INTO cheque (cheque_book_id, cheque_number, payee_id, amount_cents, cheque_date,
-                                  status, created_by, created_at, invoice_ref, memo, crossing)
-              VALUES (@bookId, @number, @payeeId, @amountCents, @day, 'DRAFT', @user, @now, @invoiceRef, @memo, @crossing);
+                                  status, created_by, created_at, invoice_ref, po_number, memo, crossing)
+              VALUES (@bookId, @number, @payeeId, @amountCents, @day, 'DRAFT', @user, @now, @invoiceRef, @poNumber, @memo, @crossing);
               SELECT last_insert_rowid();",
-            new { bookId, number, payeeId, amountCents, day, user = _user, now = Now(), invoiceRef, memo, crossing }, tx);
+            new { bookId, number, payeeId, amountCents, day, user = _user, now = Now(), invoiceRef, poNumber, memo, crossing }, tx);
 
         new AuditWriter(conn).Write(_user, "CHEQUE_CREATED",
             $"No. {number:D6}{Dot}{payee.Name}{Dot}{Money.Currency} {Money.Format(amountCents)}" +
             $"{Dot}{book.BankName} ****{book.Last4}{Dot}dated {day}" +
             (invoiceRef == null ? "" : $"{Dot}invoice {invoiceRef}") +
+            (poNumber == null ? "" : $"{Dot}P.O. number {poNumber}") +
             (crossing == null ? "" : $"{Dot}{CrossingStyles.Describe(crossing)}") +
             (number != next ? $"{Dot}number typed in (the next was {next:D6})" : ""), tx);
         AfterDraftSaved(conn, tx, id);
@@ -436,8 +440,15 @@ public class ChequeService
     // The invoice or bill number and the memo can be filled in or corrected at any time, also after printing
     // (they are never printed on the cheque); a void cheque keeps what it had. Every change is in the activity log.
     public void SaveDetails(long chequeId, string? invoiceRef, string? memo)
+        => SaveDetails(chequeId, invoiceRef, memo, null, updatePoNumber: false);
+
+    public void SaveDetails(long chequeId, string? invoiceRef, string? memo, string? poNumber)
+        => SaveDetails(chequeId, invoiceRef, memo, poNumber, updatePoNumber: true);
+
+    private void SaveDetails(long chequeId, string? invoiceRef, string? memo, string? poNumber, bool updatePoNumber)
     {
         invoiceRef = AttachmentRules.CleanText(invoiceRef, AttachmentRules.MaxInvoiceLength);
+        if (updatePoNumber) poNumber = AttachmentRules.CleanText(poNumber, AttachmentRules.MaxInvoiceLength);
         memo = AttachmentRules.CleanText(memo, AttachmentRules.MaxMemoLength);
 
         using var conn = _open();
@@ -445,13 +456,18 @@ public class ChequeService
         RoleService.Require(conn, tx, _user, Permissions.ChequeFiles);
         var c = conn.QuerySingleOrDefault<ChequeRow>(SelectCheques + " WHERE c.id = @chequeId", new { chequeId }, tx)
             ?? throw new InvalidOperationException("This cheque no longer exists.");
-        if (c.InvoiceRef == invoiceRef && c.Memo == memo) return;          // nothing changed, nothing to log
+        if (c.InvoiceRef == invoiceRef && c.Memo == memo && (!updatePoNumber || c.PoNumber == poNumber)) return;
         if (c.Status == "VOID") throw new InvalidOperationException("A voided cheque cannot be changed.");
 
-        conn.Execute("UPDATE cheque SET invoice_ref = @invoiceRef, memo = @memo WHERE id = @chequeId",
-                     new { invoiceRef, memo, chequeId }, tx);
+        if (updatePoNumber)
+            conn.Execute("UPDATE cheque SET invoice_ref = @invoiceRef, po_number = @poNumber, memo = @memo WHERE id = @chequeId",
+                         new { invoiceRef, poNumber, memo, chequeId }, tx);
+        else
+            conn.Execute("UPDATE cheque SET invoice_ref = @invoiceRef, memo = @memo WHERE id = @chequeId",
+                         new { invoiceRef, memo, chequeId }, tx);
         var changes = new List<string>();
         if (c.InvoiceRef != invoiceRef) changes.Add($"invoice {c.InvoiceRef ?? "(none)"}{Arrow}{invoiceRef ?? "(none)"}");
+        if (updatePoNumber && c.PoNumber != poNumber) changes.Add($"P.O. number {c.PoNumber ?? "(none)"}{Arrow}{poNumber ?? "(none)"}");
         if (c.Memo != memo) changes.Add($"memo {c.Memo ?? "(none)"}{Arrow}{memo ?? "(none)"}");
         new AuditWriter(conn).Write(_user, "CHEQUE_DETAILS_CHANGED",
             $"No. {c.NumberText}{Dot}{c.PayeeName}: {string.Join("; ", changes)}", tx);

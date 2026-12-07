@@ -239,6 +239,42 @@ public class BankAccountService
         tx.Commit();
     }
 
+    private const string AdminUser = "admin";      // the Admin's sign-in name
+
+    // Removes a bank account added by mistake. Only the Admin can do it, and only while no cheque has ever
+    // been written on it: printed and void cheques are permanent records, so after that the account can only
+    // be deactivated. Its empty cheque books, print layout (templates) and any planned payments on it go with
+    // it; the activity log and the change history keep the trail.
+    public void DeleteAccount(long id)
+    {
+        if (_user != AdminUser) throw new InvalidOperationException("Only the Admin can delete a bank account.");
+
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+
+        var label = conn.ExecuteScalar<string>(
+            "SELECT bank_name || ' ****' || account_no_last4 FROM bank_account WHERE id = @id", new { id }, tx)
+            ?? throw new InvalidOperationException("This bank account no longer exists.");
+
+        var cheques = conn.ExecuteScalar<long>("SELECT COUNT(*) FROM cheque WHERE bank_account_id = @id", new { id }, tx);
+        if (cheques > 0)
+            throw new InvalidOperationException(
+                $"This account cannot be deleted: {cheques} cheque(s) have been written on it. Printed or void cheques " +
+                "are permanent records. Delete any drafts first (Cheques › More › Delete draft); then, if cheques " +
+                "remain, deactivate the account instead.");
+
+        // No cheque uses the account, so its books are empty and safe to remove along with its templates and plans.
+        conn.Execute(
+            @"DELETE FROM planned_payment_done WHERE planned_payment_id IN (SELECT id FROM planned_payment WHERE bank_account_id = @id);
+              DELETE FROM planned_payment WHERE bank_account_id = @id;
+              DELETE FROM cheque_template  WHERE bank_account_id = @id;
+              DELETE FROM cheque_book      WHERE bank_account_id = @id;
+              DELETE FROM bank_account     WHERE id = @id;", new { id }, tx);
+
+        new AuditWriter(conn).Write(_user, "BANK_ACCOUNT_DELETED", label, tx);
+        tx.Commit();
+    }
+
     private static void CheckNumbers(int first, int last, int? startAt)
     {
         if (first < 1 || last < first)

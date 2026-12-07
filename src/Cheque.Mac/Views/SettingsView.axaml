@@ -96,28 +96,6 @@
                     <Button Classes="secondary" Margin="0,10,0,0" Click="Email_Click">Email settings…</Button>
                 </StackPanel>
             </Border>
-
-            <Border Classes="card" Margin="0,16,0,0">
-                <StackPanel>
-                    <TextBlock Text="Reading photos of handwritten cheques" FontWeight="SemiBold" FontSize="16"/>
-                    <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0"
-                               Text="With AI, the photo is sent online to Google Gemini, OpenAI or Claude (Anthropic), whichever the API key is for, which reads the cheque number and the handwritten payee, amount and date. The details are always checked before saving. A free Gemini key comes from aistudio.google.com (on the free plan Google may use and review the photos); OpenAI and Anthropic keys need credits. On Windows PCs, photos are also read offline without AI (cheque number mostly)."/>
-                    <CheckBox x:Name="AiCheck" Margin="0,10,0,0" Content="Read cheque photos with AI (online)"/>
-                    <TextBlock Text="API key" Classes="label"/>
-                    <TextBox x:Name="AiKeyBox" PasswordChar="•" Width="360" HorizontalAlignment="Left"/>
-                    <TextBlock x:Name="AiKeyHint" Classes="hint" TextWrapping="Wrap"/>
-                    <TextBlock Text="Model (optional)" Classes="label"/>
-                    <TextBox x:Name="AiModelBox" Width="240" HorizontalAlignment="Left" MaxLength="60"/>
-                    <TextBlock Classes="hint" TextWrapping="Wrap"
-                               Text="Leave empty for the usual one: gemini-3.8-flash for Gemini keys, gpt-6.1-terra for OpenAI keys, claude-sonnet-5-5 for Anthropic keys."/>
-                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,10,0,0">
-                        <Button Classes="secondary" Click="AiSave_Click">Save</Button>
-                        <Button x:Name="AiTestButton" Classes="secondary" Click="AiTest_Click">Test AI</Button>
-                    </StackPanel>
-                    <TextBlock x:Name="AiMessage" Margin="0,10,0,0" TextWrapping="Wrap"/>
-                </StackPanel>
-            </Border>
-
             <Border x:Name="ShareCard" Classes="card" Margin="0,16,0,0">
                 <StackPanel>
                     <TextBlock Text="Share with other computers" FontWeight="SemiBold" FontSize="16"/>
