@@ -119,7 +119,7 @@
                             <Button x:Name="CalendarButton" Classes="link" Padding="4,0" ToolTip.Tip="Choose the date on a calendar">
                                 <TextBlock Text="▦" FontSize="14"/>
                                 <Button.Flyout>
-                                    <Flyout x:Name="CalendarFlyout" Placement="BottomEdgeAlignedRight">
+                                    <Flyout Placement="BottomEdgeAlignedRight">
                                         <Calendar x:Name="DateCalendar" SelectedDatesChanged="Calendar_Picked"/>
                                     </Flyout>
                                 </Button.Flyout>
