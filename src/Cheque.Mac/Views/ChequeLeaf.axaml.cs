@@ -447,7 +447,8 @@ public partial class ChequeLeaf : UserControl
     {
         if (DateCalendar.SelectedDate is not DateTime d) return;
         Date = d;
-        CalendarFlyout.Hide();
+        // Avalonia does not make a field for a Flyout named inside Button.Flyout, so close it through its button
+        CalendarButton.Flyout?.Hide();
         Changed?.Invoke();
     }
 
