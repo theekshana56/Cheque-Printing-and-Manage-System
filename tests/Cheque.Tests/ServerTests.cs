@@ -280,7 +280,7 @@ public class ServerTests
 
     [Fact]
     public void The_newest_database_change_is_known()
-        => Assert.EndsWith("0029_cheque_crossing.sql", Migrator.LatestScript());
+        => Assert.EndsWith("0031_po_number.sql", Migrator.LatestScript());
 
     // Sends a value through JSON and back, as it really travels between the server and a PC
     private static T OverTheWire<T>(T value)

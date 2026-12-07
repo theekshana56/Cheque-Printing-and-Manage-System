@@ -88,7 +88,7 @@ public static class KeyVault
         var old = file.Slots.FirstOrDefault(s => s.Name == slotName && IsPersonSlot(s));
         if (old == null || old.Bind == 2) return;
 
-        var slot = MakePasswordSlot(slotName, password, master, RoleOf(old), old.DisplayName);
+        var slot = MakePasswordSlot(slotName, password, master, RoleOf(old), old.DisplayName, enforcePolicy: false);
         slot.MustChange = old.MustChange;
         file.Slots[file.Slots.IndexOf(old)] = slot;
         Save(keyFilePath, file);
@@ -266,9 +266,26 @@ public static class KeyVault
 
     // ---------- private helpers ----------
 
-    private static KeySlot MakePasswordSlot(string name, string password, byte[] master,
-                                            string? role = null, string? displayName = null)
+    // The rules for a NEW password. Not checked at sign-in (SecureSlot re-seals with enforcePolicy:false), so
+    // people who already have an older/weaker password can still log in and are not locked out by a new rule.
+    public const int MinPasswordLength = 10;
+    public static string? PasswordProblem(string? password, string? userName)
     {
+        var p = password ?? "";
+        if (p.Length < MinPasswordLength)
+            return $"The password must be at least {MinPasswordLength} characters.";
+        if (p.Distinct().Count() < 4)
+            return "That password is too simple. Use a mix of at least a few different letters, numbers or symbols.";
+        if (!string.IsNullOrWhiteSpace(userName) && string.Equals(p.Trim(), userName.Trim(), StringComparison.OrdinalIgnoreCase))
+            return "The password must not be the same as the sign-in name.";
+        return null;
+    }
+
+    private static KeySlot MakePasswordSlot(string name, string password, byte[] master,
+                                            string? role = null, string? displayName = null, bool enforcePolicy = true)
+    {
+        if (enforcePolicy && PasswordProblem(password, name) is string problem)
+            throw new ArgumentException(problem);
         var salt = RandomNumberGenerator.GetBytes(16);
         var key = PasswordKdf.DeriveKey(password, salt);
         var finalRole = role ?? (name == "admin" ? AdminRole : AccountantRole);

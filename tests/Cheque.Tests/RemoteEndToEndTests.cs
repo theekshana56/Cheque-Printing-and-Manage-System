@@ -342,6 +342,8 @@ public class RemoteEndToEndTests : IClassFixture<LiveServer>
     public void Each_company_has_its_own_users_passwords_and_data()
     {
         var client = _s.NewClient();
+        Assert.Throws<ServerSignedOutException>(() => client.Companies());
+        client.Login(_s.Company.Id, "admin", LiveServer.AdminPassword);
         var companies = client.Companies();
         Assert.Contains(companies, c => c.Id == _s.Company.Id && c.Name == "Test Company");
         Assert.Contains(companies, c => c.Id == _s.Second.Id && c.Name == "Second Company");
@@ -367,9 +369,15 @@ public class RemoteEndToEndTests : IClassFixture<LiveServer>
     }
 
     [Fact]
-    public void The_sign_in_list_shows_people_but_not_secrets()
+    public void The_user_list_needs_sign_in_and_hides_secret_slots()
     {
-        var users = _s.NewClient().Users(_s.Company.Id);
+        // Not signed in: the list is refused. It used to be open, which let anyone on the network read every
+        // sign-in name and role; the sign-in screen now asks the person to type their name instead.
+        Assert.Throws<ServerSignedOutException>(() => _s.NewClient().Users(_s.Company.Id));
+
+        // Signed in: it shows the people, but never the recovery or vendor slots.
+        var (admin, _) = _s.SignIn("admin", LiveServer.AdminPassword);
+        var users = admin.Users(_s.Company.Id);
         Assert.Contains(users, u => u.Name == "admin" && u.Role == KeyVault.AdminRole);
         Assert.DoesNotContain(users, u => u.Name == "recovery");
     }

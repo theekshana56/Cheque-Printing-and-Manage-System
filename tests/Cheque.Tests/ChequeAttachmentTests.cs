@@ -21,6 +21,23 @@ public class ChequeAttachmentTests
     }
 
     [Fact]
+    public void A_cheque_keeps_its_purchase_order_number_and_can_update_or_clear_it()
+    {
+        var x = TestEnv.Create();
+        var id = x.Cheques.CreateDraft(x.Book, x.Payee, 50000, DateTime.Today, "INV-1", "Materials", poNumber: "PO-4521");
+
+        Assert.Equal("PO-4521", x.Cheques.Get(id)!.PoNumber);
+        Assert.Contains("P.O. PO-4521", x.Cheques.Get(id)!.PaysForText);
+        Assert.Single(x.Cheques.List("PO-4521", null));
+        Assert.Single(x.Cheques.Find(new ChequeQuery { Invoice = "PO-4521" }));
+
+        x.Cheques.SaveDetails(id, "INV-2", "Materials", "PO-9001");
+        Assert.Equal("PO-9001", x.Cheques.Get(id)!.PoNumber);
+        x.Cheques.SaveDetails(id, "INV-2", "Materials", null);
+        Assert.Null(x.Cheques.Get(id)!.PoNumber);
+    }
+
+    [Fact]
     public void Files_are_attached_opened_and_counted()
     {
         var x = TestEnv.Create();
@@ -87,13 +104,15 @@ public class ChequeAttachmentTests
     public void A_void_cheque_keeps_what_it_had()
     {
         var x = TestEnv.Create();
-        var id = x.Cheques.CreateDraft(x.Book, x.Payee, 1000, DateTime.Today, "INV-1", null);
+        var id = x.Cheques.CreateDraft(x.Book, x.Payee, 1000, DateTime.Today, "INV-1", null, poNumber: "PO-1");
         x.Cheques.AddAttachment(id, "a.pdf", Pdf);
         x.Cheques.Void(id, "MISPRINT", null);
 
         Assert.Throws<InvalidOperationException>(() => x.Cheques.AddAttachment(id, "b.pdf", Pdf));
         Assert.Throws<InvalidOperationException>(() => x.Cheques.SaveDetails(id, "INV-2", null));
+        Assert.Throws<InvalidOperationException>(() => x.Cheques.SaveDetails(id, "INV-1", null, "PO-2"));
         x.Cheques.SaveDetails(id, "INV-1", null);        // nothing changed: fine
         Assert.Equal("INV-1", x.Cheques.Get(id)!.InvoiceRef);
+        Assert.Equal("PO-1", x.Cheques.Get(id)!.PoNumber);
     }
 }

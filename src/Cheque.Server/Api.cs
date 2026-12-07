@@ -47,17 +47,18 @@ public sealed class Api
             Results.Json(new HelloReply("Cheque System Server", RemoteProtocol.Version, Migrator.LatestScript(), Environment.MachineName,
                                         ServerVersion)));
 
-        // The companies on this PC ("Open a company")
-        app.MapGet("/api/companies", () => Safe(() =>
+        // Signed-in only. A PC opens a company from the .nd file next to the company file (like QuickBooks), so
+        // nothing needs this before signing in; leaving it open let anyone on the network read the company names.
+        app.MapGet("/api/companies", (HttpContext ctx) => Signed(ctx, _ =>
             Results.Json(_paths.Companies().Select(c => new CompanyEntry(c.Id, c.Name)).ToList())));
 
         // The sign-in screen's list of people of one company (names only, as the sign-in screen on one PC shows them)
-        app.MapGet("/api/users", (string? company) => Safe(() =>
-        {
-            var c = _paths.Company(company) ?? throw new KeyNotFoundException("That company is not on the server.");
-            return Results.Json(KeyVault.ListUsers(c.KeyFile)
-                .Select(u => new UserInfo(u.Name, u.DisplayName, u.Role, false)).ToList());
-        }));
+        // Signed-in only: this used to be open so the sign-in screen could list users, but that let anyone on the
+        // network read every sign-in name and role. The sign-in screen now asks the person to type their name, so
+        // only an already-signed-in PC (for example the one sending email) needs this.
+        app.MapGet("/api/users", (HttpContext ctx) => Signed(ctx, t =>
+            Results.Json(KeyVault.ListUsers(t.Company.KeyFile)
+                .Select(u => new UserInfo(u.Name, u.DisplayName, u.Role, false)).ToList())));
 
         app.MapPost("/api/login", (HttpContext ctx, LoginRequest r) => Safe(() => OnePasswordCheck(() => Login(ctx, r))));
 
