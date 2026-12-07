@@ -86,6 +86,13 @@ public static class AttachmentRules
         return null;
     }
 
+    // Checked again right before a saved file is written out and opened, in case the stored bytes or the
+    // stored name are not what was attached (for example a tampered shared database). Same rules as attaching:
+    // only a known document or picture type, and never a Windows program ("MZ").
+    public static bool SafeToOpen(string fileName, byte[] content)
+        => Extensions.Contains(Path.GetExtension(fileName).ToLowerInvariant())
+           && !(content.Length >= 2 && content[0] == (byte)'M' && content[1] == (byte)'Z');
+
     // Cleans what was typed: trimmed, and empty becomes nothing
     public static string? CleanText(string? text, int max)
     {

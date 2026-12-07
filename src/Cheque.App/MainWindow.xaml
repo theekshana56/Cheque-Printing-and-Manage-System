@@ -484,9 +484,9 @@
                 </DockPanel>
             </Border>
 
-            <!-- The program version, at the bottom right; for the Admin the activity log check beside it -->
-            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,24,8">
-                <Border x:Name="LogCheck" Visibility="Collapsed" Background="Transparent" Cursor="Hand" Margin="0,0,14,0"
+            <!-- For the Admin the activity log check at the bottom left; the program version at the bottom right -->
+            <Grid DockPanel.Dock="Bottom" Margin="32,0,24,8">
+                <Border x:Name="LogCheck" Visibility="Collapsed" Background="Transparent" Cursor="Hand" HorizontalAlignment="Left"
                         MouseLeftButtonUp="LogCheck_Click" VerticalAlignment="Center"
                         ToolTip="Activity log check: verified means no record has been changed. Click to open the log.">
                     <StackPanel Orientation="Horizontal">
@@ -498,8 +498,9 @@
                                    VerticalAlignment="Center" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Border>
-                <TextBlock x:Name="VersionText" FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
-            </StackPanel>
+                <TextBlock x:Name="VersionText" FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"
+                           HorizontalAlignment="Right"/>
+            </Grid>
 
             <ContentControl x:Name="PageHost" Margin="32,16,32,12"/>
         </DockPanel>

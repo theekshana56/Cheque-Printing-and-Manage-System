@@ -5,20 +5,28 @@
     <!-- What the cheque pays for: invoice number, memo and the attached invoice or bill. Kept for the records,
          never printed on the cheque. Nothing is saved until the window's Save button is clicked. -->
     <StackPanel>
-        <TextBlock Text="Invoice or bill number (optional)" Style="{StaticResource LabelStyle}"/>
-        <TextBox x:Name="InvoiceBox" MaxLength="60" AutomationProperties.Name="Invoice number"/>
+        <TextBlock x:Name="InvoiceLabel" Text="Invoice or bill number (optional)" Style="{StaticResource LabelStyle}"/>
+        <!-- On Home (Compact) the label and the attach button sit on the same line as the box -->
+        <DockPanel>
+            <TextBlock x:Name="CompactInvoiceLabel" DockPanel.Dock="Left" Text="Invoice no." FontSize="13" Margin="0,0,10,0"
+                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Visibility="Collapsed"/>
+            <Button x:Name="CompactAttachButton" DockPanel.Dock="Right" Content="&#x1F4CE; Attach file…" Style="{StaticResource LinkButton}"
+                    Padding="4,2" Margin="14,0,0,0" VerticalAlignment="Center" Click="Attach_Click" Visibility="Collapsed"
+                    ToolTip="Attach the scanned invoice, quotation or bill (PDF or photo). You can also drag it here."/>
+            <TextBox x:Name="InvoiceBox" MaxLength="60" AutomationProperties.Name="Invoice number"/>
+        </DockPanel>
 
         <TextBlock x:Name="MemoLabel" Text="Memo (optional)" Style="{StaticResource LabelStyle}"/>
         <TextBox x:Name="MemoBox" MaxLength="300" Height="Auto" MinHeight="56" Padding="12,8" TextWrapping="Wrap"
                  AcceptsReturn="False" VerticalContentAlignment="Top" AutomationProperties.Name="Memo"/>
         <TextBlock x:Name="MemoHint" Style="{StaticResource HintStyle}" TextWrapping="Wrap" Text="For your records. It is printed on the cheque only if your cheque layout has a data field for it."/>
 
-        <DockPanel Margin="0,18,0,6">
+        <DockPanel x:Name="FilesHeader" Margin="0,18,0,6">
             <Button x:Name="AttachButton" DockPanel.Dock="Right" Content="+ Attach file…" Style="{StaticResource LinkButton}"
                     Padding="4,2" Click="Attach_Click" ToolTip="Attach the scanned invoice, quotation or bill (PDF or photo)"/>
             <TextBlock x:Name="FilesTitle" Text="Attached files" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
         </DockPanel>
-        <Border BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="1" CornerRadius="8" Background="#F9FAFB" MinHeight="64">
+        <Border x:Name="FilesBox" BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="1" CornerRadius="8" Background="#F9FAFB" MinHeight="64">
             <Grid>
                 <TextBlock x:Name="NoFilesText" Style="{StaticResource HintStyle}" Margin="14,12" VerticalAlignment="Center"
                            Text="No files yet. Click “Attach file”, or drag the invoice (PDF or photo) here."/>
@@ -65,6 +73,42 @@
                 </ScrollViewer>
             </Grid>
         </Border>
+        <!-- On Home: the files as small chips under the box (click the name to open it, ✕ to take it off) -->
+        <ItemsControl x:Name="ChipList" Visibility="Collapsed" Margin="0,8,0,0">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Background="White" BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="1" CornerRadius="14"
+                            Padding="4,2,6,2" Margin="0,0,6,6">
+                        <StackPanel Orientation="Horizontal">
+                            <Border Background="#E8F0F8" CornerRadius="10" Padding="6,1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding File.KindText}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
+                            </Border>
+                            <Button Click="Open_Click" Style="{StaticResource LinkButton}" Padding="6,1" FontSize="12" MaxWidth="220"
+                                    ToolTip="{Binding File.FileName}">
+                                <TextBlock Text="{Binding File.FileName}" TextTrimming="CharacterEllipsis"/>
+                            </Button>
+                            <Button Content="✕" Click="Remove_Click" Padding="3,0" FontSize="11" ToolTip="Take this file off">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource LinkButton}">
+                                        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CanRemove}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <TextBlock x:Name="FilesHint" Style="{StaticResource HintStyle}"/>
     </StackPanel>
 </UserControl>

@@ -1,5 +1,5 @@
 ﻿#define AppName "Cheque System"
-#define AppVersion "1.3.23"
+#define AppVersion "1.3.24"
 #define AppExe "Cheque.App.exe"
 
 [Setup]
@@ -36,7 +36,7 @@ Name: "{sd}\Cheque System"; Permissions: users-modify; Flags: uninsneveruninstal
 Name: "{sd}\Cheque System\Company Files"; Permissions: users-modify; Flags: uninsneveruninstall
 
 [Files]
-Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\publish\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Registry]
 ; Double-clicking a company file (C-Range.chq) opens it in the Cheque System, like a QuickBooks .QBW file

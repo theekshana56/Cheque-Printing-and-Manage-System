@@ -35,7 +35,8 @@ public partial class HomePage
             QuickLeaf.EnterPressed += () => _ = SaveQuickAsync(print: QuickPrintButton.Visibility == Visibility.Visible);
             QuickLeaf.ViewChanged += ShowViewButtons;
             QuickPapers.ShowError = ShowQuickError;
-            QuickPapers.ShowMemo = false;          // the memo is written on the leaf
+            QuickPapers.ShowMemo = false;
+            QuickPapers.Compact = true;            // one line, so the card does not need to scroll          // the memo is written on the leaf
             QuickPapers.Load(null);
             _quickReady = true;
         }

@@ -44,6 +44,16 @@ Write-Host "1/3 Running the tests..."
 dotnet test "$root\tests\Cheque.Tests" -c Release
 if ($LASTEXITCODE -ne 0) { throw "Tests failed. No installer was built." }
 
+# Known-vulnerability check on every package used (direct and brought in by others). On a real release a
+# hit stops the build; on a local test build it only warns, so you can still try things out.
+Write-Host "Checking the packages for known security problems..."
+$vuln = dotnet list "$root\ChequeSystem.slnx" package --vulnerable --include-transitive 2>&1 | Out-String
+Write-Host $vuln
+if ($vuln -match "has the following vulnerable packages") {
+    if ($release) { throw "Vulnerable packages were found (listed above). Update them before releasing." }
+    else { Write-Warning "Vulnerable packages were found (listed above)." }
+}
+
 Write-Host "2/3 Publishing the app (includes .NET, so the company PC needs nothing else)..."
 if (Test-Path "$root\publish") { Remove-Item "$root\publish" -Recurse -Force }
 dotnet publish "$root\src\Cheque.App\Cheque.App.csproj" -c Release -r win-x64 --self-contained true -o "$root\publish"

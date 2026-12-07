@@ -64,6 +64,19 @@ public partial class ChequePapersPanel : UserControl
     {
         set => MemoLabel.IsVisible = MemoBox.IsVisible = MemoHint.IsVisible = value;
     }
+    // Home: one line (invoice number and the attach button) with the files as chips, so nothing has to scroll
+    private bool _compact;
+    public bool Compact
+    {
+        set
+        {
+            _compact = value;
+            InvoiceLabel.IsVisible = FilesHeader.IsVisible = FilesBox.IsVisible = FilesHint.IsVisible = !value;
+            CompactInvoiceLabel.IsVisible = ChipList.IsVisible = value;
+            CompactAttachButton.IsVisible = value && !_readOnly;
+        }
+    }
+
     public bool HasChanges(ChequeRow? c)
         => _files.Any(f => f.IsNew) || _removed.Count > 0 ||
            (AttachmentRules.CleanText(InvoiceBox.Text, AttachmentRules.MaxInvoiceLength) ?? "") != (c?.InvoiceRef ?? "") ||
@@ -88,6 +101,7 @@ public partial class ChequePapersPanel : UserControl
         _readOnly = cheque.Status == "VOID";
         InvoiceBox.IsReadOnly = MemoBox.IsReadOnly = _readOnly;
         AttachButton.IsVisible = !_readOnly;
+        CompactAttachButton.IsVisible = _compact && !_readOnly;
         try { _files.AddRange(Db.Cheques().Attachments(cheque.Id)); }
         catch (Exception ex) { ShowError?.Invoke("Could not read the attached files: " + ex.Message); }
         Refresh();
@@ -95,7 +109,8 @@ public partial class ChequePapersPanel : UserControl
 
     private void Refresh()
     {
-        FileList.ItemsSource = _files.Select(f => new FileRow { File = f, CanRemove = !_readOnly && (f.IsNew || _canRemoveSaved) }).ToList();
+        FileList.ItemsSource = ChipList.ItemsSource =
+            _files.Select(f => new FileRow { File = f, CanRemove = !_readOnly && (f.IsNew || _canRemoveSaved) }).ToList();
         NoFilesText.IsVisible = _files.Count == 0;
         if (_readOnly) NoFilesText.Text = "No files were attached to this cheque.";
         FilesTitle.Text = _files.Count == 0 ? "Attached files" : $"Attached files ({_files.Count})";

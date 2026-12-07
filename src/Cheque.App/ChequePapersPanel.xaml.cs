@@ -54,6 +54,20 @@ public partial class ChequePapersPanel : UserControl
             MemoLabel.Visibility = MemoBox.Visibility = MemoHint.Visibility = v;
         }
     }
+    // Home: one line (invoice number and the attach button) with the files as chips, so nothing has to scroll
+    private bool _compact;
+    public bool Compact
+    {
+        set
+        {
+            _compact = value;
+            Visibility full = value ? Visibility.Collapsed : Visibility.Visible, small = value ? Visibility.Visible : Visibility.Collapsed;
+            InvoiceLabel.Visibility = FilesHeader.Visibility = FilesBox.Visibility = FilesHint.Visibility = full;
+            CompactInvoiceLabel.Visibility = ChipList.Visibility = small;
+            CompactAttachButton.Visibility = value && !_readOnly ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
     public bool HasChanges(ChequeRow? c)
         => _files.Any(f => f.IsNew) || _removed.Count > 0 ||
            (AttachmentRules.CleanText(InvoiceBox.Text, AttachmentRules.MaxInvoiceLength) ?? "") != (c?.InvoiceRef ?? "") ||
@@ -78,6 +92,7 @@ public partial class ChequePapersPanel : UserControl
         _readOnly = cheque.Status == "VOID";
         InvoiceBox.IsReadOnly = MemoBox.IsReadOnly = _readOnly;
         AttachButton.Visibility = _readOnly ? Visibility.Collapsed : Visibility.Visible;
+        CompactAttachButton.Visibility = _compact && !_readOnly ? Visibility.Visible : Visibility.Collapsed;
         AllowDrop = !_readOnly;
         try { _files.AddRange(AppDb.Cheques().Attachments(cheque.Id)); }
         catch (Exception ex) { ShowError?.Invoke("Could not read the attached files: " + ex.Message); }
@@ -86,7 +101,8 @@ public partial class ChequePapersPanel : UserControl
 
     private void Refresh()
     {
-        FileList.ItemsSource = _files.Select(f => new FileRow { File = f, CanRemove = !_readOnly && (f.IsNew || _canRemoveSaved) }).ToList();
+        FileList.ItemsSource = ChipList.ItemsSource =
+            _files.Select(f => new FileRow { File = f, CanRemove = !_readOnly && (f.IsNew || _canRemoveSaved) }).ToList();
         NoFilesText.Visibility = _files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (_readOnly) NoFilesText.Text = "No files were attached to this cheque.";
         FilesTitle.Text = _files.Count == 0 ? "Attached files" : $"Attached files ({_files.Count})";

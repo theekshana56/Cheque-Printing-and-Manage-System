@@ -37,6 +37,7 @@ public partial class HomeView
             QuickLeaf.ViewChanged += ShowViewButtons;
             QuickPapers.ShowError = ShowQuickError;
             QuickPapers.ShowMemo = false;          // the memo is written on the leaf
+            QuickPapers.Compact = true;            // one line, so the card does not need to scroll
             QuickPapers.Load(null);
             _quickReady = true;
         }

@@ -11,6 +11,13 @@ public static class AttachmentFiles
 
     public static string WriteCopy(string fileName, byte[] content)
     {
+        // The type is checked when a file is attached, but it is checked again here, right before the file is
+        // written out and handed to Windows to open: on a shared database the stored bytes or name could have
+        // been tampered with to slip in something that would run when opened.
+        if (!AttachmentRules.SafeToOpen(fileName, content))
+            throw new InvalidOperationException(
+                "This attachment is not a document or picture, so it was not opened. " +
+                "Only PDF, pictures, Excel, Word and text files can be opened.");
         CleanUp();
         var dir = Path.Combine(Root, Guid.NewGuid().ToString("N")[..10]);
         Directory.CreateDirectory(dir);
