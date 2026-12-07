@@ -36,7 +36,11 @@ public class DatabaseViewerService
     public ExportTable Read(string table, string? filter = null, int limit = MaxRows)
     {
         using var conn = _open();
-        if (!Tables().Any(t => t.Name == table))
+        // The table name is put straight into the SQL (a table name cannot be a bound value), so it is pinned
+        // down twice: it must be a plain identifier, and it must be a table that really exists. Nothing the
+        // person types in the filter box reaches the SQL - that is matched in memory below.
+        if (!System.Text.RegularExpressions.Regex.IsMatch(table ?? "", "^[A-Za-z0-9_]+$")
+            || !Tables().Any(t => t.Name == table))
             throw new InvalidOperationException("There is no such table.");
 
         using var cmd = conn.CreateCommand();
