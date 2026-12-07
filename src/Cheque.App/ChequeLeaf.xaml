@@ -135,7 +135,8 @@
                    Text="There is no cheque book with unused numbers. Add a bank account and a cheque book first."/>
 
         <!-- The leaf -->
-        <Border x:Name="Leaf" CornerRadius="10" BorderThickness="1" Padding="18,14,18,12" BorderBrush="#AFCBEF" Background="#EFF5FF">
+        <Border x:Name="Leaf" CornerRadius="10" BorderThickness="1" Padding="18,14,18,12" BorderBrush="#AFCBEF" Background="#EFF5FF"
+                SizeChanged="Leaf_SizeChanged">
             <Grid>
             <Grid x:Name="LeafContent">
                 <Grid.RowDefinitions>
@@ -261,7 +262,7 @@
                 </DockPanel>
 
                 <!-- Memo (not printed) and the signature place -->
-                <Grid Grid.Row="3" Margin="0,18,0,0">
+                <Grid x:Name="MemoRow" Grid.Row="3" Margin="0,18,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="28"/>

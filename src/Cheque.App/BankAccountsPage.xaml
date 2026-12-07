@@ -43,7 +43,7 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Width="270">
+                <DataGridTemplateColumn Width="330">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">
@@ -52,6 +52,15 @@
                                 <Button Content="Layout" Style="{StaticResource RowLink}" Click="Layout_Click"/>
                                 <Button Content="{Binding ToggleText}" Style="{StaticResource RowLink}"
                         Click="Toggle_Click"/>
+                                <!-- Only the Admin sees Delete; it works only when no cheque was ever written on the account -->
+                                <Button Content="Delete" Click="Delete_Click" Loaded="AdminOnly_Loaded"
+                                        Foreground="{StaticResource DangerBrush}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource RowLink}">
+                                            <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
                             </StackPanel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>

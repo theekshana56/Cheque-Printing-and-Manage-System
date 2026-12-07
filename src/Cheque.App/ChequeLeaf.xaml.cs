@@ -26,20 +26,25 @@ public partial class ChequeLeaf : UserControl
     private string? _crossing;                    // chosen here; null = the layout's usual crossing
     private string _usualCrossing = CrossingStyles.AcPayee;
     private bool _filling;                        // the boxes are being filled from code: no "changed" events
+    private bool _matchRealChequeAspect;
     private static readonly Dictionary<long, string> UsualCrossings = new();
 
     // Something on the leaf was changed (the page hides its messages)
     public event Action? Changed;
+    public event Action? MemoChanged;
     // Enter in the amount box
     public event Action? EnterPressed;
 
     public ChequeLeaf()
     {
         InitializeComponent();
+        MemoBox.TextChanged += (_, _) => MemoChanged?.Invoke();
         ShowCrossing();
         ShowWords();
         PreviewKeyDown += Browse_KeyDown;
     }
+
+    public double HeightOutsideLeaf => Math.Max(0, ActualHeight - Leaf.ActualHeight);
 
     // ===== Back and forward through the cheques of the account (like QuickBooks' Previous and Next) =====
 
@@ -59,6 +64,33 @@ public partial class ChequeLeaf : UserControl
     {
         get => BrowsePanel.Visibility == Visibility.Visible;
         set => BrowsePanel.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public bool ShowMemo
+    {
+        set => MemoRow.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public bool MatchRealChequeAspect
+    {
+        get => _matchRealChequeAspect;
+        set
+        {
+            _matchRealChequeAspect = value;
+            if (value && Leaf.ActualWidth > 0) FitRealChequeHeight(Leaf.ActualWidth);
+        }
+    }
+
+    private void Leaf_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!MatchRealChequeAspect || e.NewSize.Width <= 0) return;
+        FitRealChequeHeight(e.NewSize.Width);
+    }
+
+    private void FitRealChequeHeight(double width)
+    {
+        var height = width / 2;
+        if (Math.Abs(Leaf.ActualHeight - height) > 0.5) Leaf.Height = height;
     }
 
     // Another cheque (or a new one) is on the leaf now: the page changes its buttons
@@ -234,7 +266,15 @@ public partial class ChequeLeaf : UserControl
 
     public BookChoice? Book => BookCombo.SelectedItem as BookChoice;
     public long? BankAccountId => _existing?.BankAccountId ?? Book?.BankAccountId;
-    public string? Memo => string.IsNullOrWhiteSpace(MemoBox.Text) ? null : MemoBox.Text.Trim();
+    public string? Memo
+    {
+        get => MemoBox.Text;
+        set
+        {
+            var text = value ?? "";
+            if (MemoBox.Text != text) MemoBox.Text = text;
+        }
+    }
     public string? Crossing => _crossing;
     public bool HasBooks => _existing != null || BookCombo.Items.Count > 0;
 

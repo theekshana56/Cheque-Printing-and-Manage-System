@@ -2,11 +2,16 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- ===== Colours ===== -->
-    <SolidColorBrush x:Key="AccentBrush" Color="#0F4C81"/>
-    <SolidColorBrush x:Key="AccentHoverBrush" Color="#0B3B66"/>
-    <SolidColorBrush x:Key="AccentPressedBrush" Color="#082C4D"/>
-    <SolidColorBrush x:Key="AccentSoftBrush" Color="#E8F0F8"/>
-    <SolidColorBrush x:Key="BackgroundBrush" Color="#F5F7FA"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#2563EB"/>
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#1D4ED8"/>
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#1E40AF"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#E8EFFC"/>
+    <!-- Soft-UI accent gradient, used for the primary button -->
+    <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#3B82F6" Offset="0"/>
+        <GradientStop Color="#1D4ED8" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="BackgroundBrush" Color="#E8EDF4"/>
     <SolidColorBrush x:Key="LineBrush" Color="#D0D5DD"/>
     <SolidColorBrush x:Key="LineSoftBrush" Color="#EAECF0"/>
     <SolidColorBrush x:Key="LineStrongBrush" Color="#8792A2"/>
@@ -32,11 +37,11 @@
         <Setter Property="Background" Value="White"/>
         <Setter Property="BorderBrush" Value="{StaticResource LineSoftBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="CornerRadius" Value="16"/>
         <Setter Property="Padding" Value="32"/>
         <Setter Property="Effect">
             <Setter.Value>
-                <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.08" Color="#101828"/>
+                <DropShadowEffect BlurRadius="30" ShadowDepth="5" Direction="300" Opacity="0.11" Color="#0F2A54"/>
             </Setter.Value>
         </Setter>
     </Style>
@@ -156,29 +161,33 @@
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Foreground" Value="White"/>
-        <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+        <Setter Property="Background" Value="{StaticResource AccentGradientBrush}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                  BorderBrush="Transparent" BorderThickness="2" CornerRadius="6">
+                  BorderBrush="Transparent" BorderThickness="2" CornerRadius="10">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#3B82F6" BlurRadius="18" ShadowDepth="0" Opacity="0.45"/>
+                        </Border.Effect>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                               Margin="{TemplateBinding Padding}"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentHoverBrush}"/>
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.93"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentPressedBrush}"/>
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.86"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="#7FB0E0"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#BFD4FF"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Background" Value="#A9B4C2"/>
+                            <Setter TargetName="Bd" Property="Effect" Value="{x:Null}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

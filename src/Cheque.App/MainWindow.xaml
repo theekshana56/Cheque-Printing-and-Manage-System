@@ -306,7 +306,7 @@
         <!-- Page area, with the "new version" bar above it -->
         <DockPanel Grid.Column="1">
             <!-- Top bar: the company (logo, name, where its data is), then Find, Print drafts and the signed-in person -->
-            <DockPanel DockPanel.Dock="Top" Margin="32,14,24,0" LastChildFill="False">
+            <DockPanel DockPanel.Dock="Top" Margin="32,14,24,0" LastChildFill="True">
                 <ToggleButton x:Name="MeButton" DockPanel.Dock="Right" Cursor="Hand" Focusable="True"
                               Height="{Binding ActualHeight, ElementName=FindButton}" MinHeight="42"
                               VerticalAlignment="Center" FocusVisualStyle="{x:Null}"
@@ -397,6 +397,19 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
+
+                <!-- Drafts / printed today / voided: plain text, centered between the company card and Find -->
+                <StackPanel x:Name="DashboardCounts" Orientation="Horizontal" HorizontalAlignment="Center"
+                            VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock x:Name="HeaderDrafts" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <Border Width="1" Height="14" Background="{StaticResource LineBrush}" Margin="14,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="HeaderPrinted" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <Border Width="1" Height="14" Background="{StaticResource LineBrush}" Margin="14,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="HeaderVoided" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{StaticResource TextSecondaryBrush}"/>
+                </StackPanel>
             </DockPanel>
 
             <!-- The account menu, like other apps: photo and name, edit profile, tour, password, sign out -->
@@ -486,8 +499,13 @@
 
             <!-- For the Admin the activity log check at the bottom left; the program version at the bottom right -->
             <Grid DockPanel.Dock="Bottom" Margin="32,0,24,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
                 <Border x:Name="LogCheck" Visibility="Collapsed" Background="Transparent" Cursor="Hand" HorizontalAlignment="Left"
-                        MouseLeftButtonUp="LogCheck_Click" VerticalAlignment="Center"
+                        Grid.Column="0" MouseLeftButtonUp="LogCheck_Click" VerticalAlignment="Center"
                         ToolTip="Activity log check: verified means no record has been changed. Click to open the log.">
                     <StackPanel Orientation="Horizontal">
                         <Border x:Name="LogCheckIcon" Width="20" Height="20" CornerRadius="5" Background="#E7F6EC">
@@ -498,8 +516,8 @@
                                    VerticalAlignment="Center" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Border>
-                <TextBlock x:Name="VersionText" FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"
-                           HorizontalAlignment="Right"/>
+                <TextBlock x:Name="VersionText" Grid.Column="2" FontSize="12" Foreground="{StaticResource TextMutedBrush}"
+                           VerticalAlignment="Center" HorizontalAlignment="Right"/>
             </Grid>
 
             <ContentControl x:Name="PageHost" Margin="32,16,32,12"/>

@@ -92,7 +92,7 @@ public partial class HandwrittenChequeWindow : Window
         }
     }
 
-    // AI online when the Admin turned it on; otherwise (or if it fails) the text recognition built into Windows
+    // Reads the photo with the text recognition built into Windows (offline). AI reading was removed.
     private async void Read_Click(object sender, RoutedEventArgs e)
     {
         if (_photo == null) return;
@@ -102,26 +102,9 @@ public partial class HandwrittenChequeWindow : Window
         var photo = _photo;
         try
         {
-            ChequeReading? reading = null;
-            string how;
-            string? aiProblem = null;
-
-            var ai = AppDb.PhotoReading();
-            var (key, model) = await Task.Run(() => (ai.ApiKey(), ai.Details().Model));
-            if (key != null)
-            {
-                try { reading = await ChequePhotoAi.ReadAsync(key, photo, "image/jpeg", model); }
-                catch (InvalidOperationException ex) { aiProblem = ex.Message; }
-            }
-
-            if (reading != null) how = $"Read by {ChequePhotoAi.ProviderName(key!)}.";
-            else
-            {
-                var text = await ChequeOcr.ReadTextAsync(photo);
-                reading = ChequeTextParser.Parse(text);
-                how = (aiProblem != null ? aiProblem + " Read offline instead. " : "Read offline. ") +
-                      (text == null ? "Windows could not read this photo." : "");
-            }
+            var text = await ChequeOcr.ReadTextAsync(photo);
+            ChequeReading? reading = ChequeTextParser.Parse(text);
+            var how = "Read offline. " + (text == null ? "Windows could not read this photo." : "");
 
             var found = Fill(reading);
             ReadStatus.Text = how + " " + (found.Length == 0

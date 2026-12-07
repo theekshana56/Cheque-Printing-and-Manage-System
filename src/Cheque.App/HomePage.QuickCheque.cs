@@ -10,7 +10,7 @@ namespace Cheque.App;
 
 // The cheque leaf on the home page: this is a cheque printing program, so the person can write a cheque and
 // print it as soon as they sign in. It saves exactly like the "Write cheque" window (same checks, same number,
-// same activity log). "Invoice & files…" opens the invoice number and files under the leaf; they are saved with
+// same activity log). The invoice, P.O. and note fields are below the leaf and save with
 // the cheque. The arrows on the leaf go back through the account's cheques: a draft can be changed there, a
 // printed or void one is only shown.
 public partial class HomePage
@@ -34,14 +34,39 @@ public partial class HomePage
             QuickLeaf.Changed += HideQuickMessages;
             QuickLeaf.EnterPressed += () => _ = SaveQuickAsync(print: QuickPrintButton.Visibility == Visibility.Visible);
             QuickLeaf.ViewChanged += ShowViewButtons;
+            QuickLeaf.MemoChanged += () => QuickPapers.Memo = QuickLeaf.Memo;
+            QuickPapers.MemoChanged += () => QuickLeaf.Memo = QuickPapers.Memo;
+            QuickLeaf.ShowMemo = true;
+            QuickLeaf.MatchRealChequeAspect = true;
             QuickPapers.ShowError = ShowQuickError;
-            QuickPapers.ShowMemo = false;
-            QuickPapers.Compact = true;            // one line, so the card does not need to scroll          // the memo is written on the leaf
+            QuickPapers.ShowMemo = true;
+            QuickPapers.Compact = true;
             QuickPapers.Load(null);
             _quickReady = true;
         }
         LoadQuickBooks();
         ShowViewButtons();
+        FitQuickChequeSoon();
+    }
+
+    private void QuickCard_SizeChanged(object sender, SizeChangedEventArgs e) => FitQuickChequeSoon();
+    private void QuickContentScroll_SizeChanged(object sender, SizeChangedEventArgs e) => FitQuickChequeSoon();
+    private void QuickPapers_SizeChanged(object sender, SizeChangedEventArgs e) => FitQuickChequeSoon();
+
+    private void FitQuickChequeSoon()
+    {
+        if (!QuickLeaf.MatchRealChequeAspect || !QuickContentScroll.IsLoaded) return;
+        QuickContentScroll.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            var viewportWidth = QuickContentScroll.ViewportWidth;
+            if (viewportWidth <= 0) return;
+
+            // Fill the whole width of the card so the cheque lines up with the invoice / P.O. / note fields
+            // below it (same left and right margins). The leaf keeps its real-cheque shape, so its height
+            // follows the width; if that makes the content taller than the card, the scroll bar appears.
+            var fitWidth = viewportWidth;
+            if (double.IsNaN(QuickLeaf.Width) || Math.Abs(QuickLeaf.Width - fitWidth) > 1) QuickLeaf.Width = fitWidth;
+        }), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void LoadQuickBooks()
@@ -70,13 +95,9 @@ public partial class HomePage
             QuickPlanBar.Visibility = Visibility.Collapsed;
         }
 
-        // The invoice number and files of the cheque on the leaf (a new one: empty)
+        // The invoice number, P.O. number and note of the cheque on the leaf (a new one: empty)
         QuickPapers.Load(viewing);
-        PapersStrip.Visibility = viewing != null && (!string.IsNullOrWhiteSpace(viewing.InvoiceRef) || viewing.AttachmentCount > 0)
-            ? Visibility.Visible : Visibility.Collapsed;
-        PapersButton.Visibility = locked && viewing is { Status: "VOID" } && viewing.AttachmentCount == 0 && string.IsNullOrWhiteSpace(viewing.InvoiceRef)
-            ? Visibility.Collapsed : Visibility.Visible;
-        UpdatePapersButton();
+        FitQuickChequeSoon();
 
         var canPrint = Perms.Can(Permissions.ChequePrint);
         QuickSaveButton.Visibility = locked ? Visibility.Collapsed : Visibility.Visible;
@@ -86,24 +107,6 @@ public partial class HomePage
         QuickOpenButton.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
         QuickReprintButton.Visibility = locked && viewing is { Status: "PRINTED", ByHand: false } && Perms.Can(Permissions.ChequeReprint)
             ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    // ===== Invoice & files =====
-
-    private void PapersToggle_Click(object sender, RoutedEventArgs e)
-    {
-        PapersStrip.Visibility = PapersStrip.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-        if (PapersStrip.Visibility == Visibility.Visible) QuickPapers.InvoiceBox.Focus();
-        UpdatePapersButton();
-    }
-
-    // The button says what is filled in, so it is seen even when the strip is closed
-    private void UpdatePapersButton()
-    {
-        var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(QuickPapers.InvoiceRef)) parts.Add(QuickPapers.InvoiceRef!.Trim());
-        if (QuickPapers.FileCount > 0) parts.Add(QuickPapers.FileCount == 1 ? "1 file" : $"{QuickPapers.FileCount} files");
-        PapersButtonText.Text = parts.Count == 0 ? "Invoice & files…" : "Invoice & files · " + string.Join(" · ", parts);
     }
 
     // ===== A payment on the right fills the leaf =====
@@ -129,6 +132,7 @@ public partial class HomePage
         _quickPlan = item;
         QuickLeaf.Prefill(item.BankAccountId, item.PayeeId, item.PayeeName, item.AmountCents,
                           item.Date < DateTime.Today ? DateTime.Today : item.Date, item.Note);
+        QuickPapers.Memo = item.Note;
         QuickPlanText.Text = $"For the planned payment to {item.PayeeName} of {item.Date:d MMM yyyy}";
         QuickPlanBar.Visibility = Visibility.Visible;
         QuickLeaf.FocusAmount();
@@ -147,8 +151,6 @@ public partial class HomePage
             QuickLeaf.Clear();
             QuickLeaf.Date = DateTime.Today;
             QuickPapers.Load(null);
-            PapersStrip.Visibility = Visibility.Collapsed;
-            UpdatePapersButton();
         }
         HideQuickMessages();
     }
@@ -212,10 +214,11 @@ public partial class HomePage
         }
         if (Perms.AmountProblem(cents) is string limit) { ShowQuickError(limit); return; }
 
-        var memo = QuickLeaf.Memo;
+        var memo = QuickPapers.Memo;
         var number = QuickLeaf.ChosenNumber;
         var crossing = QuickLeaf.Crossing;
         var invoice = QuickPapers.InvoiceRef;
+        var poNumber = QuickPapers.PoNumber;
         var plan = _quickPlan;
         long id;
         _quickBusy = true;
@@ -225,7 +228,7 @@ public partial class HomePage
             if (draft == null)
             {
                 var bookId = book!.BookId;
-                id = await Task.Run(() => service.CreateDraft(bookId, payee.Id, cents, date, invoice, memo, number, crossing));
+                id = await Task.Run(() => service.CreateDraft(bookId, payee.Id, cents, date, invoice, memo, number, crossing, poNumber));
                 _lastBookId = bookId;
                 SaveQuickFiles(() => QuickPapers.SaveFiles(id));
             }

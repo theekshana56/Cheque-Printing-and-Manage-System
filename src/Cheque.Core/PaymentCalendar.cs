@@ -212,5 +212,6 @@ public class ChequePrefill
     public DateTime Date { get; set; }
     public long? BankAccountId { get; set; }
     public string? InvoiceRef { get; set; }
+    public string? PoNumber { get; set; }
     public string? Memo { get; set; }
 }

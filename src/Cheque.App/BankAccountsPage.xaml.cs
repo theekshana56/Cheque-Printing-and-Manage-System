@@ -70,6 +70,46 @@ public partial class BankAccountsPage : UserControl
         win.ShowDialog();
     }
 
+    // Only the Admin sees "Delete"
+    private void AdminOnly_Loaded(object sender, RoutedEventArgs e)
+        => ((FrameworkElement)sender).Visibility = Session.Role == "admin" ? Visibility.Visible : Visibility.Collapsed;
+
+    // A bank account can be deleted only when no cheque was ever written on it. If cheques exist they are
+    // permanent, so the account is deactivated instead.
+    private void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not BankAccount a) return;
+        const string title = "Delete bank account";
+
+        if (MessageBox.Show(
+                $"Delete “{a.BankName} {a.NumberMasked}” for good?\n\n" +
+                "This is only possible when no cheque has ever been written on it. Its empty cheque books, " +
+                "print layout and any planned payments on it will be removed too. The activity log keeps a record " +
+                "that it was deleted. This cannot be undone.",
+                title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+
+        try
+        {
+            AppDb.BankAccounts().DeleteAccount(a.Id);
+            Reload();
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Cheques on record (permanent): offer to deactivate instead
+            if (a.IsActive && MessageBox.Show(ex.Message + "\n\nDeactivate the account instead?",
+                    title, MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+            {
+                try { AppDb.BankAccounts().SetAccountActive(a.Id, false); Reload(); }
+                catch (Exception ex2) { MessageBox.Show(ex2.Message, title, MessageBoxButton.OK, MessageBoxImage.Warning); }
+            }
+            else MessageBox.Show(ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void Toggle_Click(object sender, RoutedEventArgs e)
     {
         if (!Perms.Check(Permissions.BankEdit, this)) return;

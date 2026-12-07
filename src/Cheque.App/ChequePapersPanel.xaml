@@ -5,21 +5,29 @@
     <!-- What the cheque pays for: invoice number, memo and the attached invoice or bill. Kept for the records,
          never printed on the cheque. Nothing is saved until the window's Save button is clicked. -->
     <StackPanel>
-        <TextBlock x:Name="InvoiceLabel" Text="Invoice or bill number (optional)" Style="{StaticResource LabelStyle}"/>
-        <!-- On Home (Compact) the label and the attach button sit on the same line as the box -->
-        <DockPanel>
-            <TextBlock x:Name="CompactInvoiceLabel" DockPanel.Dock="Left" Text="Invoice no." FontSize="13" Margin="0,0,10,0"
-                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Visibility="Collapsed"/>
-            <Button x:Name="CompactAttachButton" DockPanel.Dock="Right" Content="&#x1F4CE; Attach file…" Style="{StaticResource LinkButton}"
-                    Padding="4,2" Margin="14,0,0,0" VerticalAlignment="Center" Click="Attach_Click" Visibility="Collapsed"
-                    ToolTip="Attach the scanned invoice, quotation or bill (PDF or photo). You can also drag it here."/>
-            <TextBox x:Name="InvoiceBox" MaxLength="60" AutomationProperties.Name="Invoice number"/>
-        </DockPanel>
-
-        <TextBlock x:Name="MemoLabel" Text="Memo (optional)" Style="{StaticResource LabelStyle}"/>
-        <TextBox x:Name="MemoBox" MaxLength="300" Height="Auto" MinHeight="56" Padding="12,8" TextWrapping="Wrap"
-                 AcceptsReturn="False" VerticalContentAlignment="Top" AutomationProperties.Name="Memo"/>
-        <TextBlock x:Name="MemoHint" Style="{StaticResource HintStyle}" TextWrapping="Wrap" Text="For your records. It is printed on the cheque only if your cheque layout has a data field for it."/>
+        <TextBlock x:Name="InvoiceLabel" Text="Invoice and P.O. numbers (optional)" Style="{StaticResource LabelStyle}"/>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.2*"/>
+                <ColumnDefinition Width="1*"/>
+                <ColumnDefinition Width="1.8*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,6,0">
+                <TextBlock Text="Invoice Number" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                <TextBox x:Name="InvoiceBox" MaxLength="60" AutomationProperties.Name="Invoice number"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="6,0,6,0">
+                <TextBlock Text="P.O. Number" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                <TextBox x:Name="PoNumberBox" MaxLength="60" AutomationProperties.Name="P.O. number"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Margin="6,0,0,0">
+                <TextBlock x:Name="MemoLabel" Text="Add note" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                <TextBox x:Name="MemoBox" MaxLength="300" Height="Auto" MinHeight="56" Padding="12,8" TextWrapping="Wrap"
+                         AcceptsReturn="False" VerticalContentAlignment="Top" AutomationProperties.Name="Add note"
+                         TextChanged="MemoBox_TextChanged"/>
+            </StackPanel>
+        </Grid>
+        <TextBlock x:Name="MemoHint" Style="{StaticResource HintStyle}" TextWrapping="Wrap" Text="For your records. This note is not printed on the cheque."/>
 
         <DockPanel x:Name="FilesHeader" Margin="0,18,0,6">
             <Button x:Name="AttachButton" DockPanel.Dock="Right" Content="+ Attach file…" Style="{StaticResource LinkButton}"

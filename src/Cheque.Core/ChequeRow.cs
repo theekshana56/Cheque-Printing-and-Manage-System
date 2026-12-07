@@ -45,6 +45,7 @@ public class ChequeRow
 
     // What it pays for (for the records; printed only where the layout has a data field for it)
     public string? InvoiceRef { get; set; }
+    public string? PoNumber { get; set; }
     public string? Memo { get; set; }
     public int AttachmentCount { get; set; }
     public string? Crossing { get; set; }          // chosen on the leaf while writing; null = the layout's usual crossing
@@ -56,6 +57,7 @@ public class ChequeRow
     public string PaysForText => string.Join("  \u00B7  ", new[]
     {
         HasInvoice ? "Inv. " + InvoiceRef : null,
+        string.IsNullOrWhiteSpace(PoNumber) ? null : "P.O. " + PoNumber,
         HasAttachments ? "\U0001F4CE " + AttachmentCount : null,
         string.IsNullOrWhiteSpace(Memo) ? null : Memo
     }.Where(s => s != null));

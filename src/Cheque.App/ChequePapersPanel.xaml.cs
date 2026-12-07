@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 namespace Cheque.App;
 
-// The invoice number, memo and attached files of one cheque (in the cheque window and in "Invoice and files").
+// The invoice number, P.O. number, note and attached files of one cheque.
 // Files chosen here wait until the window is saved; then Apply writes everything in one go.
 public partial class ChequePapersPanel : UserControl
 {
@@ -34,16 +34,24 @@ public partial class ChequePapersPanel : UserControl
 
     // The problem to show in the window (the panel itself has no error banner)
     public Action<string>? ShowError { get; set; }
+    public event Action? MemoChanged;
 
     public string? InvoiceRef => InvoiceBox.Text;
+    public string? PoNumber => PoNumberBox.Text;
     // The memo: here, or on the cheque leaf in the cheque window (then this box is hidden and the leaf fills it)
     public string? Memo
     {
         get => MemoBox.Text;
-        set => MemoBox.Text = value ?? "";
+        set
+        {
+            var text = value ?? "";
+            if (MemoBox.Text != text) MemoBox.Text = text;
+        }
     }
 
-    // How many files are attached (saved and new), for the "Invoice & files" button
+    private void MemoBox_TextChanged(object sender, TextChangedEventArgs e) => MemoChanged?.Invoke();
+
+    // How many files are attached (saved and new)
     public int FileCount => _files.Count;
 
     public bool ShowMemo
@@ -54,23 +62,25 @@ public partial class ChequePapersPanel : UserControl
             MemoLabel.Visibility = MemoBox.Visibility = MemoHint.Visibility = v;
         }
     }
-    // Home: one line (invoice number and the attach button) with the files as chips, so nothing has to scroll
-    private bool _compact;
+    // Home shows the reference and note fields only; attachments remain available in the full editor.
     public bool Compact
     {
         set
         {
-            _compact = value;
-            Visibility full = value ? Visibility.Collapsed : Visibility.Visible, small = value ? Visibility.Visible : Visibility.Collapsed;
+            Visibility full = value ? Visibility.Collapsed : Visibility.Visible;
             InvoiceLabel.Visibility = FilesHeader.Visibility = FilesBox.Visibility = FilesHint.Visibility = full;
-            CompactInvoiceLabel.Visibility = ChipList.Visibility = small;
-            CompactAttachButton.Visibility = value && !_readOnly ? Visibility.Visible : Visibility.Collapsed;
+            ChipList.Visibility = Visibility.Collapsed;
+            InvoiceBox.Height = PoNumberBox.Height = value ? 34 : 42;
+            MemoHint.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            MemoBox.Height = value ? 34 : double.NaN;
+            MemoBox.MinHeight = value ? 34 : 56;
         }
     }
 
     public bool HasChanges(ChequeRow? c)
         => _files.Any(f => f.IsNew) || _removed.Count > 0 ||
            (AttachmentRules.CleanText(InvoiceBox.Text, AttachmentRules.MaxInvoiceLength) ?? "") != (c?.InvoiceRef ?? "") ||
+           (AttachmentRules.CleanText(PoNumberBox.Text, AttachmentRules.MaxInvoiceLength) ?? "") != (c?.PoNumber ?? "") ||
            (AttachmentRules.CleanText(MemoBox.Text, AttachmentRules.MaxMemoLength) ?? "") != (c?.Memo ?? "");
 
     // An existing cheque: its details and its files. A printed cheque keeps its files (more can be added);
@@ -79,20 +89,26 @@ public partial class ChequePapersPanel : UserControl
     {
         _files.Clear();
         _removed.Clear();
+        _readOnly = false;
+        _canRemoveSaved = true;
+        InvoiceBox.IsReadOnly = PoNumberBox.IsReadOnly = MemoBox.IsReadOnly = false;
+        AttachButton.Visibility = Visibility.Visible;
+        AllowDrop = true;
         if (cheque == null)
         {
             InvoiceBox.Text = prefill?.InvoiceRef ?? "";
+            PoNumberBox.Text = prefill?.PoNumber ?? "";
             MemoBox.Text = prefill?.Memo ?? "";
             Refresh();
             return;
         }
         InvoiceBox.Text = cheque.InvoiceRef ?? "";
+        PoNumberBox.Text = cheque.PoNumber ?? "";
         MemoBox.Text = cheque.Memo ?? "";
         _canRemoveSaved = cheque.CanEdit;
         _readOnly = cheque.Status == "VOID";
-        InvoiceBox.IsReadOnly = MemoBox.IsReadOnly = _readOnly;
+        InvoiceBox.IsReadOnly = PoNumberBox.IsReadOnly = MemoBox.IsReadOnly = _readOnly;
         AttachButton.Visibility = _readOnly ? Visibility.Collapsed : Visibility.Visible;
-        CompactAttachButton.Visibility = _compact && !_readOnly ? Visibility.Visible : Visibility.Collapsed;
         AllowDrop = !_readOnly;
         try { _files.AddRange(AppDb.Cheques().Attachments(cheque.Id)); }
         catch (Exception ex) { ShowError?.Invoke("Could not read the attached files: " + ex.Message); }
@@ -214,7 +230,7 @@ public partial class ChequePapersPanel : UserControl
     public void Apply(long chequeId)
     {
         var service = AppDb.Cheques();
-        service.SaveDetails(chequeId, InvoiceBox.Text, MemoBox.Text);
+        service.SaveDetails(chequeId, InvoiceBox.Text, MemoBox.Text, PoNumberBox.Text);
         service.SaveAttachments(chequeId, _files.Where(f => f.IsNew), _removed);
     }
 }

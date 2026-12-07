@@ -163,7 +163,7 @@ public partial class ChequeEditWindow : Window
             {
                 if (Leaf.Book is not BookChoice book) { ShowError("Choose the bank account and cheque book."); return false; }
                 SavedChequeId = _service.CreateDraft(book.BookId, payee.Id, cents, date, Papers.InvoiceRef, Leaf.Memo,
-                                                     Leaf.ChosenNumber, Leaf.Crossing);
+                                                     Leaf.ChosenNumber, Leaf.Crossing, Papers.PoNumber);
                 var id = SavedChequeId.Value;
                 SaveFiles(() => Papers.SaveFiles(id));
             }

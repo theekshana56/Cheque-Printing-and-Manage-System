@@ -15,8 +15,6 @@ public partial class LoginWindow : Window
     private bool _busy;
 
     private static string LastUserFile => AppPaths.NoteFile("last_user.txt");
-    private UserPicker? _picker;
-    private UserAccount? SelectedUser => _picker?.Selected;
 
     public LoginWindow()
     {
@@ -24,13 +22,10 @@ public partial class LoginWindow : Window
         VersionText.Text = "Version " + UpdateService.CurrentVersion;
         _lockTimer.Tick += (_, _) => UpdateLock();
 
-        // Admin or Accountant, as before; the person who signed in last is chosen
-        try
-        {
-            var last = File.Exists(LastUserFile) ? File.ReadAllText(LastUserFile).Trim() : "";
-            _picker = new UserPicker(AdminRadio, AccountantRadio, AccountantPanel, UserCombo, last);
-        }
-        catch (Exception ex) { ShowError("Could not read the list of users: " + ex.Message); }
+        // The name used last time is filled in, so the person just types their password. Everyone signs in the
+        // same way - type the sign-in name; the account's own role decides what opens.
+        try { if (File.Exists(LastUserFile)) UserInput.Text = File.ReadAllText(LastUserFile).Trim(); }
+        catch { /* the remembered name is only a convenience */ }
 
         // Which company this is (each company has its own users and passwords)
         Title = $"{AppPaths.CompanyName} - Sign in";
@@ -43,9 +38,8 @@ public partial class LoginWindow : Window
 
         Loaded += (_, _) =>
         {
-            PasswordInput.FocusInput();
+            if (string.IsNullOrEmpty(UserInput.Text)) UserInput.Focus(); else PasswordInput.FocusInput();
             UpdateLock();
-            if (ServerConnection.IsOn && _picker == null) OfferServerFix();     // the server could not be reached
         };
     }
 
@@ -82,16 +76,16 @@ public partial class LoginWindow : Window
 
     private void HideError() => ErrorBanner.Visibility = Visibility.Collapsed;
 
-    private void Role_Changed(object sender, RoutedEventArgs e) => _picker?.Refresh();
+    // The sign-in name as it is stored: trimmed, lower case, spaces as dots (the same as when it was created)
+    private static string CleanLoginName(string? raw) => (raw ?? "").Trim().ToLowerInvariant().Replace(' ', '.');
 
     private void SetBusy(bool busy)
     {
         _busy = busy;
         Mouse.OverrideCursor = busy ? Cursors.Wait : null;
         LoginButton.IsEnabled = !busy;
-        LoginButton.Content = busy ? "Signing in…" : "Sign in";
-        UserPanel.IsEnabled = !busy;
-        AccountantPanel.IsEnabled = !busy;
+        LoginButton.Content = busy ? "Signing in…" : "Login";
+        UserInput.IsEnabled = !busy;
         PasswordInput.IsEnabled = !busy;
     }
 
@@ -117,12 +111,13 @@ public partial class LoginWindow : Window
         HideError();
         if (LoginGuard.SecondsLocked() > 0) { UpdateLock(); return; }
 
-        if (SelectedUser is not UserAccount user)
+        var slot = CleanLoginName(UserInput.Text);
+        if (slot.Length == 0)
         {
-            ShowError("Choose who you are.");
+            ShowError("Enter your sign-in name.");
+            UserInput.Focus();
             return;
         }
-        var slot = user.Name;
         var password = PasswordInput.Password;
         if (password.Length == 0)
         {
@@ -174,7 +169,9 @@ public partial class LoginWindow : Window
             // Older key files: seal this person's name and role into the encryption now (once)
             await Task.Run(() => KeyVault.SecureSlot(AppPaths.KeyFile, slot, password, master));
 
-            Session.Start(slot, user.Role, master, user.DisplayName);
+            // The role and display name come from the account itself
+            var account = KeyVault.FindUser(AppPaths.KeyFile, slot);
+            Session.Start(slot, account?.Role ?? KeyVault.AccountantRole, master, account?.DisplayName);
 
             if (KeyVault.MustChangePassword(AppPaths.KeyFile, slot))
             {

@@ -238,6 +238,14 @@ public partial class MainWindow : Window
 
     private void LogCheck_Click(object sender, MouseButtonEventArgs e) => GoTo("activity");
 
+    public void ShowDashboardCounts(int drafts, int printed, int voided)
+    {
+        HeaderDrafts.Text = $"{drafts} drafts";
+        HeaderPrinted.Text = $"{printed} printed today";
+        HeaderVoided.Text = $"{voided} voided";
+        DashboardCounts.Visibility = Visibility.Visible;
+    }
+
     // ===== The top bar =====
 
     private void TopFind_Click(object sender, RoutedEventArgs e) => OpenFind();
@@ -385,6 +393,9 @@ public partial class MainWindow : Window
     private void Navigate(string key)
     {
         _current = key;
+        // The drafts / printed today / voided counts belong to the Home dashboard only. Hide them on every other
+        // page; the Home page shows them again (with fresh numbers) when it loads.
+        DashboardCounts.Visibility = Visibility.Collapsed;
         _ = RefreshDraftCountAsync();
         var status = _chequeStatus;
         var writeNew = _writeNew;
