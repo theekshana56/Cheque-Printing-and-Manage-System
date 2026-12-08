@@ -46,7 +46,8 @@ public class ChequeRow
     // What it pays for (for the records; printed only where the layout has a data field for it)
     public string? InvoiceRef { get; set; }
     public string? PoNumber { get; set; }
-    public string? Memo { get; set; }
+    public string? Memo { get; set; }             // printed on the cheque's memo line
+    public string? Note { get; set; }             // for the records only (what the invoice / P.O. was about), never printed
     public int AttachmentCount { get; set; }
     public string? Crossing { get; set; }          // chosen on the leaf while writing; null = the layout's usual crossing
     public bool ByHand { get; set; }               // written by hand on a blank leaf (recorded from a photo), not printed
@@ -59,7 +60,8 @@ public class ChequeRow
         HasInvoice ? "Inv. " + InvoiceRef : null,
         string.IsNullOrWhiteSpace(PoNumber) ? null : "P.O. " + PoNumber,
         HasAttachments ? "\U0001F4CE " + AttachmentCount : null,
-        string.IsNullOrWhiteSpace(Memo) ? null : Memo
+        string.IsNullOrWhiteSpace(Memo) ? null : Memo,
+        string.IsNullOrWhiteSpace(Note) ? null : "\U0001F4DD " + Note
     }.Where(s => s != null));
     public bool HasPaysFor => PaysForText.Length > 0;
 
@@ -79,6 +81,32 @@ public class ChequeRow
     public string AmountText => AmountCents is long c ? Money.Format(c) : "\u2014";
     public string DateText => ChequeDate ?? "\u2014";
     public bool IsDraft => Status == "DRAFT";
+
+    // The progress tracker in the Cheques list: Written > Printed > At the bank > Cleared
+    // DRAFT, PRINTED (date still ahead), BANK (date reached, waiting), CLEARED, AUTO (assumed cleared), RETURNED, VOID
+    public string Stage => Status switch
+    {
+        "DRAFT" => "DRAFT",
+        "VOID" => "VOID",
+        "PRINTED" when IsAutoCleared => "AUTO",
+        "PRINTED" when IsCleared => "CLEARED",
+        "PRINTED" when IsReturned => "RETURNED",
+        "PRINTED" when DateTime.TryParseExact(ChequeDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.None, out var d) && d.Date > DateTime.Today => "PRINTED",
+        "PRINTED" => "BANK",
+        _ => "DRAFT"
+    };
+    public string TrackTip => string.Join("\n", new[]
+    {
+        "Written by " + CreatedBy + (CreatedAt.Length >= 10 ? " on " + CreatedAt[..10] : ""),
+        Status == "PRINTED" ? (ByHand ? "Written by hand" : "Printed" + (PrintSentAt is { Length: >= 10 } p ? " on " + p[..10] : "")) : null,
+        Status == "PRINTED" ? "Cheque date " + DateText : null,
+        IsAutoCleared ? $"Taken as cleared on {ClearDate} (not confirmed by the bank yet)"
+            : IsCleared ? $"Cleared on {ClearDate}"
+            : IsReturned ? $"Returned on {ClearDate}"
+            : Status == "PRINTED" ? "Not cleared yet" : null,
+        Status == "VOID" ? "Void" + (VoidedAt is { Length: >= 10 } v ? " on " + v[..10] : "") : null
+    }.Where(s => s != null));
     public bool IsPrinted => Status == "PRINTED";
     public bool IsVoid => Status == "VOID";
     public string StatusText => Status switch

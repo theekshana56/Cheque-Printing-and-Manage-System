@@ -29,6 +29,9 @@ public class NotificationItem
                              && long.TryParse(p[1], out var id) ? id : null;
     public bool IsAboutCheque => ChequeId != null;
     public bool IsNew => !IsRead && !IsDone;
+    // An overdue payment that is still open (shown with a red "Overdue" label)
+    public bool IsOverdue => !IsDone && Kind == NotificationKinds.Payment
+                             && Title.StartsWith("Overdue", StringComparison.Ordinal);
     public string Icon => Kind switch
     {
         NotificationKinds.Payment => "",
