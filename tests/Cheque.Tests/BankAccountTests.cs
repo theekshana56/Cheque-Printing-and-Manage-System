@@ -149,4 +149,36 @@ public class BankAccountServiceTests
         Assert.Equal(0, c.ExecuteScalar<long>(
             "SELECT COUNT(*) FROM audit_log WHERE details LIKE '%1234567890%' OR details LIKE '%9876543210%'"));
     }
+
+    [Fact]
+    public void Admin_can_delete_account_with_no_cheques()
+    {
+        var (svc, open) = New();
+        var id = svc.AddAccount(Acc(), "1234567890");
+        var admin = new BankAccountService(open, "admin", Convert.FromHexString(new string('a', 64)));
+        admin.AddBook(id, 101, 150);
+
+        admin.DeleteAccount(id);
+
+        using var c = open();
+        Assert.Equal(0, c.ExecuteScalar<long>("SELECT COUNT(*) FROM bank_account WHERE id = @id", new { id }));
+        Assert.Equal(0, c.ExecuteScalar<long>("SELECT COUNT(*) FROM cheque_book WHERE bank_account_id = @id", new { id }));
+    }
+
+    [Fact]
+    public void Admin_cannot_delete_account_after_a_cheque_was_written()
+    {
+        var (svc, open) = New();
+        var id = svc.AddAccount(Acc(), "1234567890");
+        var book = svc.AddBook(id, 101, 150);
+        using (var c = open())
+            c.Execute(@"INSERT INTO cheque (cheque_book_id, cheque_number, created_by, created_at)
+                        VALUES (@book, 101, 'accountant', '2026-11-19T00:00:00Z')", new { book });
+        var admin = new BankAccountService(open, "admin", Convert.FromHexString(new string('a', 64)));
+
+        var error = Assert.Throws<InvalidOperationException>(() => admin.DeleteAccount(id));
+
+        Assert.Contains("1 cheque(s)", error.Message);
+        Assert.Single(svc.ListAccounts(false));
+    }
 }
