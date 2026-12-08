@@ -24,7 +24,7 @@ public class ChequeService
                c.clear_auto AS ClearAuto, c.auto_clear_off AS AutoClearOff,
                c.approved_by AS ApprovedBy, c.approved_at AS ApprovedAt,
                c.replaces_id AS ReplacesId, c.replaced_by_id AS ReplacedById,
-               c.invoice_ref AS InvoiceRef, c.po_number AS PoNumber, c.memo AS Memo, c.by_hand AS ByHand, c.crossing AS Crossing,
+               c.invoice_ref AS InvoiceRef, c.po_number AS PoNumber, c.memo AS Memo, c.note AS Note, c.by_hand AS ByHand, c.crossing AS Crossing,
                (SELECT COUNT(*) FROM cheque_attachment t WHERE t.cheque_id = c.id) AS AttachmentCount,
                CASE WHEN c.status = 'DRAFT' AND c.approved_at IS NULL
                          AND COALESCE((SELECT CAST(setting_value AS INTEGER) FROM app_setting WHERE setting_key = 'approval_limit_cents'), 0) > 0
@@ -65,7 +65,8 @@ public class ChequeService
               AND " + BankStatusSql + @"
               AND (@like = '%%' OR IFNULL(p.name, '') LIKE @like
                    OR printf('%06d', c.cheque_number) LIKE @like
-                   OR IFNULL(c.invoice_ref, '') LIKE @like OR IFNULL(c.po_number, '') LIKE @like OR IFNULL(c.memo, '') LIKE @like)
+                   OR IFNULL(c.invoice_ref, '') LIKE @like OR IFNULL(c.po_number, '') LIKE @like OR IFNULL(c.memo, '') LIKE @like
+                   OR IFNULL(c.note, '') LIKE @like)
             ORDER BY c.id DESC
             LIMIT @limit",
             new { status, like, limit, bankStatus }).ToList();
@@ -471,6 +472,28 @@ public class ChequeService
         if (c.Memo != memo) changes.Add($"memo {c.Memo ?? "(none)"}{Arrow}{memo ?? "(none)"}");
         new AuditWriter(conn).Write(_user, "CHEQUE_DETAILS_CHANGED",
             $"No. {c.NumberText}{Dot}{c.PayeeName}: {string.Join("; ", changes)}", tx);
+        tx.Commit();
+    }
+
+    // The note: for the records only (what the invoice or P.O. was about), never printed. Saved on its own,
+    // so the memo that is printed on the cheque is never touched by it. Any time, also after printing.
+    public const int MaxNoteLength = 1000;
+
+    public void SaveNote(long chequeId, string? note)
+    {
+        note = AttachmentRules.CleanText(note, MaxNoteLength);
+
+        using var conn = _open();
+        using var tx = conn.BeginTransaction();
+        RoleService.Require(conn, tx, _user, Permissions.ChequeFiles);
+        var c = conn.QuerySingleOrDefault<ChequeRow>(SelectCheques + " WHERE c.id = @chequeId", new { chequeId }, tx)
+            ?? throw new InvalidOperationException("This cheque no longer exists.");
+        if (c.Note == note) return;
+        if (c.Status == "VOID") throw new InvalidOperationException("A voided cheque cannot be changed.");
+
+        conn.Execute("UPDATE cheque SET note = @note WHERE id = @chequeId", new { note, chequeId }, tx);
+        new AuditWriter(conn).Write(_user, "CHEQUE_DETAILS_CHANGED",
+            $"No. {c.NumberText}{Dot}{c.PayeeName}: note {c.Note ?? "(none)"}{Arrow}{note ?? "(none)"}", tx);
         tx.Commit();
     }
 

@@ -256,7 +256,10 @@ public class BankAccountService
             "SELECT bank_name || ' ****' || account_no_last4 FROM bank_account WHERE id = @id", new { id }, tx)
             ?? throw new InvalidOperationException("This bank account no longer exists.");
 
-        var cheques = conn.ExecuteScalar<long>("SELECT COUNT(*) FROM cheque WHERE bank_account_id = @id", new { id }, tx);
+        var cheques = conn.ExecuteScalar<long>(
+            @"SELECT COUNT(*) FROM cheque c
+              JOIN cheque_book b ON b.id = c.cheque_book_id
+              WHERE b.bank_account_id = @id", new { id }, tx);
         if (cheques > 0)
             throw new InvalidOperationException(
                 $"This account cannot be deleted: {cheques} cheque(s) have been written on it. Printed or void cheques " +
