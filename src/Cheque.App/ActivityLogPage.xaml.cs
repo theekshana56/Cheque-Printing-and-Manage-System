@@ -51,6 +51,13 @@ public partial class ActivityLogPage : UserControl
 
             if (mine != _version) return;   // a newer search is already running
 
+            // Mark the first entry of each day (the list is newest first) and how many that day has
+            ActivityEntry? head = null;
+            foreach (var entry in result.Entries)
+            {
+                if (head == null || entry.When.Date != head.When.Date) { head = entry; entry.StartsDay = true; }
+                head.DayCount++;
+            }
             LogGrid.ItemsSource = result.Entries;
 
             var risky = result.Entries.FindAll(x => x.IsRisky).Count;

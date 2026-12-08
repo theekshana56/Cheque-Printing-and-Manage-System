@@ -145,7 +145,7 @@
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="12,8" Margin="0,1">
+                                        <Border x:Name="Bd" Background="Transparent" CornerRadius="12" Padding="12,8" Margin="0,1">
                                             <ContentPresenter/>
                                         </Border>
                                         <ControlTemplate.Triggers>

@@ -71,6 +71,26 @@ public partial class ChequeLeaf : UserControl
         set => MemoRow.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    // Extra height the host can give the leaf (Home fills its card with it): spread evenly over the
+    // gaps between the rows, so the cheque grows taller like a real leaf instead of leaving a blank band.
+    private double _extraSpace;
+    public double ExtraSpace => _extraSpace;
+
+    public const double MaxExtraSpace = 260;
+
+    public void SetExtraSpace(double extra)
+    {
+        extra = Math.Floor(Math.Clamp(extra, 0, MaxExtraSpace));
+        if (Math.Abs(extra - _extraSpace) < 2) return;     // tiny changes are ignored, so it cannot flicker
+        _extraSpace = extra;
+        var gap = extra / 5;
+        Leaf.Padding = new Thickness(18, 10 + gap / 2, 18, 8 + gap / 2);
+        PayRow.Margin = new Thickness(0, 10 + gap, 0, 0);
+        WordsRow.Margin = new Thickness(0, 10 + gap, 0, 0);
+        MemoRow.Margin = new Thickness(0, 10 + gap, 0, 0);
+        MicrRow.Margin = new Thickness(-4, 6 + gap, 0, 0);
+    }
+
     public bool MatchRealChequeAspect
     {
         get => _matchRealChequeAspect;
@@ -89,14 +109,22 @@ public partial class ChequeLeaf : UserControl
 
     private void FitRealChequeHeight(double width)
     {
-        var height = width / 2;
-        if (Math.Abs(Leaf.ActualHeight - height) > 0.5) Leaf.Height = height;
+        // Let the leaf take the natural height of its content, so there is no empty band below the
+        // cheque. Keeping the full width (set by the host) still gives the cheque a true, wide shape.
+        if (!double.IsNaN(Leaf.Height)) Leaf.Height = double.NaN;
     }
 
     // Another cheque (or a new one) is on the leaf now: the page changes its buttons
     public event Action? ViewChanged;
 
     private void Prev_Click(object sender, RoutedEventArgs e) => Step(-1);
+
+    // Looking back at an old cheque: the position button goes straight back to a new one.
+    // On the new cheque it does nothing, so nothing typed is lost.
+    private void Position_Click(object sender, RoutedEventArgs e)
+    {
+        if (_position >= 0) BackToNew();
+    }
     private void Next_Click(object sender, RoutedEventArgs e) => Step(+1);
 
     // Alt+Left and Alt+Right, like back and forward in a web browser
@@ -140,6 +168,9 @@ public partial class ChequeLeaf : UserControl
         StampText.Foreground = new SolidColorBrush(c.Status == "VOID" ? Color.FromRgb(0xB4, 0x23, 0x18) : Color.FromRgb(0x10, 0x18, 0x28));
         StampText.Visibility = StampText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         PositionText.Text = $"{_position + 1} of {_history.Count}" + (c.Status == "DRAFT" && !locked ? " · draft" : "");
+        PositionGlyph.Visibility = Visibility.Collapsed;
+        PositionButton.Cursor = Cursors.Hand;
+        PositionButton.ToolTip = "Back to a new cheque";
         NextButton.IsEnabled = true;
         PrevButton.IsEnabled = _position > 0;
         ViewChanged?.Invoke();
@@ -170,6 +201,9 @@ public partial class ChequeLeaf : UserControl
         LeafContent.IsEnabled = true;
         StampText.Visibility = Visibility.Collapsed;
         PositionText.Text = "New cheque";
+        PositionGlyph.Visibility = Visibility.Visible;
+        PositionButton.Cursor = Cursors.Arrow;
+        PositionButton.ToolTip = "A new cheque: fill it in below";
         PrevButton.IsEnabled = true;
         NextButton.IsEnabled = false;
         UsualCrossings.Clear();                   // the layouts may have changed since

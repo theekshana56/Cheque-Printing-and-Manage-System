@@ -41,7 +41,7 @@
         </Style>
         <Style x:Key="CardTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="15"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
@@ -128,24 +128,66 @@
     <DockPanel>
     <!-- ===== Cheques at the bank: how many are waiting to clear, cleared and returned (click one to see them) ===== -->
     <!-- The first thing seen after signing in: bigger, and its border glows for a moment the first time -->
-    <Border x:Name="TickerBar" DockPanel.Dock="Top" Height="66" Margin="0,0,4,10" CornerRadius="12" Background="White"
-            BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Visibility="Collapsed">
-        <DockPanel>
-            <Border DockPanel.Dock="Left" Background="#0F4C81" CornerRadius="11,0,0,11" Padding="10,0">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="28" Height="28" CornerRadius="8" Background="#26FFFFFF">
-                        <TextBlock Text="&#xE825;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="White"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <StackPanel Margin="8,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="AT THE BANK" Foreground="White" FontSize="12" FontWeight="Bold"/>
-                        <TextBlock Text="Printed cheques" Foreground="#B9D3EC" FontSize="10"/>
+    <Border x:Name="TickerBar" DockPanel.Dock="Top" Height="108" Margin="0,0,4,10" CornerRadius="16" Background="White"
+            BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="4" Visibility="Collapsed">
+        <Border.Effect>
+            <DropShadowEffect Color="#0F2A54" BlurRadius="18" ShadowDepth="3" Direction="270" Opacity="0.08"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="150"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <!-- The dark blue tile: what this strip is, and a button to the calendar for what is coming up -->
+            <Border CornerRadius="12" Padding="8,6">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0.6,1">
+                        <GradientStop Color="#123F80" Offset="0"/>
+                        <GradientStop Color="#0A2654" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <TextBlock Text="&#xE825;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="White" VerticalAlignment="Center"/>
+                        <TextBlock Text="AT THE BANK" Foreground="White" FontSize="13" FontWeight="Bold" Margin="8,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
+                    <TextBlock Text="Printed cheques" Foreground="#C7D7F0" FontSize="11" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                    <Button Margin="0,7,0,0" HorizontalAlignment="Center" Cursor="Hand" FocusVisualStyle="{x:Null}"
+                            Click="Calendar_Click" ToolTip="Open the payment calendar: what is coming up"
+                            AutomationProperties.Name="Coming up: open the payment calendar">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Background="#2A5596" CornerRadius="12" Padding="12,3,10,3"
+                                        BorderBrush="#3F6DB3" BorderThickness="1">
+                                    <ContentPresenter/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#3565AD"/>
+                                    </Trigger>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Setter TargetName="Bd" Property="BorderBrush" Value="White"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="COMING UP" Foreground="White" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="White"
+                                       VerticalAlignment="Center" Margin="10,1,0,0"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Border>
-            <!-- Each part sizes to its own content so the full amount is always visible. -->
-            <StackPanel x:Name="TickerStrip" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0"/>
-        </DockPanel>
+            <Grid Grid.Column="1" Margin="4,0,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <UniformGrid x:Name="BankTickerStrip" Rows="1" Columns="4"/>
+                <UniformGrid x:Name="ForecastTickerStrip" Grid.Row="1" Rows="1" Columns="4"/>
+            </Grid>
+        </Grid>
     </Border>
 
     <Grid Margin="0,0,4,4">
@@ -187,29 +229,47 @@
             </Grid.ColumnDefinitions>
 
             <!-- Payments due soon, from the calendar -->
-            <Border x:Name="DueCard" Grid.Column="1" Width="300" Style="{StaticResource Card}" Padding="14,14" Margin="0,0,14,0">
+            <Border x:Name="DueCard" Grid.Column="1" Width="300" Style="{StaticResource Card}" Padding="12,14" Margin="0,0,14,0">
                 <DockPanel>
-                    <DockPanel DockPanel.Dock="Top" LastChildFill="False">
-                        <TextBlock x:Name="DueTitle" Text="Payments due soon" Style="{StaticResource CardTitle}"/>
-                        <Button DockPanel.Dock="Right" Content="See all" Style="{StaticResource LinkButton}" ToolTip="Open the payment calendar"
-                                Click="Calendar_Click"/>
+                    <DockPanel DockPanel.Dock="Top" LastChildFill="True">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" ToolTip="Open the payment calendar"
+                                Click="Calendar_Click" Padding="2,6" Margin="4,0,0,0" VerticalAlignment="Center"
+                                FontSize="12" AutomationProperties.Name="See all">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="See all" VerticalAlignment="Center"/>
+                                <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" Margin="4,1,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Border DockPanel.Dock="Left" Width="26" Height="26" CornerRadius="13" Background="#EEF3FB" VerticalAlignment="Center" Margin="0,0,8,0">
+                            <TextBlock Text="&#xEA8F;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource TextBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock x:Name="DueTitle" Text="Payments due soon" Style="{StaticResource CardTitle}" FontSize="14" TextWrapping="Wrap"/>
                     </DockPanel>
-                    <TextBlock x:Name="DueSummary" DockPanel.Dock="Top" Style="{StaticResource HintStyle}" Margin="0,2,0,6"
+                    <!-- Always at the bottom of the card -->
+                    <Button x:Name="AddPlanLink" DockPanel.Dock="Bottom" Style="{StaticResource LinkButton}" Click="AddPlan_Click"
+                            HorizontalAlignment="Left" Margin="-6,8,0,0" Panel.ZIndex="1"
+                            ToolTip="Plan a payment for a day: it is shown here and in the calendar">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="Add a planned payment" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <TextBlock x:Name="DueSummary" DockPanel.Dock="Top" Style="{StaticResource HintStyle}" Margin="0,8,0,8"
                                FontSize="12" TextTrimming="CharacterEllipsis" Text="Checking the calendar…"/>
                     <Grid>
-                        <StackPanel x:Name="DueEmpty" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel x:Name="DueEmpty" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Panel.ZIndex="1">
                             <TextBlock Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="26" HorizontalAlignment="Center"
                                        Foreground="{StaticResource LineStrongBrush}"/>
                             <TextBlock Text="Nothing is due in the next few days." HorizontalAlignment="Center"
                                        Margin="0,8,0,0" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"/>
-                            <Button Content="+ Add a planned payment" Style="{StaticResource LinkButton}"
-                                    HorizontalAlignment="Center" Click="Calendar_Click" Margin="0,4,0,0"/>
                         </StackPanel>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <!-- Hidden while the list is empty: it lay on top of the "Add a planned payment" button and took its clicks -->
+                        <ScrollViewer x:Name="DueScroll" VerticalScrollBarVisibility="Auto">
                             <ItemsControl x:Name="DueList">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border x:Name="DueRow" BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="0,1,0,0" Padding="4,5" Background="Transparent"
+                                        <Border x:Name="DueRow" BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="0,1,0,0" Padding="4,8" Background="Transparent"
                                                 Cursor="Hand" MouseLeftButtonUp="Due_Click" ToolTip="Click to write this cheque">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
@@ -217,10 +277,10 @@
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
                                                 <!-- Day badge -->
-                                                <Border x:Name="DayBox" Width="34" Height="34" CornerRadius="8"
+                                                <Border x:Name="DayBox" Width="40" Height="40" CornerRadius="10" VerticalAlignment="Top"
                                                         Background="{Binding Converter={StaticResource DueColor}, ConverterParameter=fill}">
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Date, StringFormat={}{0:dd}}" FontSize="13" FontWeight="Bold"
+                                                        <TextBlock Text="{Binding Date, StringFormat={}{0:dd}}" FontSize="15" FontWeight="Bold"
                                                                    HorizontalAlignment="Center"
                                                                    Foreground="{Binding Converter={StaticResource DueColor}, ConverterParameter=text}"/>
                                                         <TextBlock Text="{Binding Date, StringFormat={}{0:MMM}}" FontSize="10" FontWeight="SemiBold"
@@ -228,13 +288,14 @@
                                                                    Foreground="{Binding Converter={StaticResource DueColor}, ConverterParameter=text}"/>
                                                     </StackPanel>
                                                 </Border>
-                                                <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding PayeeName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Text="{Binding AmountText}" FontWeight="SemiBold" FontSize="12" Margin="0,1,0,0"/>
-                                                    <TextBlock x:Name="KindLine" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0"
-                                                                   TextTrimming="CharacterEllipsis">
-                                                        <Run Text="{Binding DaysText, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding KindText, Mode=OneWay}"/>
-                                                    </TextBlock>
+                                                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding PayeeName}" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding AmountText}" FontSize="13" Margin="0,1,0,0"/>
+                                                    <!-- How late or how soon, then what it is: in full, on as many lines as it needs -->
+                                                    <TextBlock x:Name="KindLine" Text="{Binding DaysText}" FontSize="12" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0"/>
+                                                    <TextBlock x:Name="KindDetail" Text="{Binding KindText}" FontSize="12" TextWrapping="Wrap"
+                                                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,1,0,0"/>
                                                 </StackPanel>
                                             </Grid>
                                         </Border>
@@ -244,6 +305,7 @@
                                             </Trigger>
                                             <DataTrigger Binding="{Binding IsLate}" Value="True">
                                                 <Setter TargetName="KindLine" Property="Foreground" Value="#8B1A1A"/>
+                                                <Setter TargetName="KindDetail" Property="Foreground" Value="#8B1A1A"/>
                                             </DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>
@@ -255,7 +317,7 @@
             </Border>
 
             <!-- The cheque, written on a picture of the leaf: fill it in and print it without leaving the home page. -->
-            <Border x:Name="QuickCard" Grid.Column="0" Style="{StaticResource Card}" Padding="14,10" Margin="0,0,14,0"
+            <Border x:Name="QuickCard" Grid.Column="0" Style="{StaticResource Card}" Padding="14,10,14,10" Margin="0,0,14,0"
                     SizeChanged="QuickCard_SizeChanged">
                 <DockPanel>
                     <!-- Linked to a planned payment from the calendar -->
@@ -269,27 +331,36 @@
                         </DockPanel>
                     </Border>
 
-                    <!-- Buttons at the bottom -->
-                    <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0" LastChildFill="False">
-                        <!-- Looking at a printed or void cheque with the arrows -->
-                        <Button x:Name="QuickOpenButton" DockPanel.Dock="Right" Content="Open in Cheques" Style="{StaticResource SecondaryButton}"
-                                Height="38" Click="QuickOpen_Click" Visibility="Collapsed" ToolTip="Show this cheque in the Cheques list"/>
-                        <Button x:Name="QuickReprintButton" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Height="38"
-                                Margin="0,0,10,0" Click="QuickReprint_Click" Visibility="Collapsed" Content="Print again"
-                                ToolTip="Print this cheque again (the reason is asked and kept in the activity log)"/>
-                        <Button x:Name="QuickPrintButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="38"
+                    <!-- Buttons in one line, bottom-left of the card -->
+                    <StackPanel x:Name="QuickButtons" DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,8,0,0">
+                        <Button x:Name="QuickClearButton" Margin="0,0,12,0" Style="{StaticResource SecondaryButton}" 
+                                Height="40" Click="QuickClear_Click" ToolTip="Empty the cheque (back to a new one)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="QuickClearGlyph" Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="15" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <TextBlock x:Name="QuickClearText" Text="Clear" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="QuickSaveButton" Margin="0,0,12,0" Style="{StaticResource SecondaryButton}"
+                                Height="40" Click="QuickSave_Click"  ToolTip="Saves the cheque to print later">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <TextBlock x:Name="QuickSaveText" Text="Save draft" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="QuickPrintButton" Margin="0,0,12,0" Style="{StaticResource PrimaryButton}" Height="40" MinWidth="170"
                                 Click="QuickPrint_Click" ToolTip="Saves the cheque and opens the print preview, with its Print button">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"
-                                           Margin="0,0,8,0"/>
+                                <TextBlock Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center"
+                                           Margin="0,0,10,0"/>
                                 <TextBlock Text="Save and print" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="QuickSaveButton" DockPanel.Dock="Right" Content="Save draft" Style="{StaticResource SecondaryButton}"
-                                Height="38" Click="QuickSave_Click" Margin="0,0,10,0" ToolTip="Saves the cheque to print later"/>
-                        <Button x:Name="QuickClearButton" DockPanel.Dock="Right" Content="Clear" Style="{StaticResource SecondaryButton}" Margin="0,0,10,0"
-                                Height="38" VerticalAlignment="Center" Click="QuickClear_Click" ToolTip="Empty the cheque (back to a new one)"/>
-                    </DockPanel>
+                        <Button x:Name="QuickReprintButton" Margin="0,0,12,0" Style="{StaticResource SecondaryButton}" Height="40"
+                                 Click="QuickReprint_Click" Visibility="Collapsed" Content="Print again"
+                                ToolTip="Print this cheque again (the reason is asked and kept in the activity log)"/>
+                        <Button x:Name="QuickOpenButton" Margin="0,0,12,0" Content="Open in Cheques" Style="{StaticResource SecondaryButton}"
+                                Height="40" Click="QuickOpen_Click" Visibility="Collapsed" ToolTip="Show this cheque in the Cheques list"/>
+                    </StackPanel>
 
                     <!-- What happened: an error, or the cheque that was just saved -->
                     <Border x:Name="QuickErrorBanner" DockPanel.Dock="Bottom" Style="{StaticResource ErrorBanner}" Margin="0,8,0,0"
@@ -301,13 +372,16 @@
                                FontWeight="SemiBold" Foreground="{StaticResource SuccessBrush}" TextWrapping="Wrap"
                                AutomationProperties.LiveSetting="Polite"/>
 
-                    <ScrollViewer x:Name="QuickContentScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                  SizeChanged="QuickContentScroll_SizeChanged">
-                        <StackPanel>
-                            <local:ChequeLeaf x:Name="QuickLeaf" AllowBrowse="True" HorizontalAlignment="Stretch"/>
-                            <local:ChequePapersPanel x:Name="QuickPapers" Margin="0,10,0,0" SizeChanged="QuickPapers_SizeChanged"/>
-                        </StackPanel>
-                    </ScrollViewer>
+                    <!-- The cheque takes all the height left above the fields: plain layout, nothing measured, so it can
+                         never grow too tall, hide the fields or shake -->
+                    <Grid x:Name="QuickContentArea">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" MinHeight="300"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <local:ChequeLeaf x:Name="QuickLeaf" AllowBrowse="True" HorizontalAlignment="Stretch"/>
+                        <local:ChequePapersPanel x:Name="QuickPapers" Grid.Row="1" Margin="0,8,0,0"/>
+                    </Grid>
                 </DockPanel>
             </Border>
 

@@ -10,7 +10,7 @@
             <TextBlock x:Name="SummaryText" Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"/>
 
             <!-- The cheques this is for (several when marking cleared together) -->
-            <Border Margin="0,14,0,0" Padding="12,8" CornerRadius="8" Background="#F9FAFB" BorderBrush="#EAECF0" BorderThickness="1">
+            <Border Margin="0,14,0,0" Padding="12,8" CornerRadius="12" Background="#F9FAFB" BorderBrush="#EAECF0" BorderThickness="1">
                 <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
                     <ItemsControl x:Name="ChequeList">
                         <ItemsControl.ItemTemplate>

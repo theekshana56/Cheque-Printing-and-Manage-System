@@ -49,7 +49,7 @@
                        FontFamily="Consolas" FontSize="22" FontWeight="Bold" Visibility="Collapsed"/>
 
             <!-- What Install does, shown with the notes so the Admin knows before clicking -->
-            <Border x:Name="InstallHint" Background="{StaticResource AccentSoftBrush}" CornerRadius="8" Padding="14,10"
+            <Border x:Name="InstallHint" Background="{StaticResource AccentSoftBrush}" CornerRadius="12" Padding="14,10"
                     Margin="0,16,0,0" Visibility="Collapsed">
                 <TextBlock x:Name="InstallHintText" TextWrapping="Wrap" FontSize="13"
                            Text="Install makes a backup of your data first, then downloads and checks the update, closes the program, installs it and opens it again. Make sure nobody is in the middle of printing."/>

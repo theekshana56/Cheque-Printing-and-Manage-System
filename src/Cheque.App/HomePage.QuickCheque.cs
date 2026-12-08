@@ -34,12 +34,13 @@ public partial class HomePage
             QuickLeaf.Changed += HideQuickMessages;
             QuickLeaf.EnterPressed += () => _ = SaveQuickAsync(print: QuickPrintButton.Visibility == Visibility.Visible);
             QuickLeaf.ViewChanged += ShowViewButtons;
+            // The memo is written on the leaf (and printed); the note box below is a separate record, never printed.
+            // The panel's hidden memo box only mirrors the leaf, so saving keeps the memo as written.
             QuickLeaf.MemoChanged += () => QuickPapers.Memo = QuickLeaf.Memo;
-            QuickPapers.MemoChanged += () => QuickLeaf.Memo = QuickPapers.Memo;
             QuickLeaf.ShowMemo = true;
             QuickLeaf.MatchRealChequeAspect = true;
             QuickPapers.ShowError = ShowQuickError;
-            QuickPapers.ShowMemo = true;
+            QuickPapers.ShowMemo = false;
             QuickPapers.Compact = true;
             QuickPapers.Load(null);
             _quickReady = true;
@@ -50,24 +51,9 @@ public partial class HomePage
     }
 
     private void QuickCard_SizeChanged(object sender, SizeChangedEventArgs e) => FitQuickChequeSoon();
-    private void QuickContentScroll_SizeChanged(object sender, SizeChangedEventArgs e) => FitQuickChequeSoon();
-    private void QuickPapers_SizeChanged(object sender, SizeChangedEventArgs e) => FitQuickChequeSoon();
-
-    private void FitQuickChequeSoon()
-    {
-        if (!QuickLeaf.MatchRealChequeAspect || !QuickContentScroll.IsLoaded) return;
-        QuickContentScroll.Dispatcher.BeginInvoke(new Action(() =>
-        {
-            var viewportWidth = QuickContentScroll.ViewportWidth;
-            if (viewportWidth <= 0) return;
-
-            // Fill the whole width of the card so the cheque lines up with the invoice / P.O. / note fields
-            // below it (same left and right margins). The leaf keeps its real-cheque shape, so its height
-            // follows the width; if that makes the content taller than the card, the scroll bar appears.
-            var fitWidth = viewportWidth;
-            if (double.IsNaN(QuickLeaf.Width) || Math.Abs(QuickLeaf.Width - fitWidth) > 1) QuickLeaf.Width = fitWidth;
-        }), System.Windows.Threading.DispatcherPriority.Loaded);
-    }
+    // The cheque fills its card by layout alone (see HomePage.xaml): nothing to measure any more.
+    // Kept so the places that ask for a fit still compile; they need nothing done.
+    private void FitQuickChequeSoon() { }
 
     private void LoadQuickBooks()
     {
@@ -102,8 +88,9 @@ public partial class HomePage
         var canPrint = Perms.Can(Permissions.ChequePrint);
         QuickSaveButton.Visibility = locked ? Visibility.Collapsed : Visibility.Visible;
         QuickPrintButton.Visibility = !locked && canPrint ? Visibility.Visible : Visibility.Collapsed;
-        QuickSaveButton.Content = viewing == null ? "Save draft" : "Save changes";
-        QuickClearButton.Content = viewing == null ? "Clear" : "New cheque";
+        QuickSaveText.Text = viewing == null ? "Save draft" : "Save changes";
+        QuickClearText.Text = viewing == null ? "Clear" : "New cheque";
+        QuickClearGlyph.Text = viewing == null ? "\uE72C" : "\uE710";
         QuickOpenButton.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
         QuickReprintButton.Visibility = locked && viewing is { Status: "PRINTED", ByHand: false } && Perms.Can(Permissions.ChequeReprint)
             ? Visibility.Visible : Visibility.Collapsed;
@@ -131,8 +118,8 @@ public partial class HomePage
         HideQuickMessages();
         _quickPlan = item;
         QuickLeaf.Prefill(item.BankAccountId, item.PayeeId, item.PayeeName, item.AmountCents,
-                          item.Date < DateTime.Today ? DateTime.Today : item.Date, item.Note);
-        QuickPapers.Memo = item.Note;
+                          item.Date < DateTime.Today ? DateTime.Today : item.Date, null);
+        QuickPapers.Note = item.Note;           // the plan's note is kept as the cheque's note, not printed
         QuickPlanText.Text = $"For the planned payment to {item.PayeeName} of {item.Date:d MMM yyyy}";
         QuickPlanBar.Visibility = Visibility.Visible;
         QuickLeaf.FocusAmount();
@@ -214,7 +201,7 @@ public partial class HomePage
         }
         if (Perms.AmountProblem(cents) is string limit) { ShowQuickError(limit); return; }
 
-        var memo = QuickPapers.Memo;
+        var memo = QuickLeaf.Memo;
         var number = QuickLeaf.ChosenNumber;
         var crossing = QuickLeaf.Crossing;
         var invoice = QuickPapers.InvoiceRef;

@@ -10,13 +10,13 @@
             <TextBlock x:Name="SummaryText" Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"/>
 
             <Border x:Name="NoLayoutBanner" Visibility="Collapsed" Margin="0,16,0,0" Padding="14,10"
-              CornerRadius="8" Background="#FFF7E6" BorderBrush="#F5C77E" BorderThickness="1">
+              CornerRadius="12" Background="#FFF7E6" BorderBrush="#F5C77E" BorderThickness="1">
                 <TextBlock TextWrapping="Wrap" Foreground="#93370D"
                    Text="No cheque layout has been set up for this bank account yet, so printing on a real cheque is switched off. Go to Bank accounts → Layout to set it up. You can still do a test print on plain paper."/>
             </Border>
 
             <Border x:Name="WarningBanner" Visibility="Collapsed" Margin="0,16,0,0" Padding="14,10"
-              CornerRadius="8" Background="#FFF7E6" BorderBrush="#F5C77E" BorderThickness="1">
+              CornerRadius="12" Background="#FFF7E6" BorderBrush="#F5C77E" BorderThickness="1">
                 <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="#93370D"/>
             </Border>
 
@@ -26,7 +26,7 @@
 
                 <!-- Reprint only: why, and a clear warning -->
                 <StackPanel x:Name="ReprintPanel" Visibility="Collapsed" Margin="0,16,0,0">
-                    <Border Padding="14,10" CornerRadius="8" Background="#FEF3F2" BorderBrush="#FECDCA" BorderThickness="1">
+                    <Border Padding="14,10" CornerRadius="12" Background="#FEF3F2" BorderBrush="#FECDCA" BorderThickness="1">
                         <TextBlock TextWrapping="Wrap" Foreground="#B42318"
                            Text="This cheque is already marked as Printed. Reprint only on the SAME leaf, and only if it came out blank, faint or half printed and is not torn, creased or smudged. If the leaf is damaged, cancel and void this cheque instead. Every reprint is recorded and highlighted for the Admin."/>
                     </Border>

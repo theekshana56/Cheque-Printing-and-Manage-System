@@ -63,7 +63,7 @@
                 <StackPanel Margin="20">
                     <!-- Reprint only -->
                     <StackPanel x:Name="ReprintPanel" Visibility="Collapsed" Margin="0,0,0,20">
-                        <Border Padding="12,10" CornerRadius="8" Background="#FEF3F2" BorderBrush="#FECDCA" BorderThickness="1">
+                        <Border Padding="12,10" CornerRadius="12" Background="#FEF3F2" BorderBrush="#FECDCA" BorderThickness="1">
                             <TextBlock TextWrapping="Wrap" Foreground="#B42318" FontSize="13"
                                        Text="This cheque is already printed. Reprint only on the SAME leaf, and only if it came out blank, faint or half printed and is not torn or smudged. If the leaf is damaged, void the cheque instead. Every reprint is recorded and highlighted for the Admin."/>
                         </Border>
@@ -121,12 +121,12 @@
                     </StackPanel>
 
                     <Border x:Name="NoLayoutBanner" Visibility="Collapsed" Margin="0,20,0,0" Padding="12,10"
-                            CornerRadius="8" Background="#FFFAEB" BorderBrush="#FEDF89" BorderThickness="1">
+                            CornerRadius="12" Background="#FFFAEB" BorderBrush="#FEDF89" BorderThickness="1">
                         <TextBlock TextWrapping="Wrap" Foreground="#93370D" FontSize="13"
                                    Text="No cheque layout is set up for this account yet, so printing on a real cheque is switched off. Set it up in Bank accounts → Layout. A test print on plain paper still works."/>
                     </Border>
                     <Border x:Name="WarningBanner" Visibility="Collapsed" Margin="0,20,0,0" Padding="12,10"
-                            CornerRadius="8" Background="#FFFAEB" BorderBrush="#FEDF89" BorderThickness="1">
+                            CornerRadius="12" Background="#FFFAEB" BorderBrush="#FEDF89" BorderThickness="1">
                         <TextBlock x:Name="WarningText" TextWrapping="Wrap" Foreground="#93370D" FontSize="13"/>
                     </Border>
                     <TextBlock x:Name="StatusLine" Margin="0,16,0,0" TextWrapping="Wrap" FontSize="13"

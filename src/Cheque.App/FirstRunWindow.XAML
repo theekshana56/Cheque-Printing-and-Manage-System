@@ -155,7 +155,7 @@
                                Style="{StaticResource HintStyle}"/>
 
                     <Border Background="#F9FAFB" BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="1"
-                            CornerRadius="8" Padding="16,14" Margin="0,28,0,0">
+                            CornerRadius="12" Padding="16,14" Margin="0,28,0,0">
                         <DockPanel>
                             <TextBlock Text="&#xE777;" FontFamily="Segoe MDL2 Assets" FontSize="18"
                                        Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,12,0"/>
@@ -191,14 +191,14 @@
                     <local:PasswordField x:Name="AdminPw2" PasswordChanged="Field_Changed" AutomationProperties.Name="Repeat admin password"/>
 
                     <Border Background="#F9FAFB" BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="1"
-                            CornerRadius="8" Padding="16,12" Margin="0,22,0,0">
+                            CornerRadius="12" Padding="16,12" Margin="0,22,0,0">
                         <StackPanel>
                             <TextBlock x:Name="RuleLength" FontSize="13"/>
                             <TextBlock x:Name="RuleMatch" FontSize="13" Margin="0,5,0,0"/>
                         </StackPanel>
                     </Border>
 
-                    <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="8" Padding="14,10" Margin="0,14,0,0">
+                    <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="12" Padding="14,10" Margin="0,14,0,0">
                         <DockPanel>
                             <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="15"
                                        Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,10,0"/>
@@ -210,7 +210,7 @@
 
                 <!-- Step 3: recovery key -->
                 <StackPanel x:Name="Step3Panel">
-                    <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="8" Padding="16,12" Margin="0,8,0,0">
+                    <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="12" Padding="16,12" Margin="0,8,0,0">
                         <DockPanel>
                             <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="16"
                                        Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,12,0"/>

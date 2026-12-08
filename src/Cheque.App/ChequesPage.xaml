@@ -12,7 +12,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Row" Background="Transparent" CornerRadius="8" Padding="12,10">
+                        <Border x:Name="Row" Background="Transparent" CornerRadius="12" Padding="12,10">
                             <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -38,11 +38,8 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <StackPanel Margin="0,0,16,0">
-                    <TextBlock Text="Cheques" Style="{StaticResource TitleStyle}"/>
-                    <TextBlock Text="Write cheques, correct drafts and void mistakes. Nothing is ever deleted."
-                     Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"/>
-                </StackPanel>
+                <TextBlock Text="Cheques" Style="{StaticResource TitleStyle}" VerticalAlignment="Center"
+                           ToolTip="Write cheques, correct drafts and void mistakes. Nothing is ever deleted."/>
                 <StackPanel x:Name="HeaderButtons" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
                     <Button Style="{StaticResource SecondaryButton}" Click="HeaderMore_Click" Margin="0,0,10,0"
                             AutomationProperties.Name="More ways to add a cheque">
@@ -103,9 +100,30 @@
             </Grid>
 
             <!-- One tab for each bank account: the cheques of different banks are never mixed in the list -->
-            <WrapPanel x:Name="BankTabs" Margin="0,18,0,0"/>
+            <WrapPanel x:Name="BankTabs" Margin="0,12,0,0"/>
 
-            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <!-- Status chips on the left, search on the right: one row -->
+            <DockPanel Margin="0,8,0,12" LastChildFill="True">
+                <Grid DockPanel.Dock="Right" Width="320" Margin="12,0,4,0" VerticalAlignment="Center">
+                    <TextBox x:Name="SearchBox" TextChanged="Filter_Changed" Height="40" Padding="36,0,12,0"
+                             AutomationProperties.Name="Search cheques"/>
+                    <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="14" IsHitTestVisible="False"
+                               Foreground="{StaticResource TextMutedBrush}" Margin="13,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="Search payee or cheque number…" IsHitTestVisible="False"
+                               Foreground="{StaticResource TextMutedBrush}" Margin="37,0,0,0" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+                <WrapPanel VerticalAlignment="Center">
                 <RadioButton x:Name="ChipAll" Content="All" GroupName="Status" IsChecked="True"
                      Style="{StaticResource ChipButton}" Checked="Filter_Changed"/>
                 <RadioButton x:Name="ChipDraft" Content="Draft" GroupName="Status"
@@ -121,61 +139,85 @@
                      ToolTip="Sent back unpaid by the bank"/>
                 <RadioButton x:Name="ChipVoid" Content="Void" GroupName="Status"
                      Style="{StaticResource ChipButton}" Checked="Filter_Changed"/>
-            </StackPanel>
-
-            <Grid Margin="0,16,0,8">
-                <TextBox x:Name="SearchBox" TextChanged="Filter_Changed"
-                 AutomationProperties.Name="Search cheques"/>
-                <TextBlock Text="Search by payee or cheque number…" IsHitTestVisible="False"
-                   Foreground="{StaticResource TextMutedBrush}"
-                   Margin="14,0,0,0" VerticalAlignment="Center">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-            </Grid>
-            <DockPanel Margin="2,0,0,10" LastChildFill="True">
-                <!-- The Admin records what the bank did with the selected printed cheques (from the bank statement) -->
-                <StackPanel x:Name="BankBar" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
-                    <Button Content="Import bank statement…" Style="{StaticResource LinkButton}" Click="ImportStatement_Click"
-                            Margin="0,0,6,0" ToolTip="Read a statement downloaded from online banking and mark the cheques on it cleared or returned"/>
-                    <Button x:Name="ClearedButton" Content="Mark cleared" Style="{StaticResource LinkButton}" Click="MarkCleared_Click"
-                            ToolTip="The bank paid the selected printed cheques (select several with Ctrl or Shift)"/>
-                    <Button x:Name="ReturnedButton" Content="Mark returned" Style="{StaticResource LinkButton}" Click="MarkReturned_Click"
-                            Margin="6,0,0,0" ToolTip="The bank sent the selected cheque back unpaid"/>
-                    <Button x:Name="UndoBankButton" Content="Undo cleared/returned" Style="{StaticResource LinkButton}" Click="UndoBank_Click"
-                            Margin="6,0,0,0" ToolTip="The selected cheque was marked by mistake: it is waiting at the bank again"/>
-                </StackPanel>
-                <TextBlock x:Name="SummaryText" Style="{StaticResource HintStyle}" VerticalAlignment="Center"/>
+                </WrapPanel>
             </DockPanel>
         </StackPanel>
 
-        <TextBlock x:Name="EmptyText" DockPanel.Dock="Bottom" Style="{StaticResource SubtitleStyle}"
-               HorizontalAlignment="Center" Margin="0,24,0,0" Visibility="Collapsed"/>
+        <!-- The table card: totals and bank actions on top, then the table filling the rest of the window -->
+        <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,4,4">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Padding="18,10" BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="0,0,0,1">
+                    <DockPanel LastChildFill="True">
+                        <!-- The Admin records what the bank did with the selected printed cheques (from the bank statement) -->
+                        <StackPanel x:Name="BankBar" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
+                            <Button Content="Import bank statement…" Style="{StaticResource LinkButton}" Click="ImportStatement_Click"
+                                    Margin="0,0,6,0" ToolTip="Read a statement downloaded from online banking and mark the cheques on it cleared or returned"/>
+                            <Button x:Name="ClearedButton" Content="Mark cleared" Style="{StaticResource LinkButton}" Click="MarkCleared_Click"
+                                    ToolTip="The bank paid the selected printed cheques (select several with Ctrl or Shift)"/>
+                            <Button x:Name="ReturnedButton" Content="Mark returned" Style="{StaticResource LinkButton}" Click="MarkReturned_Click"
+                                    Margin="6,0,0,0" ToolTip="The bank sent the selected cheque back unpaid"/>
+                            <Button x:Name="UndoBankButton" Content="Undo cleared/returned" Style="{StaticResource LinkButton}" Click="UndoBank_Click"
+                                    Margin="6,0,0,0" ToolTip="The selected cheque was marked by mistake: it is waiting at the bank again"/>
+                        </StackPanel>
+                        <TextBlock x:Name="SummaryText" Style="{StaticResource HintStyle}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
+                <Grid>
+        <TextBlock x:Name="EmptyText" Style="{StaticResource SubtitleStyle}" VerticalAlignment="Top"
+               HorizontalAlignment="Center" Margin="0,70,0,0" Visibility="Collapsed" Panel.ZIndex="1"/>
 
-        <DataGrid x:Name="ChequeGrid" MouseDoubleClick="Grid_DoubleClick" HorizontalScrollBarVisibility="Disabled" FontSize="12" RowHeight="42"
+        <DataGrid x:Name="ChequeGrid" MouseDoubleClick="Grid_DoubleClick" HorizontalScrollBarVisibility="Disabled" FontSize="13" RowHeight="54"
+                  BorderThickness="0" Padding="0" Background="Transparent" HorizontalGridLinesBrush="#EEF1F5"
                   local:DataGridAutoFit.Off="True" CanUserResizeColumns="False" CanUserReorderColumns="False"
                   SelectionMode="Extended" SelectionChanged="Grid_SelectionChanged">
             <DataGrid.Resources>
                 <!-- Smaller text in this table, so everything fits the window -->
                 <Style x:Key="RowLink" TargetType="Button" BasedOn="{StaticResource LinkButton}">
-                    <Setter Property="FontSize" Value="12"/>
-                    <Setter Property="Padding" Value="5,4"/>
+                    <Setter Property="FontSize" Value="13"/>
+                    <Setter Property="Padding" Value="6,4"/>
                 </Style>
+                <!-- Headings: small grey capitals on a light band -->
                 <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
-                    <Setter Property="FontSize" Value="11"/>
+                    <Setter Property="Background" Value="#F8FAFC"/>
+                    <Setter Property="Foreground" Value="#475467"/>
+                    <Setter Property="FontSize" Value="12"/>
+                    <Setter Property="Height" Value="44"/>
                     <Setter Property="Padding" Value="10,0"/>
+                    <Setter Property="BorderBrush" Value="#E4E9F0"/>
                 </Style>
                 <Style x:Key="SmallRightHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource RightHeader}">
-                    <Setter Property="FontSize" Value="11"/>
+                    <Setter Property="Background" Value="#F8FAFC"/>
+                    <Setter Property="Foreground" Value="#475467"/>
+                    <Setter Property="FontSize" Value="12"/>
+                    <Setter Property="Height" Value="44"/>
                     <Setter Property="Padding" Value="10,0"/>
+                    <Setter Property="BorderBrush" Value="#E4E9F0"/>
+                </Style>
+                <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                </Style>
+                <!-- The "..." button at the end of a row -->
+                <Style x:Key="RowMenuButton" TargetType="Button">
+                    <Setter Property="Cursor" Value="Hand"/>
+                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Width="32" Height="32" CornerRadius="8" Background="Transparent">
+                                    <TextBlock Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#EEF1F5"/>
+                                    </Trigger>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#E2E8F0"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
                 </Style>
                 <!-- Anything still too long ends with "…" and shows in full when the mouse is over it -->
                 <Style x:Key="FitCell" TargetType="TextBlock">
@@ -199,24 +241,32 @@
                      with every heading in full and no sideways scrolling -->
 
                 <!-- Tick boxes to choose cheques (Admin: to mark several cleared together). The tick shows the row is chosen. -->
-                <DataGridTemplateColumn x:Name="SelectColumn" Width="52" CanUserSort="False" Visibility="Collapsed">
+                <DataGridTemplateColumn x:Name="SelectColumn" Width="44" MinWidth="44" CanUserSort="False" Visibility="Collapsed">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <CheckBox HorizontalAlignment="Left" VerticalAlignment="Center" Focusable="False" Margin="2,0,0,0"
+                            <CheckBox HorizontalAlignment="Left" VerticalAlignment="Center" Focusable="False" Margin="8,0,0,0"
                                       IsChecked="{Binding IsSelected, Mode=OneWay, RelativeSource={RelativeSource AncestorType=DataGridRow}}"
                                       PreviewMouseLeftButtonDown="RowTick_MouseDown" AutomationProperties.Name="Choose this cheque"/>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
 
-                <DataGridTextColumn Header="NO." Binding="{Binding NumberText}" Width="72"/>
+                <DataGridTextColumn Header="NO." Binding="{Binding NumberText}" Width="80" MinWidth="80">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="FontWeight" Value="Bold"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
                 <!-- The payee, and under it what the cheque pays for: invoice number, attached files, memo -->
-                <DataGridTemplateColumn Header="PAYEE" Width="1.4*" MinWidth="110" SortMemberPath="PayeeText">
+                <DataGridTemplateColumn Header="PAYEE" Width="1.3*" MinWidth="110" SortMemberPath="PayeeText">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{Binding PayeeText}" Style="{StaticResource FitCell}"/>
-                                <TextBlock Text="{Binding PaysForText}" FontSize="10" Foreground="#667085" Margin="0,1,0,0"
+                                <TextBlock Text="{Binding PayeeText}" Style="{StaticResource FitCell}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding PaysForText}" FontSize="11" Foreground="#667085" Margin="0,2,0,0"
                                            TextTrimming="CharacterEllipsis" ToolTip="{Binding PaysForText}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
@@ -232,21 +282,171 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="AMOUNT" Binding="{Binding AmountText}" Width="100"
-                                    ElementStyle="{StaticResource RightCell}" HeaderStyle="{StaticResource SmallRightHeader}"/>
-                <DataGridTextColumn Header="DATE" Binding="{Binding DateText}" Width="96"/>
+                <DataGridTextColumn Header="AMOUNT" Binding="{Binding AmountText}" Width="116" MinWidth="116" HeaderStyle="{StaticResource SmallRightHeader}">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource RightCell}">
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                            <Setter Property="Margin" Value="0,0,6,0"/>
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Header="DATE" Binding="{Binding DateText}" Width="100" MinWidth="100">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="Margin" Value="6,0,0,0"/>
+                            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
                 <DataGridTextColumn x:Name="BankColumn" Header="BANK" Binding="{Binding BankText}" Width="*" MinWidth="100"
                                     ElementStyle="{StaticResource FitCell}"/>
 
+                <!-- Where the cheque is: Written > Printed > At the bank > Cleared (red cross: returned) -->
+                <DataGridTemplateColumn Header="PROGRESS" Width="176" MinWidth="176" SortMemberPath="Stage">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Grid x:Name="Track" Margin="6,0,14,0" VerticalAlignment="Center" ToolTip="{Binding TrackTip}"
+                                  Background="Transparent" AutomationProperties.Name="{Binding StatusText}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="D1" Grid.Column="0" Width="24" Height="24" CornerRadius="12" Background="#EAEEF3"
+                                        BorderBrush="#D5DCE5" BorderThickness="1" AutomationProperties.Name="Written">
+                                    <TextBlock x:Name="G1" Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#98A2B3"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border x:Name="L1" Grid.Column="1" Height="3" CornerRadius="1.5" Background="#E4E7EC" Margin="2,0"/>
+                                <Border x:Name="D2" Grid.Column="2" Width="24" Height="24" CornerRadius="12" Background="#EAEEF3"
+                                        BorderBrush="#D5DCE5" BorderThickness="1" AutomationProperties.Name="Printed">
+                                    <TextBlock x:Name="G2" Text="&#xE749;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#98A2B3"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border x:Name="L2" Grid.Column="3" Height="3" CornerRadius="1.5" Background="#E4E7EC" Margin="2,0"/>
+                                <Border x:Name="D3" Grid.Column="4" Width="24" Height="24" CornerRadius="12" Background="#EAEEF3"
+                                        BorderBrush="#D5DCE5" BorderThickness="1" AutomationProperties.Name="At the bank">
+                                    <TextBlock x:Name="G3" Text="&#xE825;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#98A2B3"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Border x:Name="L3" Grid.Column="5" Height="3" CornerRadius="1.5" Background="#E4E7EC" Margin="2,0"/>
+                                <Border x:Name="D4" Grid.Column="6" Width="24" Height="24" CornerRadius="12" Background="#EAEEF3"
+                                        BorderBrush="#D5DCE5" BorderThickness="1" AutomationProperties.Name="Cleared">
+                                    <TextBlock x:Name="G4" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#98A2B3"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <!-- Void: struck through -->
+                                <Border x:Name="VoidLine" Grid.ColumnSpan="7" Height="2" Background="#D92D20" Visibility="Collapsed" Margin="-2,0"/>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Stage}" Value="DRAFT">
+                            <Setter TargetName="D1" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D1" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G1" Property="Foreground" Value="White"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Stage}" Value="PRINTED">
+                            <Setter TargetName="D1" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D1" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G1" Property="Foreground" Value="White"/>
+                            <Setter TargetName="L1" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D2" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D2" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G2" Property="Foreground" Value="White"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Stage}" Value="BANK">
+                            <Setter TargetName="D1" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D1" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G1" Property="Foreground" Value="White"/>
+                            <Setter TargetName="L1" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D2" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D2" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G2" Property="Foreground" Value="White"/>
+                            <Setter TargetName="L2" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D3" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D3" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G3" Property="Foreground" Value="White"/>
+                            <Setter TargetName="L3" Property="Background">
+                                    <Setter.Value>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#0F2A54" Offset="0"/>
+                                            <GradientStop Color="#0F2A54" Offset="0.5"/>
+                                            <GradientStop Color="#E4E7EC" Offset="0.5"/>
+                                        </LinearGradientBrush>
+                                    </Setter.Value>
+                                </Setter>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Stage}" Value="CLEARED">
+                            <Setter TargetName="D1" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D1" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G1" Property="Foreground" Value="White"/>
+                            <Setter TargetName="L1" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D2" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D2" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G2" Property="Foreground" Value="White"/>
+                            <Setter TargetName="L2" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D3" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D3" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G3" Property="Foreground" Value="White"/>
+                            <Setter TargetName="L3" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D4" Property="Background" Value="#079455"/>
+                            <Setter TargetName="D4" Property="BorderBrush" Value="#079455"/>
+                            <Setter TargetName="G4" Property="Foreground" Value="White"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Stage}" Value="AUTO">
+                            <Setter TargetName="D1" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D1" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G1" Property="Foreground" Value="White"/>
+                            <Setter TargetName="L1" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D2" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D2" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G2" Property="Foreground" Value="White"/>
+                            <Setter TargetName="L2" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D3" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D3" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G3" Property="Foreground" Value="White"/>
+                            <Setter TargetName="L3" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D4" Property="Background" Value="#E3F6EB"/>
+                            <Setter TargetName="D4" Property="BorderBrush" Value="#079455"/>
+                            <Setter TargetName="G4" Property="Foreground" Value="#079455"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Stage}" Value="RETURNED">
+                            <Setter TargetName="D1" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D1" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G1" Property="Foreground" Value="White"/>
+                            <Setter TargetName="L1" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D2" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D2" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G2" Property="Foreground" Value="White"/>
+                            <Setter TargetName="L2" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D3" Property="Background" Value="#0F2A54"/>
+                            <Setter TargetName="D3" Property="BorderBrush" Value="#0F2A54"/>
+                            <Setter TargetName="G3" Property="Foreground" Value="White"/>
+                            <Setter TargetName="L3" Property="Background" Value="#D92D20"/>
+                            <Setter TargetName="D4" Property="Background" Value="#D92D20"/>
+                            <Setter TargetName="D4" Property="BorderBrush" Value="#D92D20"/>
+                            <Setter TargetName="G4" Property="Foreground" Value="White"/>
+                            <Setter TargetName="G4" Property="Text" Value="&#xE711;"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Stage}" Value="VOID">
+                            <Setter TargetName="Track" Property="Opacity" Value="0.55"/>
+                            <Setter TargetName="VoidLine" Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
                 <!-- The status badge, and under it the details: why it was voided, when it cleared, why it came back -->
-                <DataGridTemplateColumn Header="STATUS" Width="145" SortMemberPath="StatusText">
+                <DataGridTemplateColumn Header="STATUS" Width="1*" MinWidth="140" SortMemberPath="StatusText">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel VerticalAlignment="Center" ToolTip="{Binding ReasonText}">
                                 <Border HorizontalAlignment="Left">
                                     <Border.Style>
                                         <Style TargetType="Border" BasedOn="{StaticResource StatusBadge}">
-                                            <Setter Property="Padding" Value="8,1"/>
+                                            <Setter Property="Padding" Value="8,2"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding StatusText}" Value="Cleared">
                                                     <Setter Property="Background" Value="#EFF8FF"/>
@@ -271,10 +471,13 @@
                                             </Style.Triggers>
                                         </Style>
                                     </Border.Style>
-                                    <TextBlock Text="{Binding StatusText}">
+                                    <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,6,0"
+                                             Fill="{Binding Foreground, ElementName=StatusWord}"/>
+                                    <TextBlock x:Name="StatusWord" Text="{Binding StatusText}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource StatusBadgeText}">
-                                                <Setter Property="FontSize" Value="11"/>
+                                                <Setter Property="FontSize" Value="12"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding StatusText}" Value="Cleared">
                                                         <Setter Property="Foreground" Value="#175CD3"/>
@@ -298,8 +501,9 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
+                                    </StackPanel>
                                 </Border>
-                                <TextBlock Text="{Binding ReasonText}" FontSize="10" Foreground="#667085" Margin="4,1,6,0"
+                                <TextBlock Text="{Binding ReasonText}" FontSize="11" Foreground="#667085" Margin="4,1,6,0"
                                            TextTrimming="CharacterEllipsis">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
@@ -317,13 +521,19 @@
                 </DataGridTemplateColumn>
 
                 <!-- The main action of each cheque, and the rest under "More" -->
-                <DataGridTemplateColumn Width="185" CanUserSort="False">
+                <!-- Fixed places, so Preview, Print and ⋯ line up in every row (Print only on drafts) -->
+                <DataGridTemplateColumn Width="192" MinWidth="192" CanUserSort="False">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <StackPanel Orientation="Horizontal">
-                                <Button Content="Preview" Click="Preview_Click" Style="{StaticResource RowLink}"
+                            <Grid Margin="0,0,4,0" HorizontalAlignment="Right">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="76"/>
+                                    <ColumnDefinition Width="54"/>
+                                    <ColumnDefinition Width="36"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Content="Preview" Click="Preview_Click" Style="{StaticResource RowLink}" HorizontalAlignment="Left"
                                         ToolTip="See the cheque as it will be printed"/>
-                                <Button Content="Print" Click="Print_Click">
+                                <Button Grid.Column="1" Content="Print" Click="Print_Click" HorizontalAlignment="Left">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource RowLink}">
                                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -335,13 +545,17 @@
                                         </Style>
                                     </Button.Style>
                                 </Button>
-                                <Button Content="More ▾" Click="More_Click" Style="{StaticResource RowLink}"
-                                        ToolTip="Edit, invoice and files, reprint, cleared, returned, void …"/>
-                            </StackPanel>
+                                <Button Grid.Column="2" Click="More_Click" Style="{StaticResource RowMenuButton}" HorizontalAlignment="Right"
+                                        ToolTip="Edit, invoice and files, reprint, cleared, returned, void …"
+                                        AutomationProperties.Name="More for this cheque"/>
+                            </Grid>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
             </DataGrid.Columns>
         </DataGrid>
+                </Grid>
+            </DockPanel>
+        </Border>
     </DockPanel>
 </UserControl>

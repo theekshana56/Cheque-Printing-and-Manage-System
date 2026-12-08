@@ -26,6 +26,18 @@ public partial class SettingsPage : UserControl
     {
         ShowServerCard();
         _ = LoadAutoUpdateAsync();
+        await LoadValuesAsync();
+        await ShowEmailStatusAsync();
+    }
+
+    // Cancel: put the saved settings back in the boxes
+    private async void Cancel_Click(object sender, RoutedEventArgs e)
+    {
+        if (await LoadValuesAsync()) Show("Changes discarded. These are the saved settings.", false);
+    }
+
+    private async Task<bool> LoadValuesAsync()
+    {
         try
         {
             var (o, company, approval, autoDays) = await Task.Run(() =>
@@ -44,12 +56,14 @@ public partial class SettingsPage : UserControl
             EndBox.Text = o.WorkEnd.ToString(@"hh\:mm");
             LargeBox.Text = Money.Format(o.LargeAmountCents);
             VoidsBox.Text = o.VoidsPerDay.ToString();
+            MessageText.Text = "";
+            return true;
         }
         catch (Exception ex)
         {
             Show("Could not load the settings: " + ex.Message, true);
+            return false;
         }
-        await ShowEmailStatusAsync();
     }
 
     private async Task ShowEmailStatusAsync()

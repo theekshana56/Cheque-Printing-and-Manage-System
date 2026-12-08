@@ -71,8 +71,8 @@ public partial class ReportsPage : UserControl
         FlagsPanel.Visibility = tab == "flags" ? Visibility.Visible : Visibility.Collapsed;
         LogPanel.Visibility = tab == "log" ? Visibility.Visible : Visibility.Collapsed;
 
-        var primary = (Style)FindResource("PrimaryButton");
-        var secondary = (Style)FindResource("SecondaryButton");
+        var primary = (Style)FindResource("TabOn");
+        var secondary = (Style)FindResource("TabOff");
         foreach (var b in new[] { TabRegister, TabDaily, TabFlags, TabLog })
             b.Style = (string)b.Tag == tab ? primary : secondary;
     }

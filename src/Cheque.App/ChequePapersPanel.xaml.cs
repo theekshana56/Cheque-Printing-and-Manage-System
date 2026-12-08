@@ -49,6 +49,24 @@ public partial class ChequePapersPanel : UserControl
         }
     }
 
+    // The note: for the records only, never printed
+    public string? Note
+    {
+        get => NoteBox.Text;
+        set => NoteBox.Text = value ?? "";
+    }
+
+    // Home gives part of the spare height of its card to the note box, so it is a roomy place to type
+    private double _noteExtra;
+    public double NoteExtra => _noteExtra;
+    public void SetNoteExtra(double extra)
+    {
+        extra = Math.Floor(Math.Clamp(extra, 0, 260));
+        if (Math.Abs(extra - _noteExtra) < 2) return;
+        _noteExtra = extra;
+        NoteBox.Height = _compact ? 72 + extra : double.NaN;
+    }
+
     private void MemoBox_TextChanged(object sender, TextChangedEventArgs e) => MemoChanged?.Invoke();
 
     // How many files are attached (saved and new)
@@ -63,17 +81,18 @@ public partial class ChequePapersPanel : UserControl
         }
     }
     // Home shows the reference and note fields only; attachments remain available in the full editor.
+    private bool _compact;
     public bool Compact
     {
         set
         {
+            _compact = value;
             Visibility full = value ? Visibility.Collapsed : Visibility.Visible;
             InvoiceLabel.Visibility = FilesHeader.Visibility = FilesBox.Visibility = FilesHint.Visibility = full;
             ChipList.Visibility = Visibility.Collapsed;
-            InvoiceBox.Height = PoNumberBox.Height = value ? 34 : 42;
-            MemoHint.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
-            MemoBox.Height = value ? 34 : double.NaN;
-            MemoBox.MinHeight = value ? 34 : 56;
+            InvoiceBox.Height = PoNumberBox.Height = value ? 36 : 42;
+            NoteHint.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            NoteBox.Height = value ? 72 + _noteExtra : double.NaN;
         }
     }
 
@@ -81,7 +100,8 @@ public partial class ChequePapersPanel : UserControl
         => _files.Any(f => f.IsNew) || _removed.Count > 0 ||
            (AttachmentRules.CleanText(InvoiceBox.Text, AttachmentRules.MaxInvoiceLength) ?? "") != (c?.InvoiceRef ?? "") ||
            (AttachmentRules.CleanText(PoNumberBox.Text, AttachmentRules.MaxInvoiceLength) ?? "") != (c?.PoNumber ?? "") ||
-           (AttachmentRules.CleanText(MemoBox.Text, AttachmentRules.MaxMemoLength) ?? "") != (c?.Memo ?? "");
+           (AttachmentRules.CleanText(MemoBox.Text, AttachmentRules.MaxMemoLength) ?? "") != (c?.Memo ?? "") ||
+           (AttachmentRules.CleanText(NoteBox.Text, ChequeService.MaxNoteLength) ?? "") != (c?.Note ?? "");
 
     // An existing cheque: its details and its files. A printed cheque keeps its files (more can be added);
     // a void cheque can only be looked at.
@@ -91,7 +111,7 @@ public partial class ChequePapersPanel : UserControl
         _removed.Clear();
         _readOnly = false;
         _canRemoveSaved = true;
-        InvoiceBox.IsReadOnly = PoNumberBox.IsReadOnly = MemoBox.IsReadOnly = false;
+        InvoiceBox.IsReadOnly = PoNumberBox.IsReadOnly = MemoBox.IsReadOnly = NoteBox.IsReadOnly = false;
         AttachButton.Visibility = Visibility.Visible;
         AllowDrop = true;
         if (cheque == null)
@@ -99,15 +119,17 @@ public partial class ChequePapersPanel : UserControl
             InvoiceBox.Text = prefill?.InvoiceRef ?? "";
             PoNumberBox.Text = prefill?.PoNumber ?? "";
             MemoBox.Text = prefill?.Memo ?? "";
+            NoteBox.Text = "";
             Refresh();
             return;
         }
         InvoiceBox.Text = cheque.InvoiceRef ?? "";
         PoNumberBox.Text = cheque.PoNumber ?? "";
         MemoBox.Text = cheque.Memo ?? "";
+        NoteBox.Text = cheque.Note ?? "";
         _canRemoveSaved = cheque.CanEdit;
         _readOnly = cheque.Status == "VOID";
-        InvoiceBox.IsReadOnly = PoNumberBox.IsReadOnly = MemoBox.IsReadOnly = _readOnly;
+        InvoiceBox.IsReadOnly = PoNumberBox.IsReadOnly = MemoBox.IsReadOnly = NoteBox.IsReadOnly = _readOnly;
         AttachButton.Visibility = _readOnly ? Visibility.Collapsed : Visibility.Visible;
         AllowDrop = !_readOnly;
         try { _files.AddRange(AppDb.Cheques().Attachments(cheque.Id)); }
@@ -224,13 +246,18 @@ public partial class ChequePapersPanel : UserControl
 
     // The files of a cheque that was just written (its invoice number and memo went in with it)
     public void SaveFiles(long chequeId)
-        => AppDb.Cheques().SaveAttachments(chequeId, _files.Where(f => f.IsNew), _removed);
+    {
+        var service = AppDb.Cheques();
+        if (!string.IsNullOrWhiteSpace(NoteBox.Text)) service.SaveNote(chequeId, NoteBox.Text);
+        service.SaveAttachments(chequeId, _files.Where(f => f.IsNew), _removed);
+    }
 
     // An existing cheque: the details, then the files
     public void Apply(long chequeId)
     {
         var service = AppDb.Cheques();
         service.SaveDetails(chequeId, InvoiceBox.Text, MemoBox.Text, PoNumberBox.Text);
+        service.SaveNote(chequeId, NoteBox.Text);
         service.SaveAttachments(chequeId, _files.Where(f => f.IsNew), _removed);
     }
 }

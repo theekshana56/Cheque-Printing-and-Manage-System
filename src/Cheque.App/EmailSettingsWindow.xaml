@@ -26,7 +26,7 @@
                 <TextBlock Style="{StaticResource SubtitleStyle}" TextWrapping="Wrap"
                            Text="Payment advice to payees, reminders, security alerts, a daily summary and backup warnings. Emails are sent in the background, so printing never waits for them."/>
 
-                <Border x:Name="MessageBanner" Visibility="Collapsed" CornerRadius="8" Padding="14,10" Margin="0,14,0,0">
+                <Border x:Name="MessageBanner" Visibility="Collapsed" CornerRadius="12" Padding="14,10" Margin="0,14,0,0">
                     <TextBlock x:Name="MessageText" TextWrapping="Wrap" FontSize="13"/>
                 </Border>
 
@@ -42,7 +42,7 @@
 
                         <!-- Microsoft -->
                         <StackPanel x:Name="MicrosoftPanel" Margin="0,8,0,0">
-                            <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="8" Padding="14,10" Margin="0,6,0,0">
+                            <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="12" Padding="14,10" Margin="0,6,0,0">
                                 <TextBlock TextWrapping="Wrap" FontSize="13"
                                            Text="You sign in with Microsoft in your web browser. The program never sees or stores the mailbox password, and this keeps working after Microsoft turns off password sign-in for sending email."/>
                             </Border>

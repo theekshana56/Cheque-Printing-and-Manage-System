@@ -35,7 +35,7 @@ public partial class ChequesPage : UserControl
         if (CanBank)
         {
             // A tick box in the heading chooses all the cheques shown, or none
-            _allTick = new CheckBox { Focusable = false, ToolTip = "Choose all the cheques shown", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 0, 0, 0) };     // lines up with the row boxes
+            _allTick = new CheckBox { Focusable = false, ToolTip = "Choose all the cheques shown", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, 0, 0) };     // lines up with the row boxes
             _allTick.PreviewMouseLeftButtonDown += (_, args) =>
             {
                 args.Handled = true;

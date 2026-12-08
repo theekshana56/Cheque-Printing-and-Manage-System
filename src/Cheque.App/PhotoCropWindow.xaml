@@ -11,7 +11,7 @@
                        Text="Drag the photo to move it. Zoom with the slider or the mouse wheel. What is inside the circle is your picture."/>
 
             <!-- The photo under a round window: what is inside the circle is kept -->
-            <Border Width="320" Height="320" Margin="0,16,0,0" Background="#F2F4F7" CornerRadius="6" ClipToBounds="True">
+            <Border Width="320" Height="320" Margin="0,16,0,0" Background="#F2F4F7" CornerRadius="10" ClipToBounds="True">
                 <Grid>
                     <Canvas x:Name="Viewport" Width="320" Height="320" ClipToBounds="True" Background="Transparent" Cursor="SizeAll"
                             MouseLeftButtonDown="Viewport_MouseDown" MouseMove="Viewport_MouseMove"

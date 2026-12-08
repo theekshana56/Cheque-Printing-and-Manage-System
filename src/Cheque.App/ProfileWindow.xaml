@@ -47,13 +47,13 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel>
                     <TextBlock Text="Sign-in name" Style="{StaticResource LabelStyle}"/>
-                    <Border Height="42" CornerRadius="6" Background="#F2F4F7" Padding="12,0">
+                    <Border Height="42" CornerRadius="10" Background="#F2F4F7" Padding="12,0">
                         <TextBlock x:Name="SignInText" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}"/>
                     </Border>
                 </StackPanel>
                 <StackPanel Grid.Column="2">
                     <TextBlock Text="Role" Style="{StaticResource LabelStyle}"/>
-                    <Border Height="42" CornerRadius="6" Background="#F2F4F7" Padding="12,0">
+                    <Border Height="42" CornerRadius="10" Background="#F2F4F7" Padding="12,0">
                         <TextBlock x:Name="RoleText" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}"/>
                     </Border>
                 </StackPanel>

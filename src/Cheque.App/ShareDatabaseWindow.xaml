@@ -13,7 +13,7 @@
             <TextBlock x:Name="StatusText" FontSize="14" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap"/>
 
             <Border x:Name="DetailsPanel" Visibility="Collapsed" Margin="0,16,0,0" Padding="16"
-                    Background="#F4F6F9" BorderBrush="#B0B8C4" BorderThickness="1" CornerRadius="6">
+                    Background="#F4F6F9" BorderBrush="#B0B8C4" BorderThickness="1" CornerRadius="10">
                 <StackPanel>
                     <TextBlock TextWrapping="Wrap" FontSize="13"
                                Text="On each other PC: open the Cheque System, click “Open company…” and open this file (or double-click it in File Explorer):"/>

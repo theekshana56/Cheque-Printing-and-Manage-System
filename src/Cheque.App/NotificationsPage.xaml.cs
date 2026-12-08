@@ -28,11 +28,17 @@ public partial class NotificationsPage : UserControl
                  : null;
         try
         {
-            var (list, count) = await Task.Run(() =>
+            var (list, count, all) = await Task.Run(() =>
             {
                 var svc = AppDb.Notifications();
-                return (svc.List(unread, kind), svc.UnreadCount());
+                return (svc.List(unread, kind), svc.UnreadCount(), svc.List());
             });
+
+            // How many each filter holds
+            AllCount.Text = all.Count.ToString();
+            UnreadCount.Text = all.Count(n => !n.IsRead).ToString();
+            PaymentCount.Text = all.Count(n => n.Kind == NotificationKinds.Payment).ToString();
+            UpdateCount.Text = all.Count(n => n.Kind == NotificationKinds.Update).ToString();
 
             NoteList.ItemsSource = list;
             EmptyPanel.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;

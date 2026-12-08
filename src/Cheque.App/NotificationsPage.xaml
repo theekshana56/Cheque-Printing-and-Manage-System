@@ -4,114 +4,252 @@
              Loaded="Page_Loaded">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <!-- The small count inside a filter chip: light blue, or see-through white on the selected (blue) chip -->
+        <Style x:Key="ChipCount" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource AccentSoftBrush}"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="MinWidth" Value="22"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Padding" Value="6,0"/>
+            <Setter Property="Margin" Value="10,0,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                    <Setter Property="Background" Value="#40FFFFFF"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ChipCountText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="NoteChip" TargetType="RadioButton" BasedOn="{StaticResource ChipButton}">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Margin" Value="0,0,12,0"/>
+        </Style>
+        <!-- Links under a notice: an icon and the words -->
+        <Style x:Key="NoteLink" TargetType="Button" BasedOn="{StaticResource LinkButton}">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Margin" Value="0,0,18,0"/>
+        </Style>
+        <!-- The round arrow on the right of a notice -->
+        <Style x:Key="ChevronButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Width="34" Height="34" CornerRadius="17" Background="Transparent">
+                            <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#EEF3FB"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#E2EAF8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <DockPanel>
         <StackPanel DockPanel.Dock="Top">
-            <DockPanel LastChildFill="False">
-                <StackPanel DockPanel.Dock="Left">
-                    <TextBlock Text="Notifications" Style="{StaticResource TitleStyle}"/>
-                    <TextBlock x:Name="SubtitleText" Style="{StaticResource SubtitleStyle}"
+            <!-- Title: a big bell, the name and how many are new -->
+            <DockPanel LastChildFill="True">
+                <Button x:Name="ReadAllButton" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Click="ReadAll_Click"
+                        VerticalAlignment="Top" Height="44" Padding="18,0" Margin="0,6,4,0" AutomationProperties.Name="Mark all as read">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource AccentBrush}"
+                                   VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBlock Text="Mark all as read" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Border DockPanel.Dock="Left" Width="68" Height="68" CornerRadius="34" Background="#DCE7FB" Margin="0,0,20,0">
+                    <TextBlock Text="&#xEA8F;" FontFamily="Segoe MDL2 Assets" FontSize="30" Foreground="{StaticResource AccentBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Notifications" Style="{StaticResource TitleStyle}" FontSize="28"/>
+                    <TextBlock x:Name="SubtitleText" Style="{StaticResource SubtitleStyle}" Margin="0,2,0,0"
                                Text="Payment reminders and new versions of the program, newest first."/>
                 </StackPanel>
-                <Button x:Name="ReadAllButton" DockPanel.Dock="Right" Content="Mark all as read"
-                        Style="{StaticResource SecondaryButton}" Click="ReadAll_Click" VerticalAlignment="Top"/>
             </DockPanel>
 
-            <StackPanel Orientation="Horizontal" Margin="0,20,0,16">
-                <RadioButton x:Name="ShowAll" Content="All" GroupName="NoteFilter" IsChecked="True"
-                             Style="{StaticResource ChipButton}" Checked="Filter_Changed"/>
-                <RadioButton x:Name="ShowUnread" Content="Unread" GroupName="NoteFilter"
-                             Style="{StaticResource ChipButton}" Checked="Filter_Changed"/>
-                <RadioButton x:Name="ShowPayments" Content="Payments" GroupName="NoteFilter"
-                             Style="{StaticResource ChipButton}" Checked="Filter_Changed"/>
-                <RadioButton x:Name="ShowUpdates" Content="Program updates" GroupName="NoteFilter"
-                             Style="{StaticResource ChipButton}" Checked="Filter_Changed"/>
-            </StackPanel>
+            <!-- Filters, each with how many it holds -->
+            <WrapPanel Margin="0,20,0,18">
+                <RadioButton x:Name="ShowAll" GroupName="NoteFilter" IsChecked="True" Style="{StaticResource NoteChip}"
+                             Checked="Filter_Changed" AutomationProperties.Name="All">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="All" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource ChipCount}"><TextBlock x:Name="AllCount" Style="{StaticResource ChipCountText}"/></Border>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="ShowUnread" GroupName="NoteFilter" Style="{StaticResource NoteChip}"
+                             Checked="Filter_Changed" AutomationProperties.Name="Unread">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Unread" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource ChipCount}"><TextBlock x:Name="UnreadCount" Style="{StaticResource ChipCountText}"/></Border>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="ShowPayments" GroupName="NoteFilter" Style="{StaticResource NoteChip}"
+                             Checked="Filter_Changed" AutomationProperties.Name="Payments">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Payments" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource ChipCount}"><TextBlock x:Name="PaymentCount" Style="{StaticResource ChipCountText}"/></Border>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="ShowUpdates" GroupName="NoteFilter" Style="{StaticResource NoteChip}"
+                             Checked="Filter_Changed" AutomationProperties.Name="Program updates">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Program updates" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource ChipCount}"><TextBlock x:Name="UpdateCount" Style="{StaticResource ChipCountText}"/></Border>
+                    </StackPanel>
+                </RadioButton>
+            </WrapPanel>
         </StackPanel>
 
         <Grid>
             <StackPanel x:Name="EmptyPanel" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,60,0,0">
-                <TextBlock Text="&#xE7E7;" FontFamily="Segoe MDL2 Assets" FontSize="40" HorizontalAlignment="Center"
-                           Foreground="{StaticResource TextMutedBrush}"/>
-                <TextBlock x:Name="EmptyText" Text="You're all caught up." FontSize="16" FontWeight="SemiBold"
-                           HorizontalAlignment="Center" Margin="0,14,0,0"/>
-                <TextBlock Style="{StaticResource HintStyle}" HorizontalAlignment="Center" Margin="0,4,0,0"
+                <Border Width="72" Height="72" CornerRadius="36" Background="#DCE7FB" HorizontalAlignment="Center">
+                    <TextBlock Text="&#xEA8F;" FontFamily="Segoe MDL2 Assets" FontSize="30" Foreground="{StaticResource AccentBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock x:Name="EmptyText" Text="You're all caught up." FontSize="17" FontWeight="Bold"
+                           Foreground="{StaticResource PageTitleBrush}" HorizontalAlignment="Center" Margin="0,16,0,0"/>
+                <TextBlock Style="{StaticResource HintStyle}" FontSize="13" HorizontalAlignment="Center" Margin="0,4,0,0"
                            Text="Reminders for planned payments and new versions of the program appear here."/>
             </StackPanel>
 
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <ItemsControl x:Name="NoteList" Margin="0,0,6,0">
+                <ItemsControl x:Name="NoteList" Margin="0,0,8,8">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border x:Name="Row" Background="White" CornerRadius="10" Margin="0,0,0,10" Padding="18,14"
-                                    BorderBrush="{StaticResource LineSoftBrush}" BorderThickness="1">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
+                            <!-- Outer border = the coloured strip on the left (blue: payment, green: program update) -->
+                            <Border x:Name="Strip" Background="{StaticResource AccentBrush}" CornerRadius="14" Padding="4,0,0,0"
+                                    Margin="0,0,0,14">
+                                <Border.Effect>
+                                    <DropShadowEffect Color="#0F2A54" BlurRadius="16" ShadowDepth="2" Direction="270" Opacity="0.07"/>
+                                </Border.Effect>
+                                <Border x:Name="Row" Background="White" CornerRadius="0,14,14,0" Padding="20,16,14,16"
+                                        BorderBrush="#E1E7F0" BorderThickness="0,1,1,1">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
 
-                                    <Border x:Name="IconCircle" Width="38" Height="38" CornerRadius="19" VerticalAlignment="Top"
-                                            Background="{StaticResource AccentSoftBrush}">
-                                        <TextBlock x:Name="IconGlyph" Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" FontSize="16"
-                                                   Foreground="{StaticResource AccentBrush}"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-
-                                    <StackPanel Grid.Column="1" Margin="14,0,12,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding KindText}" FontSize="11" FontWeight="SemiBold"
-                                                       Foreground="{StaticResource TextMutedBrush}"/>
-                                            <TextBlock Text="  ·  " FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
-                                            <TextBlock Text="{Binding TimeText}" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
-                                        </StackPanel>
-                                        <TextBlock x:Name="TitleLine" Text="{Binding Title}" FontSize="15" TextWrapping="Wrap"
-                                                   Margin="0,3,0,0"/>
-                                        <TextBlock Text="{Binding Body}" Style="{StaticResource HintStyle}" TextWrapping="Wrap"
-                                                   Margin="0,3,0,0"/>
-                                        <StackPanel Orientation="Horizontal" Margin="-8,6,0,0">
-                                            <Button x:Name="ActionButton" Style="{StaticResource LinkButton}" Click="Action_Click"/>
-                                            <Button Content="Mark as read" Style="{StaticResource LinkButton}" Click="Read_Click"
-                                                    Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}"/>
-                                        </StackPanel>
-                                    </StackPanel>
-
-                                    <StackPanel Grid.Column="2" VerticalAlignment="Top">
-                                        <Ellipse x:Name="UnreadDot" Width="10" Height="10" Fill="{StaticResource AccentBrush}"
-                                                 HorizontalAlignment="Right" Margin="0,4,0,0"
-                                                 Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}"
-                                                 ToolTip="Not read yet"/>
-                                        <Border x:Name="DoneBadge" Background="#E7F6EC" CornerRadius="10" Padding="10,2"
-                                                Visibility="{Binding IsDone, Converter={StaticResource BoolToVis}}">
-                                            <TextBlock Text="{Binding StateText}" FontSize="12" FontWeight="SemiBold" Foreground="#027A48"/>
+                                        <Border x:Name="IconCircle" Width="56" Height="56" CornerRadius="28" VerticalAlignment="Top"
+                                                Background="#E3ECFC">
+                                            <TextBlock x:Name="IconGlyph" Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="24"
+                                                       Foreground="{StaticResource AccentBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
-                                    </StackPanel>
-                                </Grid>
+
+                                        <StackPanel Grid.Column="1" Margin="18,0,12,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock x:Name="KindLine" Text="{Binding KindText}" FontSize="13" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"/>
+                                                <TextBlock Text="  ·  " FontSize="13" Foreground="{StaticResource TextMutedBrush}"/>
+                                                <TextBlock Text="{Binding TimeText}" FontSize="13" Foreground="{StaticResource TextMutedBrush}"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="TitleLine" Text="{Binding Title}" FontSize="17" FontWeight="Bold"
+                                                       Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <TextBlock Text="{Binding Body}" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"
+                                                       TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <StackPanel x:Name="LinkRow" Orientation="Horizontal" Margin="-6,8,0,0">
+                                                <Button x:Name="ActionButton" Style="{StaticResource NoteLink}" Click="Action_Click">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock x:Name="ActionGlyph" Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                        <TextBlock x:Name="ActionText" Text="Open calendar" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button Style="{StaticResource NoteLink}" Click="Read_Click" AutomationProperties.Name="Mark as read"
+                                                        Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                        <TextBlock Text="Mark as read" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <!-- The state: Overdue, New, Done or Installed -->
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Top" Margin="0,2,6,0">
+                                            <Border x:Name="OverdueBadge" Background="#FDE7E7" CornerRadius="15" Padding="12,5" Visibility="Collapsed">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="&#xEA39;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#D92D20"
+                                                               VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                    <TextBlock Text="Overdue" FontSize="13" FontWeight="SemiBold" Foreground="#B42318" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border x:Name="NewBadge" Background="{StaticResource AccentSoftBrush}" CornerRadius="15" Padding="12,5"
+                                                    Visibility="Collapsed" ToolTip="Not read yet">
+                                                <TextBlock Text="New" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
+                                            </Border>
+                                            <Border x:Name="DoneBadge" Background="#E3ECFC" CornerRadius="15" Padding="14,5"
+                                                    Visibility="{Binding IsDone, Converter={StaticResource BoolToVis}}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock x:Name="DoneTick" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                                               Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                               Visibility="Collapsed"/>
+                                                    <TextBlock x:Name="DoneText" Text="{Binding StateText}" FontSize="13" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+
+                                        <Button x:Name="OpenArrow" Grid.Column="3" Style="{StaticResource ChevronButton}" VerticalAlignment="Top"
+                                                Click="Action_Click" Visibility="{Binding Visibility, ElementName=ActionButton}"
+                                                ToolTip="Open" AutomationProperties.Name="Open"/>
+                                    </Grid>
+                                </Border>
                             </Border>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsNew}" Value="True">
-                                    <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
-                                    <Setter TargetName="TitleLine" Property="FontWeight" Value="SemiBold"/>
+                                    <Setter TargetName="Row" Property="BorderBrush" Value="#A9C3F5"/>
+                                    <Setter TargetName="NewBadge" Property="Visibility" Value="Visible"/>
                                 </DataTrigger>
-                                <DataTrigger Binding="{Binding IsDone}" Value="True">
-                                    <Setter TargetName="Row" Property="Opacity" Value="0.7"/>
+                                <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                    <Setter TargetName="OverdueBadge" Property="Visibility" Value="Visible"/>
+                                    <Setter TargetName="NewBadge" Property="Visibility" Value="Collapsed"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding Kind}" Value="PAYMENT">
-                                    <Setter TargetName="ActionButton" Property="Content" Value="Open calendar"/>
+                                    <Setter TargetName="KindLine" Property="Foreground" Value="{StaticResource AccentBrush}"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding Kind}" Value="UPDATE">
-                                    <Setter TargetName="ActionButton" Property="Content" Value="Update now"/>
-                                    <Setter TargetName="IconCircle" Property="Background" Value="#E7F6EC"/>
-                                    <Setter TargetName="IconGlyph" Property="Foreground" Value="#027A48"/>
+                                    <Setter TargetName="Strip" Property="Background" Value="#3CCB7F"/>
+                                    <Setter TargetName="IconCircle" Property="Background" Value="#E3F6EB"/>
+                                    <Setter TargetName="IconGlyph" Property="Foreground" Value="#079455"/>
+                                    <Setter TargetName="IconGlyph" Property="Text" Value="&#xE896;"/>
+                                    <Setter TargetName="ActionText" Property="Text" Value="Update now"/>
+                                    <Setter TargetName="ActionGlyph" Property="Text" Value="&#xE896;"/>
+                                    <Setter TargetName="DoneBadge" Property="Background" Value="#E3F6EB"/>
+                                    <Setter TargetName="DoneText" Property="Foreground" Value="#067647"/>
+                                    <Setter TargetName="DoneTick" Property="Foreground" Value="#067647"/>
+                                    <Setter TargetName="DoneTick" Property="Visibility" Value="Visible"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding Kind}" Value="SYSTEM">
+                                    <Setter TargetName="Strip" Property="Background" Value="#98A2B3"/>
+                                    <Setter TargetName="IconCircle" Property="Background" Value="#EEF1F5"/>
+                                    <Setter TargetName="IconGlyph" Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                    <Setter TargetName="IconGlyph" Property="Text" Value="&#xE946;"/>
                                     <Setter TargetName="ActionButton" Property="Visibility" Value="Collapsed"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsAboutCheque}" Value="True">
                                     <Setter TargetName="ActionButton" Property="Visibility" Value="Visible"/>
-                                    <Setter TargetName="ActionButton" Property="Content" Value="Open cheque"/>
+                                    <Setter TargetName="ActionText" Property="Text" Value="Open cheque"/>
+                                    <Setter TargetName="ActionGlyph" Property="Text" Value="&#xE8A5;"/>
                                 </DataTrigger>
                                 <MultiDataTrigger>
                                     <MultiDataTrigger.Conditions>

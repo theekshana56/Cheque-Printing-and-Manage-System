@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -43,6 +43,7 @@ public partial class MainWindow : Window
         }
         ShowMe();
         VersionText.Text = "Version " + UpdateService.CurrentVersion;
+        StartClock();
 
         // Top bar: the open company, and where its data is
         CompanyTopText.Text = AppPaths.CompanyName;
@@ -143,7 +144,7 @@ public partial class MainWindow : Window
     private void SetMenuNarrow(bool narrow, bool animate = false)
     {
         _menuNarrow = narrow;
-        var width = narrow ? 76.0 : 180.0;
+        var width = narrow ? 76.0 : 216.0;
         var move = ++_menuMove;
         if (!animate)
         {
@@ -171,7 +172,7 @@ public partial class MainWindow : Window
     // Wide: the logo, the name and the button; every item with its name. Narrow: the logo and the icons only.
     private void ShowMenuItems(bool narrow)
     {
-        SideDock.Margin = new Thickness(10);
+        SideDock.Margin = narrow ? new Thickness(10) : new Thickness(14, 14, 14, 12);
         BrandText.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         CollapseButton.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         Grid.SetColumnSpan(BrandPanel, narrow ? 2 : 1);
@@ -200,10 +201,14 @@ public partial class MainWindow : Window
         BellBadge.VerticalAlignment = narrow ? VerticalAlignment.Top : VerticalAlignment.Center;
         BellBadge.Margin = narrow ? new Thickness(0, -6, -4, 0) : new Thickness(6, 0, 0, 0);
         BellBadge.MinWidth = narrow ? 16 : 20;
-        BellBadge.Height = narrow ? 16 : 18;
+        BellBadge.Height = narrow ? 16 : 20;
         BellBadge.Padding = narrow ? new Thickness(4, 0, 4, 0) : new Thickness(6, 0, 6, 0);
 
         SideWriteText.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        SideWriteDivider.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        ClockFull.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        ClockCompact.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
+        ClockPanel.Padding = narrow ? new Thickness(2, 8, 2, 8) : new Thickness(14, 8, 12, 8);
         SideWriteButton.MinWidth = narrow ? 0 : 120;
         SideWriteButton.Padding = narrow ? new Thickness(0) : new Thickness(10, 0, 10, 0);
         SideWriteButton.ToolTip = narrow ? NavTip("Write a cheque  (Ctrl+N)") : "Write a new cheque (Ctrl+N)";
@@ -246,6 +251,70 @@ public partial class MainWindow : Window
         DashboardCounts.Visibility = Visibility.Visible;
     }
 
+    // Clicking a count opens that list in Cheques
+    private void HeaderDrafts_Click(object sender, MouseButtonEventArgs e) => GoTo("cheques", "DRAFT");
+    private void HeaderPrinted_Click(object sender, MouseButtonEventArgs e) => GoTo("cheques", "PRINTED");
+    private void HeaderVoided_Click(object sender, MouseButtonEventArgs e) => GoTo("cheques", "VOID");
+
+    // ===== The sidebar clock =====
+
+    private DispatcherTimer? _clock;
+
+    // Ticks every second on the computer's own clock and time zone; the date rolls over by itself at midnight
+    private void StartClock()
+    {
+        TickClock();
+        _clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _clock.Tick += (_, _) => TickClock();
+        _clock.Start();
+        // If the user changes the time zone or the clock while we're open, pick it up straight away
+        Microsoft.Win32.SystemEvents.TimeChanged += OnSystemTimeChanged;
+        Closed += (_, _) =>
+        {
+            _clock?.Stop();
+            _clock = null;
+            Microsoft.Win32.SystemEvents.TimeChanged -= OnSystemTimeChanged;
+        };
+    }
+
+    private void OnSystemTimeChanged(object? sender, EventArgs e)
+    {
+        System.Globalization.CultureInfo.CurrentCulture.ClearCachedData();
+        TimeZoneInfo.ClearCachedData();
+        Dispatcher.InvokeAsync(TickClock);
+    }
+
+    private void TickClock()
+    {
+        var now = DateTime.Now;
+        var en = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        var hours = now.ToString("%h", en);
+        var minutes = now.ToString("mm", en);
+        var ampm = now.ToString("tt", en);
+
+        ClockHours.Text = hours;
+        ClockMinutes.Text = minutes;
+        ClockAmPm.Text = ampm;
+        ClockColon.Opacity = now.Second % 2 == 0 ? 1.0 : 0.25;   // the blinking colon
+        ClockDay.Text = now.ToString("dddd, d", en) + DaySuffix(now.Day);
+        ClockMonth.Text = now.ToString("MMMM yyyy", en);
+
+        ClockCompactTime.Text = now.Day.ToString(en);            // narrow menu: the date comes first there too
+        ClockCompactAmPm.Text = now.ToString("MMM", en);
+
+        var spoken = $"{ClockDay.Text} {ClockMonth.Text}, {hours}:{minutes} {ampm}";
+        ClockPanel.ToolTip = spoken;
+        System.Windows.Automation.AutomationProperties.SetName(ClockPanel, spoken);
+    }
+
+    private static string DaySuffix(int day) => day % 100 is 11 or 12 or 13 ? "th" : (day % 10) switch
+    {
+        1 => "st",
+        2 => "nd",
+        3 => "rd",
+        _ => "th"
+    };
+
     // ===== The top bar =====
 
     private void TopFind_Click(object sender, RoutedEventArgs e) => OpenFind();
@@ -275,7 +344,7 @@ public partial class MainWindow : Window
         CompanyLogoBox.Background = logo == null ? (Brush)FindResource("AccentSoftBrush") : Brushes.White;
         CompanyLogoBox.BorderBrush = (Brush)FindResource("LineSoftBrush");
         CompanyLogoBox.BorderThickness = new Thickness(logo == null ? 0 : 1);
-        CompanyLogoFill.CornerRadius = new CornerRadius(logo == null ? 12 : 11);
+        CompanyLogoFill.CornerRadius = new CornerRadius(logo == null ? 22 : 21);
 
         var isAdmin = Session.Role == "admin";
         CompanyCard.Cursor = isAdmin ? Cursors.Hand : null;
@@ -433,7 +502,7 @@ public partial class MainWindow : Window
         var role = Perms.RoleName;
         MyNameText.Text = Session.DisplayName;
         MyRoleText.Text = string.IsNullOrWhiteSpace(_myTitle) ? role : $"{role}  \u00B7  {_myTitle}";
-        MyAvatarHost.Child = Avatar.Make(32, Session.DisplayName, Session.UserName, _myPhoto);
+        MyAvatarHost.Child = Avatar.Make(36, Session.DisplayName, Session.UserName, _myPhoto);
         MenuAvatarHost.Child = Avatar.Make(72, Session.DisplayName, Session.UserName, _myPhoto);
         TopNameText.Text = Session.DisplayName;
         TopRoleText.Text = role;

@@ -17,7 +17,7 @@
                     <TextBlock Text="Cheque written by hand" Style="{StaticResource TitleStyle}"/>
                     <TextBlock Style="{StaticResource HintStyle}" TextWrapping="Wrap" Margin="0,4,0,12"
                                Text="For a blank leaf from your cheque book that was filled in by hand. Add the photo the client sent, read its details or type them, check everything, and save. The cheque is recorded as issued, with the photo kept with it."/>
-                    <Border Background="#F2F4F7" CornerRadius="8" Height="330">
+                    <Border Background="#F2F4F7" CornerRadius="12" Height="330">
                         <Grid>
                             <Image x:Name="PhotoImage" Stretch="Uniform" Margin="8"/>
                             <TextBlock x:Name="NoPhotoText" Text="No photo yet" HorizontalAlignment="Center" VerticalAlignment="Center"

@@ -22,6 +22,7 @@ public partial class BankAccountsPage : UserControl
         {
             var list = AppDb.BankAccounts().ListAccounts(InactiveCheck.IsChecked == true);
             AccountGrid.ItemsSource = list;
+            CountText.Text = list.Count == 1 ? "1 account" : $"{list.Count} accounts";
 
             EmptyText.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             EmptyText.Text = "No bank accounts yet. Click “Add bank account” to create the first one.";

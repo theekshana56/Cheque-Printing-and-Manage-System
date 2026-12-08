@@ -73,7 +73,10 @@ public partial class UsersPage : UserControl
                 _members = roles.Members();
             }
             catch { _roles = new(); _members = new(StringComparer.OrdinalIgnoreCase); }   // an older main PC: everyone is an Accountant
-            UserGrid.ItemsSource = users.Select(u => new UserRow(u, profiles.GetValueOrDefault(u.Name), RoleOf(u))).ToList();
+            var rows = users.Select(u => new UserRow(u, profiles.GetValueOrDefault(u.Name), RoleOf(u))).ToList();
+            UserGrid.ItemsSource = rows;
+            UserCountText.Text = rows.Count.ToString();
+            RoleCountText.Text = (_roles.Count + 1).ToString();     // the roles, plus the Admin
         }
         catch (Exception ex) { Say("Could not read the users: " + ex.Message, true); }
     }
@@ -118,6 +121,33 @@ public partial class UsersPage : UserControl
         if (win.ShowDialog() != true) return;
         Reload();
         Say($"The details of {Accounts.Find(user.Name)?.DisplayName ?? user.DisplayName} were saved.", false);
+    }
+
+    // The "..." at the end of a row: everything that can be done to this user
+    private void RowMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not UserRow row) return;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        void Add(string header, string tip, RoutedEventHandler action, string glyph, bool danger = false)
+        {
+            var item = new MenuItem
+            {
+                Header = header, ToolTip = tip,
+                Icon = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 14 }
+            };
+            if (danger) item.Foreground = (Brush)FindResource("DangerBrush");
+            item.Click += (_, args) => action(button, args);
+            menu.Items.Add(item);
+        }
+        Add("Edit details", "Name, photo, job title and contact details", Edit_Click, "\uE70F");
+        if (!row.IsAdmin)
+        {
+            Add("Change role…", "Choose what this person may do", ChangeRole_Click, "\uE716");
+            Add("Temporary password", "Give a new temporary password (for a forgotten password)", Reset_Click, "\uE8D7");
+            menu.Items.Add(new Separator());
+            Add("Remove user", "They will no longer be able to sign in", Remove_Click, "\uE74D", danger: true);
+        }
+        menu.IsOpen = true;
     }
 
     // ===== User roles =====

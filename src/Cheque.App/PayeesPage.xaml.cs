@@ -22,6 +22,7 @@ public partial class PayeesPage : UserControl
         {
             var list = AppDb.Payees().Search(SearchBox.Text, InactiveCheck.IsChecked == true);
             PayeeGrid.ItemsSource = list;
+            CountText.Text = list.Count == 1 ? "1 payee" : $"{list.Count} payees";
 
             EmptyText.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             EmptyText.Text = SearchBox.Text.Trim().Length > 0

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using Cheque.Core;
 using Cheque.Data;
 
@@ -23,9 +24,11 @@ public partial class HomePage : UserControl
         try
         {
             var start = DateTime.Today;
+            var nextWeekEnd = start.AddDays(6);
+            var monthEnd = new DateTime(start.Year, start.Month, DateTime.DaysInMonth(start.Year, start.Month));
             var data = await Task.Run(() => (
                 Printed: AppDb.Cheques().List(null, "PRINTED", 500),
-                Upcoming: AppDb.Calendar().Items(start, start.AddDays(6))
+                Upcoming: AppDb.Calendar().Items(start, monthEnd)
                     .Where(i => !i.IsVoid && !i.IsCleared && !i.IsReturned).ToList()));
             var printed = data.Printed;
             var upcoming = data.Upcoming;
@@ -35,25 +38,28 @@ public partial class HomePage : UserControl
             var returned = printed.Where(c => c.IsReturned).ToList();
             var auto = printed.Where(c => c.IsAutoCleared).ToList();
 
-            TickerStrip.Children.Clear();
-            TickerStrip.Children.Add(Summary("Waiting to clear", waiting.Count, waiting.Sum(c => c.AmountCents ?? 0), "#B54708", "#FFF4E5",
+            BankTickerStrip.Children.Clear();
+            BankTickerStrip.Children.Add(Summary("Waiting to clear", waiting.Count, waiting.Sum(c => c.AmountCents ?? 0), "#E8590C", "#FFF1E3", "\uE823",
                 () => Main?.GoTo("cheques", "WAITING"), "Waiting to clear"));
-            TickerStrip.Children.Add(Summary("Cleared", cleared.Count, cleared.Sum(c => c.AmountCents ?? 0), "#175CD3", "#EFF8FF",
+            BankTickerStrip.Children.Add(Summary("Cleared", cleared.Count, cleared.Sum(c => c.AmountCents ?? 0), "#039855", "#ECFDF3", "\uE73E",
                 () => Main?.GoTo("cheques", "CLEARED"), "Cleared cheques"));
-            TickerStrip.Children.Add(Summary("Cleared (auto)", auto.Count, auto.Sum(c => c.AmountCents ?? 0), "#2E90FA", "#F5FAFF",
+            BankTickerStrip.Children.Add(Summary("Cleared (auto)", auto.Count, auto.Sum(c => c.AmountCents ?? 0), "#6941C6", "#F4F3FF", "\uE895",
                 () => Main?.GoTo("cheques", "AUTO"), "Cleared automatically, not yet confirmed"));
-            TickerStrip.Children.Add(Summary("Returned", returned.Count, returned.Sum(c => c.AmountCents ?? 0), "#B42318", "#FEF3F2",
+            BankTickerStrip.Children.Add(Summary("Returned", returned.Count, returned.Sum(c => c.AmountCents ?? 0), "#D92D20", "#FEF0EF", "\uE7A7",
                 () => Main?.GoTo("cheques", "RETURNED"), "Returned cheques"));
-            TickerStrip.Children.Add(ForecastSummary("Today", upcoming.Where(i => i.Date.Date == start)));
-            TickerStrip.Children.Add(ForecastSummary("Tomorrow", upcoming.Where(i => i.Date.Date == start.AddDays(1))));
-            TickerStrip.Children.Add(ForecastSummary("Next 7 days", upcoming));
+            ForecastTickerStrip.Children.Clear();
+            ForecastTickerStrip.Children.Add(ForecastSummary("Today", upcoming.Where(i => i.Date.Date == start), "#175CD3", "#EFF8FF", "\uE787"));
+            ForecastTickerStrip.Children.Add(ForecastSummary("Tomorrow", upcoming.Where(i => i.Date.Date == start.AddDays(1)), "#6941C6", "#F4F3FF", "\uE787"));
+            ForecastTickerStrip.Children.Add(ForecastSummary("Next 7 days", upcoming.Where(i => i.Date.Date <= nextWeekEnd), "#039855", "#ECFDF3", "\uE787"));
+            ForecastTickerStrip.Children.Add(ForecastSummary("This month", upcoming, "#175CD3", "#EFF8FF", "\uE787"));
             TickerBar.Visibility = Visibility.Visible;
             GlowOnceAfterSignIn();
         }
         catch (Exception ex)
         {
-            TickerStrip.Children.Clear();
-            TickerStrip.Children.Add(new TextBlock
+            BankTickerStrip.Children.Clear();
+            ForecastTickerStrip.Children.Clear();
+            BankTickerStrip.Children.Add(new TextBlock
             {
                 Text = "Bank and upcoming cheque totals could not be loaded: " + ex.Message,
                 FontSize = 12, Margin = new Thickness(12, 0, 8, 0),
@@ -90,90 +96,118 @@ public partial class HomePage : UserControl
         brush.BeginAnimation(SolidColorBrush.ColorProperty, glow);
     }
 
-    // Two short lines, so every part fits in its share of the bar: the name above, the count and the total below.
-    // On a narrow window the text ends with "…"; the tooltip always shows all of it.
-    private FrameworkElement Summary(string label, int count, long cents, string fore, string back, Action open, string tip)
+    private FrameworkElement Summary(string label, int count, long cents, string fore, string back, string glyph, Action open, string tip)
     {
         var total = $"{Money.Currency} {Money.Format(cents)}";
-        var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        panel.Children.Add(new TextBlock
-        {
-            Text = label.ToUpperInvariant(), FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis,
-            Foreground = (Brush)FindResource("TextSecondaryBrush")
-        });
-        var line = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
-        var chip = Chip(count.ToString(CultureInfo.InvariantCulture), fore, back, 0);
-        chip.Padding = new Thickness(7, 1, 7, 1);
-        DockPanel.SetDock(chip, Dock.Left);
-        line.Children.Add(chip);
-        line.Children.Add(new TextBlock
-        {
-            Text = total, FontSize = 14, FontWeight = FontWeights.Bold, Margin = new Thickness(5, 0, 0, 0),
-            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)new BrushConverter().ConvertFromString(fore)!
-        });
-        panel.Children.Add(line);
-        return Clickable(panel, open, $"{tip}: {count} cheque(s), {total}. Click to open them.");
+        return TickerCard(label, count, total, fore, back, glyph, open,
+            $"{tip}: {count} cheque(s), {total}. Click to open them.");
     }
 
-    private static Border Chip(string text, string fore, string back, double gap) => new()
+    // One card: a coloured icon tile, the name beside it, the count large underneath and the total on the right
+    private FrameworkElement TickerCard(string label, int count, string total, string fore, string back, string glyph, Action open, string tip)
     {
-        Background = (Brush)new BrushConverter().ConvertFromString(back)!,
-        CornerRadius = new CornerRadius(5),
-        Padding = new Thickness(8, 2, 8, 2),
-        Margin = new Thickness(gap, 0, 0, 0),
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new TextBlock
-        {
-            Text = text, FontSize = 12, FontWeight = FontWeights.Bold,
-            Foreground = (Brush)new BrushConverter().ConvertFromString(fore)!
-        }
-    };
+        var foreColor = (Color)ColorConverter.ConvertFromString(fore);
+        var backColor = (Color)ColorConverter.ConvertFromString(back);
+        var foreBrush = new SolidColorBrush(foreColor);
 
-    // Each piece of the bar: a thin line before it, a hand pointer, and a click
-    private FrameworkElement Clickable(FrameworkElement content, Action open, string tip)
-    {
-        var wrap = new DockPanel { Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = tip };
-        var bar = new Border { Width = 1, Height = 32, Background = (Brush)FindResource("LineBrush"), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(bar, Dock.Left);
-        wrap.Children.Add(bar);
-        content.Margin = new Thickness(0, 0, 4, 0);
-        wrap.Children.Add(content);
-        wrap.MouseLeftButtonUp += (_, _) => open();
-        return wrap;
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        var tile = new Border
+        {
+            Width = 26, Height = 26, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center,
+            Background = new LinearGradientBrush(Lighten(foreColor, 0.18), foreColor, 90),
+            Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Direction = 270, Opacity = 0.25, Color = foreColor },
+            Child = new TextBlock
+            {
+                Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13,
+                Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+        Grid.SetRowSpan(tile, 2);
+        grid.Children.Add(tile);
+
+        var name = new TextBlock
+        {
+            Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis,
+            Foreground = (Brush)FindResource("TextBrush"), Margin = new Thickness(8, 0, 0, 0)
+        };
+        Grid.SetColumn(name, 1);
+        grid.Children.Add(name);
+
+        var bottom = new Grid { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Bottom };
+        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        bottom.Children.Add(new TextBlock
+        {
+            Text = count.ToString(CultureInfo.InvariantCulture), FontSize = 19, FontWeight = FontWeights.Bold,
+            LineHeight = 22, LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+            Foreground = foreBrush, VerticalAlignment = VerticalAlignment.Bottom
+        });
+        var amount = new TextBlock
+        {
+            Text = total, FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 0, 0, 2),
+            TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom, Foreground = (Brush)FindResource("TextBrush")
+        };
+        Grid.SetColumn(amount, 1);
+        bottom.Children.Add(amount);
+        Grid.SetColumn(bottom, 1);
+        Grid.SetRow(bottom, 1);
+        grid.Children.Add(bottom);
+
+        var normalBorder = new SolidColorBrush(Darken(backColor, 0.06));
+        var card = new Border
+        {
+            Background = new LinearGradientBrush(backColor, Lighten(backColor, 0.55), new Point(0, 0), new Point(1, 1)),
+            BorderBrush = normalBorder,
+            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(8, 3, 10, 3), Margin = new Thickness(2),
+            HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
+            Effect = new DropShadowEffect { BlurRadius = 10, ShadowDepth = 2, Direction = 270, Opacity = 0.08, Color = Color.FromRgb(0x12, 0x3B, 0x70) },
+            Cursor = System.Windows.Input.Cursors.Hand, ToolTip = tip, Child = grid
+        };
+        System.Windows.Automation.AutomationProperties.SetName(card, $"{label}: {count}, {total}");
+        card.MouseLeftButtonUp += (_, _) => open();
+        card.MouseEnter += (_, _) => card.BorderBrush = foreBrush;
+        card.MouseLeave += (_, _) => card.BorderBrush = normalBorder;
+        return card;
     }
+
+    private static Color Lighten(Color c, double by) => Color.FromRgb(
+        (byte)(c.R + (255 - c.R) * by), (byte)(c.G + (255 - c.G) * by), (byte)(c.B + (255 - c.B) * by));
+
+    private static Color Darken(Color c, double by) => Color.FromRgb(
+        (byte)(c.R * (1 - by)), (byte)(c.G * (1 - by)), (byte)(c.B * (1 - by)));
 
     private MainWindow? Main => Window.GetWindow(this) as MainWindow;
 
-    private FrameworkElement ForecastSummary(string label, IEnumerable<CalendarItem> items)
+    private FrameworkElement ForecastSummary(string label, IEnumerable<CalendarItem> items, string fore, string back, string glyph)
     {
         var rows = items.ToList();
         var total = $"{Money.Currency} {Money.Format(rows.Sum(i => i.AmountCents))}";
-        var content = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        content.Children.Add(new TextBlock
-        {
-            Text = label.ToUpperInvariant(), FontSize = 12, FontWeight = FontWeights.SemiBold,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Foreground = (Brush)FindResource("TextSecondaryBrush")
-        });
-        var line = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
-        var chip = Chip(rows.Count.ToString(CultureInfo.InvariantCulture), "#175CD3", "#EFF8FF", 0);
-        chip.Padding = new Thickness(7, 1, 7, 1);
-        DockPanel.SetDock(chip, Dock.Left);
-        line.Children.Add(chip);
-        line.Children.Add(new TextBlock
-        {
-            Text = total, FontSize = 14, FontWeight = FontWeights.Bold, Margin = new Thickness(5, 0, 0, 0),
-            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)FindResource("AccentBrush")
-        });
-        content.Children.Add(line);
-        return Clickable(content, () => Main?.GoTo("calendar"),
+        return TickerCard(label, rows.Count, total, fore, back, glyph, () => Main?.GoTo("calendar"),
             $"{label}: {rows.Count} cheque(s), {total}. Includes planned payments and cheques dated for this period.");
     }
 
     private void Backup_Click(object sender, RoutedEventArgs e) => Main?.GoTo("backup");
     private void Calendar_Click(object sender, RoutedEventArgs e) => Main?.GoTo("calendar");
+
+    // "+ Add a planned payment": the form opens here; the list refreshes after saving
+    private void AddPlan_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Perms.Check(Permissions.CalendarEdit, this)) return;
+        var win = new PlannedPaymentWindow(null) { Owner = Window.GetWindow(this) };
+        if (win.ShowDialog() == true)
+        {
+            _ = LoadDueAsync();
+            Main?.RefreshNotifications();
+        }
+    }
     private void Notifications_Click(object sender, RoutedEventArgs e) => Main?.GoTo("notifications");
     private void Activity_Click(object sender, RoutedEventArgs e) => Main?.GoTo("activity");
 
@@ -189,15 +223,17 @@ public partial class HomePage : UserControl
                 DueTitle.Text = "Payments due soon";
                 DueSummary.Text = "From the payment calendar.";
                 DueEmpty.Visibility = Visibility.Visible;
+                DueScroll.Visibility = Visibility.Collapsed;
                 DueList.ItemsSource = null;
                 return;
             }
 
             DueEmpty.Visibility = Visibility.Collapsed;
+            DueScroll.Visibility = Visibility.Visible;
             DueTitle.Text = due.Any(i => i.Kind == CalendarItem.Overdue) ? "Payments need attention" : "Payments due soon";
             DueSummary.Text = CalendarRules.ReminderText(due);
             // Only the three most urgent (the oldest first); "See all" opens the calendar
-            DueList.ItemsSource = due.OrderBy(i => i.Date).Take(3).ToList();
+            DueList.ItemsSource = due.OrderBy(i => i.Date).ToList();     // all of them: the card scrolls when there are many
         }
         catch
         {
